@@ -2,7 +2,7 @@
 
 Windows 11 optimizer with three product files: `All in One.cmd` (one portable batch, strict ASCII/CRLF), `launcher.ps1` (download/elevation), and the French user README. `Tools/`, `Game Configs/`, LICENSE and Git metadata are resources. Agent instructions are English; human documentation and console messages are French. Keep authored explanatory comments out of code; put necessary constraints and sources in this file or [docs/batch-constraints.md](docs/batch-constraints.md). Preserve licenses, upstream notices, shebangs and tool directives.
 
-Before producing or citing measurements, gains, durations, VM or gaming-PC results, read `~/projects/winopt-bench/AGENTS.md`. It excludes all connections to `pc-gaming` until explicitly requested, requires one VM operator, and distinguishes VM mechanics from gaming gains.
+From a standalone clone, use the [contract checks](docs/verification.md#contract-checks) to validate the product and the [measurement methods](docs/verification.md#measurement-methods) for repository counts and published file sizes. Before producing or citing experimental measurements, gains, durations, VM or gaming-PC results, read the root `AGENTS.md` of an authorized winopt-bench checkout (on hp-dev, `~/projects/winopt-bench/AGENTS.md`). Without bench access, report which experimental evidence is missing. The bench excludes connections to `pc-gaming` until explicitly requested, requires one VM operator, and distinguishes VM mechanics from gaming gains.
 
 ## Verification
 
