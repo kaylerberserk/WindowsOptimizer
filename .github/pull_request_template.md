@@ -1,17 +1,16 @@
 ## TL;DR
 
-<!-- 1 phrase qu'une personne non technique qui n'a rien suivi comprend du premier coup : ce qui change, pour qui, le chiffre clé. Aucun mot technique. -->
+<!-- 1 phrase agréable à lire, pour quelqu'un qui n'a rien suivi : ce que la fusion change et le chiffre clé. Pas d'enchaînement de mots techniques. -->
 
 ## Ce qui change
 
 <!--
-Un tableau de 3 à 5 lignes, puis au plus 1 phrase (risque, inconnue ou « **Décision :** »). Exemple :
+Un tableau de 3 à 5 lignes avec les vrais chiffres (caractères, jetons, fichiers, pods, durée, coût…), puis au plus 1 phrase (risque, inconnue ou « **Décision :** »). Un schéma Avant/Après si l'architecture change. Exemple :
 
-| Situation | Avant | Après |
-|---|---|---|
-| Mise à jour du poste | ⚠️ 2 min 30 | ✅ 20 s |
-
-❌ cassé · ⚠️ lent ou risqué · ✅ réglé · ➖ inchangé
+| Mesure | Avant | Après | Écart |
+|---|---|---|---|
+| Taille de la doc | 48 200 caractères | 23 900 caractères | −50 % |
+| Mise à jour du poste | 2 min 30 | 20 s | −87 % |
 -->
 
 <details>
