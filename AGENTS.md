@@ -10,14 +10,13 @@ Agent instructions are English; human documentation and console messages are Fre
 |---|---|
 | Local checks, CI, README counts/sizes, or batch/launcher structure | [docs/verification.md](docs/verification.md) ([contract checks](docs/verification.md#contract-checks), [measurement methods](docs/verification.md#measurement-methods)) |
 | Changing format checks, normalization, startup or launcher behavior | [format contract](docs/verification.md#format-contract) |
-| Editing any batch or launcher area (`startup/launcher`, `profiles`, `helpers`, `interaction`, `safe settings`, `system`, `browser policies`, `memory/storage`, `nvidia`, `tcp`, `input`, `energy`, `timers/storage calls`, `security`, `ai`, `removal`, `cleaning`, `backup/restore`, `file handling`, `runtimes`, `external tools`, `valorant`) | Matching section of [docs/batch-constraints.md](docs/batch-constraints.md) and its [Sources](docs/batch-constraints.md#sources) |
-| Producing or citing experimental measurements, gains, durations, VM or gaming-PC results | Root `AGENTS.md` of an authorized `winopt-bench` checkout (on hp-dev: `~/projects/winopt-bench/AGENTS.md`); without bench access, report which experimental evidence is missing |
+| Editing the batch or launcher | Matching section of [batch constraints](docs/batch-constraints.md) and its [Sources](docs/batch-constraints.md#sources) |
+| Producing or citing experimental measurements, gains, durations, VM or gaming-PC results | Read the root `AGENTS.md` of an authorized `winopt-bench` checkout (on hp-dev: `~/projects/winopt-bench/AGENTS.md`); without bench access, report which experimental evidence is missing |
 
-## Verification & format contract
+## Verification
 
 - **Local gate before every push**: run the three static checks listed in [docs/verification.md](docs/verification.md#contract-checks).
-- **CI**: runs [`.github/check-batch.py`](.github/check-batch.py) (format and labels), [`.github/test_check_batch.py`](.github/test_check_batch.py) (checker tests), PowerShell AST parsing of `launcher.ps1`, and on GitHub `windows-latest` `launcher.ps1 -VerifyOnly`. The external HP lab check is partial static proof, not PowerShell or batch execution proof.
-- **Strict 7-bit ASCII/CRLF**: `.editorconfig` configures CRLF for `*.cmd`; never add UTF-8/`chcp 65001`, accents or typographic quotes, nor force CRLF blobs in `.gitattributes`. Update all three enforced format-contract owners together.
+- Preserve [the format contract](docs/verification.md#format-contract) across all three enforced owners. Static checks do not prove Windows execution.
 - **Bench metadata**: numbered `REM n.n - ...` lines are catalogue metadata consumed by `winopt-bench`, not explanatory comments. Preserve their text and placement until producer and consumer share a replacement contract; unchanged batch execution alone does not prove catalogue/coverage compatibility.
 
 ## Project and publication contract
