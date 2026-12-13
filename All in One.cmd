@@ -4453,7 +4453,7 @@ if exist "%TEMP%\Microsoft\Office\*.tmp" del /s /q /f "%TEMP%\Microsoft\Office\*
 
 set /a "CLEAN_STEP+=1"
 call :PROGRESS_BAR %CLEAN_STEP% %CLEAN_TOTAL% "Cache npm"
-powershell -NoProfile -Command "$cache=npm config get cache 2>$null; if($cache -and (Test-Path $cache)){ Remove-Item -LiteralPath $cache -Recurse -Force -ErrorAction SilentlyContinue; Write-Output 'OK' }" >nul 2>&1
+powershell -NoProfile -Command "$cache=[string](npm config get cache 2>$null|Select-Object -First 1); $cache=$cache.Trim(); if($cache -and [IO.Path]::IsPathRooted($cache) -and (Test-Path -LiteralPath $cache -PathType Container)){ foreach($n in '_cacache','_npx','_logs'){ $d=Join-Path $cache $n; if(Test-Path -LiteralPath $d -PathType Container){ Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction SilentlyContinue } } }" >nul 2>&1
 
 if "%SPACE_MEASURE_OK%"=="1" (
     for /f "tokens=1-3" %%a in ('powershell -NoProfile -Command "$before=[long]%SPACE_BEFORE_MB% * 1024 * 1024; $after=(Get-PSDrive -Name '%SystemDrive:~0,1%').Free; $freed=$after-$before; if($freed -lt 0){$freed=0}; $beforeGB=[math]::Round($before/1GB, 2); $afterGB=[math]::Round($after/1GB, 2); $freedGB=[math]::Round($freed/1GB, 2); Write-Output ('{0} {1} {2}' -f $beforeGB,$afterGB,$freedGB)" 2^>nul') do (
