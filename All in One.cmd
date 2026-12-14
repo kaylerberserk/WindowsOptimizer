@@ -72,6 +72,7 @@ set "APPLIQUER_SECURITE=0"
 set "DESACTIVER_DEFENDER=0"
 set "DESACTIVER_ANIMATIONS=0"
 set "DESACTIVER_IA=0"
+set "DESACTIVER_IA_NAV=0"
 set "DESACTIVER_UAC=0"
 set "SKIP_PAUSE=0"
 set "AIO_MODE=0"
@@ -961,6 +962,7 @@ set "APPLIQUER_SECURITE=0"
 set "DESACTIVER_DEFENDER=0"
 set "DESACTIVER_ANIMATIONS=0"
 set "DESACTIVER_IA=0"
+set "DESACTIVER_IA_NAV=0"
 set "DESACTIVER_UAC=0"
 set "AIO_USAGE_NAME=NORMAL"
 set "AIO_POWER_NAME=ECO"
@@ -1044,6 +1046,11 @@ echo %COLOR_CYAN%---------------------------------------------------------------
 echo.
 call :COMMON_YES_NO "%STYLE_BOLD%%COLOR_YELLOW% Votre choix [O/N/M] : %COLOR_RESET%" DESACTIVER_IA
 if !errorlevel! EQU 2 goto :MENU_PRINCIPAL
+echo.
+echo %COLOR_WHITE% Et dans Edge et Chrome : Gemini, mode IA, aide a l'ecriture, themes IA.%COLOR_RESET%
+echo %COLOR_WHITE% Leurs modeles IA locaux ne sont plus telecharges ; Chrome efface le sien.%COLOR_RESET%
+call :COMMON_YES_NO "%STYLE_BOLD%%COLOR_YELLOW% IA des navigateurs [O=Couper / N=Conserver / M=Annuler] : %COLOR_RESET%" DESACTIVER_IA_NAV
+if !errorlevel! EQU 2 goto :MENU_PRINCIPAL
 
 call :AIO_QUESTION_HEADER 5 "CONFIRMATIONS ADMINISTRATEUR - UAC"
 echo %COLOR_WHITE% L'UAC demande votre accord avant une action administrateur.%COLOR_RESET%
@@ -1095,6 +1102,11 @@ if "!DESACTIVER_IA!"=="1" (
     echo %COLOR_CYAN% [DESACTIVER]%COLOR_RESET% %COLOR_WHITE%Copilot, Widgets et Recall%COLOR_RESET%
 ) else (
     echo %COLOR_GREEN% [INCHANGE]%COLOR_RESET% %COLOR_WHITE%Copilot, Widgets et Recall%COLOR_RESET%
+)
+if "!DESACTIVER_IA_NAV!"=="1" (
+    echo %COLOR_CYAN% [DESACTIVER]%COLOR_RESET% %COLOR_WHITE%IA d'Edge et de Chrome%COLOR_RESET%
+) else (
+    echo %COLOR_GREEN% [INCHANGE]%COLOR_RESET% %COLOR_WHITE%IA d'Edge et de Chrome%COLOR_RESET%
 )
 if "!DESACTIVER_UAC!"=="1" (
     echo %COLOR_RED% [DESACTIVER]%COLOR_RESET% %COLOR_WHITE%Confirmations UAC%COLOR_RESET%
@@ -1170,6 +1182,11 @@ if "!DESACTIVER_IA!"=="1" (
   call :DESACTIVER_IA_SECTION
   set "AIO_IA_RC=!errorlevel!"
 )
+set "AIO_IA_NAV_RC="
+if "!DESACTIVER_IA_NAV!"=="1" (
+  call :CORE_DESACTIVER_IA_NAVIGATEURS
+  set "AIO_IA_NAV_RC=!errorlevel!"
+)
 if "!DESACTIVER_UAC!"=="1" (
   call :DESACTIVER_UAC_SECTION
 )
@@ -1183,6 +1200,8 @@ set "APPLIQUER_SECURITE="
 set "DESACTIVER_DEFENDER="
 set "DESACTIVER_ANIMATIONS="
 set "DESACTIVER_IA="
+set "DESACTIVER_IA_NAV="
+set "AIO_IA_NAV_RC="
 set "DESACTIVER_UAC="
 set "AIO_RUNTIME_RC="
 set "AIO_RUNTIME_LOG="
@@ -1268,6 +1287,12 @@ if "!DESACTIVER_IA!"=="1" (
     if not "!AIO_IA_RC!"=="0" echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% Restrictions IA incompletes ou refusees : voir les erreurs.
 ) else (
     echo %COLOR_CYAN%[INCHANGE]%COLOR_RESET% %COLOR_WHITE%Aucun changement de Copilot, Widgets et Recall.%COLOR_RESET%
+)
+if "!DESACTIVER_IA_NAV!"=="1" (
+    if "!AIO_IA_NAV_RC!"=="0" echo %COLOR_GREEN%[OK]%COLOR_RESET% IA d'Edge et de Chrome coupee ; redemarrez les navigateurs.
+    if not "!AIO_IA_NAV_RC!"=="0" echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% Strategies IA des navigateurs non confirmees.
+) else (
+    echo %COLOR_CYAN%[INCHANGE]%COLOR_RESET% %COLOR_WHITE%Aucun changement de l'IA d'Edge et de Chrome.%COLOR_RESET%
 )
 echo.
 
@@ -3521,16 +3546,41 @@ echo %STYLE_BOLD%%COLOR_BLUE%--- RECALL WINDOWS 11 24H2 ---%COLOR_RESET%
 echo %COLOR_YELLOW%[5]%COLOR_RESET% %COLOR_GREEN%Activer : Recall%COLOR_RESET%
 echo %COLOR_YELLOW%[6]%COLOR_RESET% %COLOR_RED%Desactiver : Recall%COLOR_RESET%
 echo.
+echo %STYLE_BOLD%%COLOR_BLUE%--- IA D'EDGE ET DE CHROME ---%COLOR_RESET%
+echo %COLOR_YELLOW%[7]%COLOR_RESET% %COLOR_GREEN%Activer : IA des navigateurs%COLOR_RESET%
+echo %COLOR_YELLOW%[8]%COLOR_RESET% %COLOR_RED%Desactiver : IA des navigateurs%COLOR_RESET%
+echo.
 echo %COLOR_YELLOW%[D]%COLOR_RESET% %COLOR_RED%Desactiver Copilot, Widgets et Recall%COLOR_RESET%
-call :SUBMENU_CHOICE "Gestion Windows" "Choisissez une option [1-6, D, M] : " 123456DM
-if !errorlevel! EQU 8 goto :MENU_GESTION_WINDOWS
-if !errorlevel! EQU 7 goto :MENU_IA_OPTION_8_GATE
+call :SUBMENU_CHOICE "Gestion Windows" "Choisissez une option [1-8, D, M] : " 12345678DM
+if !errorlevel! EQU 10 goto :MENU_GESTION_WINDOWS
+if !errorlevel! EQU 9 goto :MENU_IA_OPTION_8_GATE
+if !errorlevel! EQU 8 goto :MENU_IA_NAV_OFF
+if !errorlevel! EQU 7 goto :MENU_IA_NAV_ON
 if !errorlevel! EQU 6 goto :MENU_IA_OPTION_6_GATE
 if !errorlevel! EQU 5 goto :MENU_IA_OPTION_5
 if !errorlevel! EQU 4 goto :MENU_IA_OPTION_4_GATE
 if !errorlevel! EQU 3 goto :MENU_IA_OPTION_3
 if !errorlevel! EQU 2 goto :MENU_IA_OPTION_2_GATE
 if !errorlevel! EQU 1 goto :MENU_IA_OPTION_1
+goto :MENU_IA_WIDGETS_RECALL
+
+:MENU_IA_NAV_ON
+call :SCREEN_HEADER " ACTIVATION DE L'IA D'EDGE ET DE CHROME"
+call :CORE_ACTIVER_IA_NAVIGATEURS
+if !errorlevel! EQU 0 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%IA des navigateurs rendue a leurs reglages. Redemarrez-les.%COLOR_RESET%
+if !errorlevel! NEQ 0 echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Retrait des strategies IA non confirme.%COLOR_RESET%
+call :FINISH_ACTION "IA des navigateurs"
+goto :MENU_IA_WIDGETS_RECALL
+
+:MENU_IA_NAV_OFF
+call :SCREEN_HEADER " DESACTIVATION DE L'IA D'EDGE ET DE CHROME"
+echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Gemini, mode IA, aide a l'ecriture et themes IA, pour tous les comptes.%COLOR_RESET%
+echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Modeles IA locaux non telecharges ; Chrome efface le sien.%COLOR_RESET%
+echo.
+call :CORE_DESACTIVER_IA_NAVIGATEURS
+if !errorlevel! EQU 0 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%IA d'Edge et de Chrome coupee. Redemarrez les navigateurs.%COLOR_RESET%
+if !errorlevel! NEQ 0 echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Strategies IA des navigateurs non confirmees.%COLOR_RESET%
+call :FINISH_ACTION "IA des navigateurs"
 goto :MENU_IA_WIDGETS_RECALL
 
 :MENU_IA_OPTION_8_GATE
@@ -3750,6 +3800,30 @@ if !errorlevel! NEQ 0 exit /b 1
 if not "!AIO_MODE!"=="1" ipconfig /flushdns >nul 2>&1
 exit /b 0
 
+
+:CORE_DESACTIVER_IA_NAVIGATEURS
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Coupure de l'IA d'Edge et de Chrome...%COLOR_RESET%
+for %%V in (EdgeHistoryAISearchEnabled ComposeInlineEnabled NewTabPageBingChatEnabled BuiltInAIAPIsEnabled AIGenThemesEnabled ShareBrowsingHistoryWithCopilotSearchAllowed) do reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v %%V /t REG_DWORD /d 0 /f >nul 2>&1
+reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v GenAILocalFoundationalModelSettings /t REG_DWORD /d 1 /f >nul 2>&1
+for %%V in (GeminiSettings AIModeSettings SearchContentSharingSettings SmartTabSharingSettings ThirdPartyAiChatSettings GenAILocalFoundationalModelSettings) do reg add "HKLM\SOFTWARE\Policies\Google\Chrome" /v %%V /t REG_DWORD /d 1 /f >nul 2>&1
+for %%V in (HelpMeWriteSettings TabCompareSettings CreateThemesSettings DevToolsGenAiSettings) do reg add "HKLM\SOFTWARE\Policies\Google\Chrome" /v %%V /t REG_DWORD /d 2 /f >nul 2>&1
+reg query "HKLM\SOFTWARE\Policies\Google\Chrome" /v GeminiSettings 2>nul | findstr /R /C:"REG_DWORD[ ]*0x1[ ]*$" >nul
+if errorlevel 1 exit /b 1
+reg query "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v GenAILocalFoundationalModelSettings 2>nul | findstr /R /C:"REG_DWORD[ ]*0x1[ ]*$" >nul
+if errorlevel 1 exit /b 1
+exit /b 0
+
+:CORE_ACTIVER_IA_NAVIGATEURS
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Retour de l'IA d'Edge et de Chrome...%COLOR_RESET%
+for %%V in (EdgeHistoryAISearchEnabled ComposeInlineEnabled NewTabPageBingChatEnabled BuiltInAIAPIsEnabled AIGenThemesEnabled ShareBrowsingHistoryWithCopilotSearchAllowed GenAILocalFoundationalModelSettings) do (
+    call :DELETE_REG_VALUE_IF_PRESENT "HKLM\SOFTWARE\Policies\Microsoft\Edge" "%%V"
+)
+for %%V in (GeminiSettings AIModeSettings SearchContentSharingSettings SmartTabSharingSettings ThirdPartyAiChatSettings GenAILocalFoundationalModelSettings HelpMeWriteSettings TabCompareSettings CreateThemesSettings DevToolsGenAiSettings) do (
+    call :DELETE_REG_VALUE_IF_PRESENT "HKLM\SOFTWARE\Policies\Google\Chrome" "%%V"
+)
+reg query "HKLM\SOFTWARE\Policies\Google\Chrome" /v GeminiSettings >nul 2>&1
+if not errorlevel 1 exit /b 1
+exit /b 0
 
 :CORE_ACTIVER_WIDGETS
 set "WIDGETS_ENABLE_RC=0"
