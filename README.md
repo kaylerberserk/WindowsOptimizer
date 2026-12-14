@@ -138,7 +138,7 @@ Dans **Tout optimiser**, l'option Protections Windows applique Gaming pour l'usa
 | **[1]** | Windows Defender | Active ou désactive les protections ; un état partiel est signalé si toutes les modifications ne sont pas appliquées. |
 | **[2]** | UAC | Modifie les notifications du contrôle de compte utilisateur. |
 | **[3]** | Animations | Active ou désactive les animations de l'interface. |
-| **[4]** | IA et Widgets | Gère Copilot, l'IA du Bloc-notes, les Widgets et Recall selon la version de Windows. Désactiver Recall supprime ses instantanés enregistrés. |
+| **[4]** | IA et Widgets | Gère Copilot, l'IA du Bloc-notes, d'Edge et de Chrome (Gemini, modèles IA locaux), les Widgets et Recall selon la version de Windows. Désactiver Recall supprime ses instantanés enregistrés. |
 | **[5]** | OneDrive | Désinstalle OneDrive et arrête la synchronisation. Le dossier local OneDrive est supprimé, sauf si Bureau, Documents ou Images y sont rangés. |
 | **[6]** | Microsoft Edge | Désinstalle Edge en conservant WebView2. Certaines fonctions Windows et applications web peuvent être affectées. |
 | **[7]** | Runtimes | Installe les composants Visual C++ et DirectX manquants. |

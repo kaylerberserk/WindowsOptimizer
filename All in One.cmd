@@ -1029,6 +1029,7 @@ if !errorlevel! EQU 2 goto :MENU_PRINCIPAL
 
 call :AIO_QUESTION_HEADER 4 "COPILOT, WIDGETS ET RECALL"
 echo %COLOR_WHITE% Cette option vise l'ancien Copilot, l'IA du Bloc-notes, les Widgets et Recall.%COLOR_RESET%
+echo %COLOR_WHITE% Elle coupe aussi l'IA d'Edge et de Chrome, et leurs modeles IA locaux.%COLOR_RESET%
 echo %COLOR_WHITE% L'application Copilot moderne demande un retrait separe via Gestion Windows.%COLOR_RESET%
 echo %COLOR_WHITE% Elle utilise les reglages disponibles sur votre version de Windows.%COLOR_RESET%
 echo.
@@ -3541,7 +3542,7 @@ echo %COLOR_WHITE%Confirmer la desactivation de Copilot, Widgets et Recall ?%COL
 echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
 echo.
 echo %COLOR_RED%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Les instantanes Recall deja enregistres seront SUPPRIMES du PC.%COLOR_RESET%
-echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Copilot inclut l'IA du Bloc-notes, pour tous les comptes.%COLOR_RESET%
+echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Inclut l'IA du Bloc-notes, d'Edge et de Chrome, pour tous les comptes.%COLOR_RESET%
 echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Un redemarrage peut etre necessaire.%COLOR_RESET%
 echo.
 call :ASK_IF_INTERACTIVE "%STYLE_BOLD%%COLOR_YELLOW%Desactiver les trois fonctions ? [O=Desactiver / N=Annuler] : %COLOR_RESET%"
@@ -3675,7 +3676,7 @@ echo %COLOR_WHITE%Voulez-vous vraiment desactiver Copilot ?%COLOR_RESET%
 echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
 echo.
 echo %COLOR_RED%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Desactiver Copilot retire ses suggestions et integrations Edge.%COLOR_RESET%
-echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Desactive aussi l'IA du Bloc-notes, pour tous les comptes.%COLOR_RESET%
+echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Coupe aussi l'IA du Bloc-notes, d'Edge et de Chrome ; tous les comptes.%COLOR_RESET%
 echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Reactivable depuis ce menu ; redemarrage parfois necessaire.%COLOR_RESET%
 echo.
 call :ASK_IF_INTERACTIVE "%STYLE_BOLD%%COLOR_YELLOW%Desactiver Copilot ? [O=Desactiver / N=Annuler] : %COLOR_RESET%"
@@ -3698,7 +3699,7 @@ goto :MENU_IA_WIDGETS_RECALL
 :MENU_IA_OPTION_1
 call :SCREEN_HEADER " ACTIVATION DE COPILOT"
 echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Reactiver Copilot restaure son bouton et ses suggestions IA.%COLOR_RESET%
-echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Reactive aussi l'IA du Bloc-notes, pour tous les comptes.%COLOR_RESET%
+echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Retablit l'IA du Bloc-notes, d'Edge et de Chrome ; tous les comptes.%COLOR_RESET%
 echo.
 echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
 echo.
@@ -3710,7 +3711,7 @@ goto :MENU_IA_WIDGETS_RECALL
 
 
 :CORE_ACTIVER_COPILOT
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Activation de Copilot, integrations Edge et IA du Bloc-notes...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Activation de Copilot, IA d'Edge, de Chrome et du Bloc-notes...%COLOR_RESET%
 call :DELETE_REG_VALUE_IF_PRESENT "HKCU\Software\Policies\Microsoft\Windows\WindowsCopilot" "TurnOffWindowsCopilot"
 call :DELETE_REG_VALUE_IF_PRESENT "HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsCopilot" "TurnOffWindowsCopilot"
 reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v ShowCopilotButton /t REG_DWORD /d 1 /f >nul 2>&1
@@ -3720,8 +3721,11 @@ reg delete "HKCU\SOFTWARE\Microsoft\Windows\Shell\Copilot\BingChat" /v IsUserEli
 for %%V in (HubsSidebarEnabled CopilotPageContext) do (
     call :DELETE_REG_VALUE_IF_PRESENT "HKCU\Software\Policies\Microsoft\Edge" "%%V"
 )
-for %%V in (HubsSidebarEnabled CopilotPageContext EdgeEntraCopilotPageContext Microsoft365CopilotChatIconEnabled) do (
+for %%V in (HubsSidebarEnabled CopilotPageContext EdgeEntraCopilotPageContext Microsoft365CopilotChatIconEnabled EdgeHistoryAISearchEnabled ComposeInlineEnabled NewTabPageBingChatEnabled BuiltInAIAPIsEnabled AIGenThemesEnabled ShareBrowsingHistoryWithCopilotSearchAllowed GenAILocalFoundationalModelSettings) do (
     call :DELETE_REG_VALUE_IF_PRESENT "HKLM\SOFTWARE\Policies\Microsoft\Edge" "%%V"
+)
+for %%V in (GeminiSettings AIModeSettings SearchContentSharingSettings SmartTabSharingSettings ThirdPartyAiChatSettings GenAILocalFoundationalModelSettings HelpMeWriteSettings TabCompareSettings CreateThemesSettings DevToolsGenAiSettings) do (
+    call :DELETE_REG_VALUE_IF_PRESENT "HKLM\SOFTWARE\Policies\Google\Chrome" "%%V"
 )
     call :REMOVE_COPILOT_HOSTS_BLOCK
 call :DELETE_REG_VALUE_IF_PRESENT "HKLM\SOFTWARE\Policies\WindowsNotepad" "DisableAIFeatures"
@@ -3729,7 +3733,7 @@ if not "!AIO_MODE!"=="1" ipconfig /flushdns >nul 2>&1
 exit /b 0
 
 :CORE_DESACTIVER_COPILOT
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Application des restrictions Copilot, Edge et Bloc-notes...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Application des restrictions Copilot, Edge, Chrome et Bloc-notes...%COLOR_RESET%
 reg add "HKCU\Software\Policies\Microsoft\Windows\WindowsCopilot" /v TurnOffWindowsCopilot /t REG_DWORD /d 1 /f >nul 2>&1
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsCopilot" /v TurnOffWindowsCopilot /t REG_DWORD /d 1 /f >nul 2>&1
 reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v ShowCopilotButton /t REG_DWORD /d 0 /f >nul 2>&1
@@ -3742,6 +3746,10 @@ reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v "HubsSidebarEnabled" /t REG_D
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v "CopilotPageContext" /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v "EdgeEntraCopilotPageContext" /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v "Microsoft365CopilotChatIconEnabled" /t REG_DWORD /d 0 /f >nul 2>&1
+for %%V in (EdgeHistoryAISearchEnabled ComposeInlineEnabled NewTabPageBingChatEnabled BuiltInAIAPIsEnabled AIGenThemesEnabled ShareBrowsingHistoryWithCopilotSearchAllowed) do reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v %%V /t REG_DWORD /d 0 /f >nul 2>&1
+reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v GenAILocalFoundationalModelSettings /t REG_DWORD /d 1 /f >nul 2>&1
+for %%V in (GeminiSettings AIModeSettings SearchContentSharingSettings SmartTabSharingSettings ThirdPartyAiChatSettings GenAILocalFoundationalModelSettings) do reg add "HKLM\SOFTWARE\Policies\Google\Chrome" /v %%V /t REG_DWORD /d 1 /f >nul 2>&1
+for %%V in (HelpMeWriteSettings TabCompareSettings CreateThemesSettings DevToolsGenAiSettings) do reg add "HKLM\SOFTWARE\Policies\Google\Chrome" /v %%V /t REG_DWORD /d 2 /f >nul 2>&1
 reg add "HKLM\SOFTWARE\Policies\WindowsNotepad" /v "DisableAIFeatures" /t REG_DWORD /d 1 /f >nul 2>&1
 reg query "HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsCopilot" /v TurnOffWindowsCopilot 2>nul | findstr /R /C:"0x1[ ]*$" >nul
 if !errorlevel! NEQ 0 exit /b 1
