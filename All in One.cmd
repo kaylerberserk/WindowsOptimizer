@@ -1137,11 +1137,13 @@ call :OPTIMISATIONS_MEMOIRE
 set "AIO_MEM_RC=!errorlevel!"
 call :OPTIMISATIONS_DISQUES
 call :OPTIMISATIONS_GPU
+set "AIO_GPU_RC=!errorlevel!"
 call :WAIT_AIO_RUNTIMES
 set "AIO_RUNTIME_RC=!errorlevel!"
 call :OPTIMISATIONS_RESEAU
 set "AIO_NETWORK_RC=!errorlevel!"
 call :OPTIMISATIONS_PERIPHERIQUES
+set "AIO_PERIPH_RC=!errorlevel!"
 if "!PROFIL_POWER!"=="0" (
     call :DESACTIVER_ECONOMIES_ENERGIE
     set "AIO_POWER_RC=!errorlevel!"
@@ -1155,7 +1157,11 @@ if "!APPLIQUER_SECURITE!"=="1" (
 if "!DESACTIVER_DEFENDER!"=="1" (
     call :DESACTIVER_DEFENDER_SECTION
 )
-if "!PROFIL_POWER!"=="0" call :APPLY_DEFENDER_PERF_SECTION
+set "AIO_DEFENDER_PERF_RC="
+if "!PROFIL_POWER!"=="0" (
+    call :APPLY_DEFENDER_PERF_SECTION
+    set "AIO_DEFENDER_PERF_RC=!errorlevel!"
+)
 if "!DESACTIVER_ANIMATIONS!"=="1" (
     call :DESACTIVER_ANIMATIONS_SECTION
 )
@@ -1185,6 +1191,9 @@ set "AIO_SYSTEM_RC="
 set "AIO_MEM_RC="
 set "AIO_NETWORK_RC="
 set "AIO_POWER_RC="
+set "AIO_GPU_RC="
+set "AIO_PERIPH_RC="
+set "AIO_DEFENDER_PERF_RC="
 goto :MENU_PRINCIPAL
 
 :AFFICHER_RESUME_OPTIMISATION
@@ -1208,8 +1217,10 @@ echo %STYLE_BOLD%%COLOR_BLUE%-- PARCOURS EFFECTUE ------------------------------
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Sections Systeme, Memoire, Disques et GPU executees.%COLOR_RESET%
 if not "!AIO_SYSTEM_RC!"=="0" echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% Section Systeme partielle : voir les erreurs signalees.
 if not "!AIO_MEM_RC!"=="0" echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% Section Memoire partielle : voir les erreurs signalees.
+if not "!AIO_GPU_RC!"=="0" echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% Section GPU partielle : voir les erreurs signalees.
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Sections Reseau et Peripheriques executees.%COLOR_RESET%
 if not "!AIO_NETWORK_RC!"=="0" echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% Section Reseau partielle : voir les erreurs signalees.
+if not "!AIO_PERIPH_RC!"=="0" echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% Section Peripheriques partielle : voir les erreurs signalees.
 if "!AIO_RUNTIME_RC!"=="0" (
     echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Runtimes Visual C++ et DirectX verifies.%COLOR_RESET%
 ) else (
@@ -1237,9 +1248,11 @@ if "!APPLIQUER_SECURITE!"=="1" (
 )
 if "!DESACTIVER_DEFENDER!"=="1" (
     echo %COLOR_YELLOW%[DEMANDE]%COLOR_RESET% %COLOR_WHITE%Desactivation de Windows Defender demandee.%COLOR_RESET%
-) else (
+) else if not defined AIO_DEFENDER_PERF_RC (
     echo %COLOR_CYAN%[INCHANGE]%COLOR_RESET% %COLOR_WHITE%Aucun changement de Windows Defender.%COLOR_RESET%
 )
+if "!AIO_DEFENDER_PERF_RC!"=="0" echo %COLOR_GREEN%[OK]%COLOR_RESET% %COLOR_WHITE%Analyses Defender allegees par le profil Performance max.%COLOR_RESET%
+if defined AIO_DEFENDER_PERF_RC if not "!AIO_DEFENDER_PERF_RC!"=="0" echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Profil performance Defender partiel ou refuse par Windows.%COLOR_RESET%
 if "!DESACTIVER_UAC!"=="1" (
     echo %COLOR_YELLOW%[DEMANDE]%COLOR_RESET% %COLOR_WHITE%Desactivation de l'UAC demandee.%COLOR_RESET%
 ) else (
@@ -1782,6 +1795,7 @@ exit /b 0
 :OPTIMISATIONS_GPU
 cls
 call :INIT_PROFILS
+set "GPU_SECTION_ERROR=0"
 echo %COLOR_CYAN%===============================================================================%COLOR_RESET%
 echo %STYLE_BOLD%%COLOR_WHITE% SECTION 4 : OPTIMISATIONS GPU%COLOR_RESET%
 echo %COLOR_CYAN%===============================================================================%COLOR_RESET%
@@ -1843,6 +1857,7 @@ if "!PROFIL_USAGE!"=="0" (
     reg delete "HKLM\SOFTWARE\NVIDIA Corporation\NvControlPanel2\Client" /v "OptInOrOutPreference" /f >nul 2>&1
     for %%V in (FeatureControl NvTeleSvc DisplayWatchdog NvMessageBus) do reg delete "HKLM\SOFTWARE\NVIDIA Corporation\Global\NvSvc\Telemetry" /v "%%V" /f >nul 2>&1
 )
+if not "!STEP_ERRORS!"=="0" set "GPU_SECTION_ERROR=1"
 call :STEP_RESULT "Interruptions GPU reglees" "" "Reglage MSI GPU applique partiellement"
 
 REM  4.4 - Desactivation AMD telemetry
@@ -1938,14 +1953,17 @@ if "!HAS_NVIDIA!"=="1" (
                 if !errorlevel! EQU 0 (
                     echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Profil NVIDIA Profile Inspector applique avec succes%COLOR_RESET%
                 ) else (
+                    set "GPU_SECTION_ERROR=1"
                     echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Profil NVIDIA non importe. Les autres reglages GPU restent appliques.%COLOR_RESET%
                 )
             ) else (
+                set "GPU_SECTION_ERROR=1"
                 echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%NVIDIA Profile Inspector incompatible.%COLOR_RESET%
                 echo %COLOR_WHITE%L'import silencieux du profil est ignore.%COLOR_RESET%
                 echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Utilisez NVIDIA Profile Inspector 2.4.x, 3.0.1.10 ou plus recent.%COLOR_RESET%
             )
         ) else (
+            set "GPU_SECTION_ERROR=1"
             echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Profil NVIDIA ignore : Fichiers absents ou invalides.%COLOR_RESET%
         )
 
@@ -1975,9 +1993,11 @@ if "!HAS_NVIDIA!"=="1" (
             if !errorlevel! EQU 0 (
                 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Reglages NVIDIA restaures aux valeurs du pilote%COLOR_RESET%
             ) else (
+                set "GPU_SECTION_ERROR=1"
                 echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Reglages NVIDIA GAMING non restaures. Les autres reglages continuent.%COLOR_RESET%
             )
         ) else (
+            set "GPU_SECTION_ERROR=1"
             echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Restauration NVIDIA ignoree : outil ou profil absent/invalide.%COLOR_RESET%
         )
         del /f /q "!NPI_DIR!\*.*" >nul 2>&1
@@ -1992,7 +2012,7 @@ if "!HAS_NVIDIA!"=="1" (
 )
 
 call :FINISH_ACTION "Reglages GPU"
-exit /b 0
+exit /b !GPU_SECTION_ERROR!
 
 :OPTIMISATIONS_RESEAU
 cls
@@ -2266,6 +2286,7 @@ exit /b !NETWORK_SECTION_ERROR!
 :OPTIMISATIONS_PERIPHERIQUES
 cls
 call :INIT_PROFILS
+set "PERIPH_SECTION_ERROR=0"
 echo %COLOR_CYAN%===============================================================================%COLOR_RESET%
 echo %STYLE_BOLD%%COLOR_WHITE% SECTION 6 : OPTIMISATIONS CLAVIER ET SOURIS%COLOR_RESET%
 echo %COLOR_CYAN%===============================================================================%COLOR_RESET%
@@ -2365,6 +2386,7 @@ echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Reglage des interruption
 set "STEP_ERRORS=0"
 call :SET_DEVICE_MSI_PROFILE USB !PROFIL_USAGE!
 if !errorlevel! NEQ 0 set /a "STEP_ERRORS+=1"
+if not "!STEP_ERRORS!"=="0" set "PERIPH_SECTION_ERROR=1"
 call :STEP_RESULT "Interruptions USB reglees" "" "Reglage MSI USB applique partiellement"
 
 
@@ -2399,7 +2421,7 @@ if "!PROFIL_USAGE!"=="0" (
 if "!PROFIL_USAGE!"=="0" (echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Traitement des entrees HID et delai d'entree optimises.%COLOR_RESET%) else (echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Overrides HID retires ; traitement rendu a Windows.%COLOR_RESET%)
 
 call :FINISH_ACTION "Reglages peripheriques"
-exit /b 0
+exit /b !PERIPH_SECTION_ERROR!
 
 :TOGGLE_ECONOMIES_ENERGIE
 call :CONFIRMER_REGLAGES_AVANCES
