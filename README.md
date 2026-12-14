@@ -28,7 +28,7 @@ Le lanceur télécharge la version publiée du script et l'ouvre dans une fenêt
 
 1. Créez un point de restauration avec **[R]**.
 2. Choisissez **[O] Tout optimiser**, puis indiquez votre usage et votre priorité d'énergie. Les [profils](#usage-et-énergie--tout-optimiser) sont indépendants, sur PC fixe comme portable.
-3. Répondez aux cinq questions : protections Windows, Defender, animations, IA et UAC. **N** conserve l'option concernée ; **M** annule. Gardez les protections actuelles en cas de doute, y compris pour Defender et l'UAC : les désactiver réduit la protection du PC.
+3. Répondez aux cinq questions : protections Windows, Defender, animations, IA (Windows, puis Edge et Chrome à part) et UAC. **N** conserve l'option concernée ; **M** annule. Gardez les protections actuelles en cas de doute, y compris pour Defender et l'UAC : les désactiver réduit la protection du PC.
 4. Vérifiez le récapitulatif : **O** lance, **R** repose les cinq questions, **M** annule. Aucun choix de ce parcours n'est appliqué avant confirmation.
 
 Pour des préférences limitées avec sauvegarde ciblée, utilisez **[G] → [P]** ci-dessous. Les sections **[1] à [7]** restent accessibles séparément, après avertissement. Les limites du [retour arrière](#retour-arrière) s'appliquent aux profils globaux.
@@ -138,7 +138,7 @@ Dans **Tout optimiser**, l'option Protections Windows applique Gaming pour l'usa
 | **[1]** | Windows Defender | Active ou désactive les protections ; un état partiel est signalé si toutes les modifications ne sont pas appliquées. |
 | **[2]** | UAC | Modifie les notifications du contrôle de compte utilisateur. |
 | **[3]** | Animations | Active ou désactive les animations de l'interface. |
-| **[4]** | IA et Widgets | Gère Copilot, l'IA du Bloc-notes, d'Edge et de Chrome (Gemini, modèles IA locaux), les Widgets et Recall selon la version de Windows. Désactiver Recall supprime ses instantanés enregistrés. |
+| **[4]** | IA et Widgets | Gère Copilot, l'IA du Bloc-notes, les Widgets et Recall selon la version de Windows, et séparément l'IA d'Edge et de Chrome (Gemini, modèles IA locaux). Désactiver Recall supprime ses instantanés enregistrés. |
 | **[5]** | OneDrive | Désinstalle OneDrive et arrête la synchronisation. Le dossier local OneDrive est supprimé, sauf si Bureau, Documents ou Images y sont rangés. |
 | **[6]** | Microsoft Edge | Désinstalle Edge en conservant WebView2. Certaines fonctions Windows et applications web peuvent être affectées. |
 | **[7]** | Runtimes | Installe les composants Visual C++ et DirectX manquants. |
