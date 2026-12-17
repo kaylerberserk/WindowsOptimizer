@@ -230,6 +230,16 @@ set "IS_NORMAL_ECO_LAPTOP=0"
 if "!DETECTE_PORTABLE!"=="1" if "!PROFIL_USAGE!"=="1" if "!PROFIL_POWER!"=="1" set "IS_NORMAL_ECO_LAPTOP=1"
 exit /b 0
 
+:APPLIQUER_PACING_TCP
+if "!PROFIL_USAGE!"=="0" (
+    netsh int tcp set global pacingprofile=always >nul 2>&1
+) else if "!IS_NORMAL_ECO_LAPTOP!"=="1" (
+    netsh int tcp set global pacingprofile=always >nul 2>&1
+) else (
+    netsh int tcp set global pacingprofile=off >nul 2>&1
+)
+exit /b 0
+
 :RESET_BCD_TIMER_OVERRIDES
 for %%B in (useplatformclock useplatformtick tscsyncpolicy) do bcdedit /deletevalue %%B >nul 2>&1
 exit /b 0
@@ -2132,11 +2142,10 @@ if "!PROFIL_USAGE!"=="0" (
 )
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Connexion configuree pour reduire les delais.%COLOR_RESET%
 
+call :APPLIQUER_PACING_TCP
 if "!PROFIL_USAGE!"=="0" (
-    netsh int tcp set global pacingprofile=always >nul 2>&1
     netsh int tcp set global ecncapability=enabled >nul 2>&1
 ) else (
-    netsh int tcp set global pacingprofile=off >nul 2>&1
     netsh int tcp set global ecncapability=disabled >nul 2>&1
 )
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Envoi des donnees ajuste pour limiter les ralentissements.%COLOR_RESET%
@@ -2712,6 +2721,7 @@ if not "!AIO_MODE!"=="1" (
         netsh int tcp set global rsc=enabled >nul 2>&1
         call :RESET_NAGLE_PROFILE
     )
+    call :APPLIQUER_PACING_TCP
     call :SET_NIC_PROFILE 0 !PROFIL_USAGE!
     if !errorlevel! NEQ 0 (
         set "NIC_PROFILE_ERROR=1"
@@ -2769,6 +2779,9 @@ if "!POWER_PLAN_ALREADY_ACTIVE!"=="1" (
     echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Plan Equilibre active et verifie.%COLOR_RESET%
 )
 set "POWER_PLAN_ALREADY_ACTIVE="
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Retour au mode d'alimentation Equilibre...%COLOR_RESET%
+powershell -NoProfile -Command "$ErrorActionPreference='SilentlyContinue'; $p='HKLM:\SYSTEM\CurrentControlSet\Control\Power\User\PowerSchemes'; $z='00000000-0000-0000-0000-000000000000'; foreach($n in 'ActiveOverlayAcPowerScheme','ActiveOverlayDcPowerScheme'){ $cur=(Get-ItemProperty -LiteralPath $p -Name $n -ErrorAction SilentlyContinue).$n; if($cur -ne $z){ if($null -eq $cur){ New-ItemProperty -LiteralPath $p -Name $n -PropertyType String -Value $z -Force | Out-Null } else { Set-ItemProperty -LiteralPath $p -Name $n -Value $z -ErrorAction SilentlyContinue } } }; try { Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class WOPwr { [DllImport(\"powrprof.dll\")] public static extern uint PowerSetUserConfiguredACPowerMode(Guid g); [DllImport(\"powrprof.dll\")] public static extern uint PowerSetUserConfiguredDCPowerMode(Guid g); }'; [void][WOPwr]::PowerSetUserConfiguredACPowerMode([Guid]::Empty); [void][WOPwr]::PowerSetUserConfiguredDCPowerMode([Guid]::Empty) } catch {}; powercfg /setactive SCHEME_CURRENT" >nul 2>&1
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Mode d'alimentation Equilibre demande.%COLOR_RESET%
 
 
 REM  7.3 - USB Selective Suspend
@@ -2848,9 +2861,14 @@ for /f "tokens=*" %%K in ('%WINOPT_QUERY_GPU_CLASS%') do (
 REM  7.11 - Economies d'energie reseau (NIC)
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Restauration des economies d'energie de la carte reseau...%COLOR_RESET%
 set "NIC_ECO_PROFILE_ERROR=0"
+powercfg /setacvalueindex SCHEME_CURRENT 19cbb8fa-5279-450e-9fac-8a3d5fedd0c1 12bbebe6-58d6-4636-95bb-3217ef867c1a 0 >nul 2>&1
+if errorlevel 1 set "NIC_ECO_PROFILE_ERROR=1"
+powercfg /setdcvalueindex SCHEME_CURRENT 19cbb8fa-5279-450e-9fac-8a3d5fedd0c1 12bbebe6-58d6-4636-95bb-3217ef867c1a 2 >nul 2>&1
+if errorlevel 1 set "NIC_ECO_PROFILE_ERROR=1"
 if not "!AIO_MODE!"=="1" (
     netsh int tcp set global rsc=enabled >nul 2>&1
     call :RESET_NAGLE_PROFILE
+    call :APPLIQUER_PACING_TCP
     call :SET_NIC_PROFILE 1 1
     if !errorlevel! NEQ 0 set "NIC_ECO_PROFILE_ERROR=1"
     call :SET_NIC_PROFILE_CONVERGENCE 1 1
@@ -5128,11 +5146,11 @@ echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Pas d'identifiant c
 exit /b 1
 
 :SET_NAGLE_PROFILE
-powershell -NoLogo -NoProfile -Command "$ack=[int]'%~1'; $noDelay=[int]'%~2'; $delAck=[int]'%~3'; Get-ChildItem 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces' | ForEach-Object { $p=$_.PSPath; New-ItemProperty -Path $p -Name TcpAckFrequency -PropertyType DWord -Value $ack -Force -ErrorAction SilentlyContinue | Out-Null; New-ItemProperty -Path $p -Name TCPNoDelay -PropertyType DWord -Value $noDelay -Force -ErrorAction SilentlyContinue | Out-Null; New-ItemProperty -Path $p -Name TcpDelAckTicks -PropertyType DWord -Value $delAck -Force -ErrorAction SilentlyContinue | Out-Null }" >nul 2>&1
+powershell -NoLogo -NoProfile -Command "$ack=[int]'%~1'; $noDelay=[int]'%~2'; $delAck=[int]'%~3'; foreach($base in 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces','HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters\Interfaces'){ Get-ChildItem $base -ErrorAction SilentlyContinue | ForEach-Object { $p=$_.PSPath; New-ItemProperty -Path $p -Name TcpAckFrequency -PropertyType DWord -Value $ack -Force -ErrorAction SilentlyContinue | Out-Null; New-ItemProperty -Path $p -Name TCPNoDelay -PropertyType DWord -Value $noDelay -Force -ErrorAction SilentlyContinue | Out-Null; New-ItemProperty -Path $p -Name TcpDelAckTicks -PropertyType DWord -Value $delAck -Force -ErrorAction SilentlyContinue | Out-Null } }" >nul 2>&1
 exit /b
 
 :RESET_NAGLE_PROFILE
-powershell -NoLogo -NoProfile -Command "Get-ChildItem 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces' -ErrorAction SilentlyContinue | ForEach-Object { Remove-ItemProperty -LiteralPath $_.PSPath -Name TcpAckFrequency,TCPNoDelay,TcpDelAckTicks -ErrorAction SilentlyContinue }" >nul 2>&1
+powershell -NoLogo -NoProfile -Command "foreach($base in 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces','HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters\Interfaces'){ Get-ChildItem $base -ErrorAction SilentlyContinue | ForEach-Object { Remove-ItemProperty -LiteralPath $_.PSPath -Name TcpAckFrequency,TCPNoDelay,TcpDelAckTicks -ErrorAction SilentlyContinue } }" >nul 2>&1
 exit /b
 
 :FOR_STORAGE_CLASS
