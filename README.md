@@ -90,6 +90,7 @@ Choisissez un usage et un niveau d'énergie. Les sections **[1] à [7]** ne dema
 - **Tous les profils** : moins de suggestions, d'historique (Explorateur, recherche) et de diagnostics Edge ; le son ne baisse plus pendant les appels. La recherche Windows reste disponible. Normal et Eco ne les rétablissent pas tous.
 - **Navigateurs** : accélération matérielle et QUIC activés, DNS sécurisé Cloudflare avec repli automatique. Edge et Chrome peuvent encore tourner en arrière-plan : **[G] → [P]** permet de le limiter.
 - **Portable en Normal + Eco** : le journal de batterie et la page Alimentation et batterie des Paramètres restent fonctionnels. Aucun profil ne modifie l'hibernation ni le démarrage rapide.
+- **Normal + Eco** : le mode d'alimentation Windows est remis sur Équilibré (les surcharges « Performances maximales » sont retirées), le Wi-Fi reste en économie d'énergie sur batterie (0 sur secteur, 2 sur batterie). Les réglages TCP de latence sont retirés en IPv4 et IPv6 ; sur portable, le lissage TCP (pacing) est activé.
 - **Réseau, Gaming + Performance Max** : économies d'énergie de la carte réseau réduites et réglages de latence, selon ce que propose le pilote.
 - **Performance Max** : compression mémoire coupée au-delà de 8 Go de RAM, économies d'énergie des disques coupées (Eco les rétablit).
 - **Defender, Performance Max** : analyses plus légères (priorité basse, aucune analyse planifiée, ni réseau, ni USB, ni archives). La protection en temps réel reste active. Le mode **Défaut Windows** du menu [8] rétablit les valeurs d'origine.
