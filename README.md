@@ -28,7 +28,7 @@ Le lanceur télécharge la version publiée du script et l'ouvre dans une fenêt
 
 1. Créez un point de restauration avec **[R]**.
 2. Choisissez **[O] Tout optimiser**, puis indiquez votre usage et votre priorité d'énergie. Les [profils](#usage-et-énergie--tout-optimiser) sont indépendants, sur PC fixe comme portable.
-3. Répondez aux cinq questions : protections Windows, Defender, animations, IA (Windows, puis Edge et Chrome à part) et UAC. **N** conserve l'option concernée ; **M** annule. Gardez les protections actuelles en cas de doute, y compris pour Defender et l'UAC : les désactiver réduit la protection du PC.
+3. Répondez aux cinq questions : protections Windows, Defender, animations, IA (Windows, puis Edge et Chrome à part) et UAC. **N** conserve l'option concernée, sauf l'allègement Defender appliqué par Performance Max ; **M** annule. Gardez les protections actuelles en cas de doute, y compris pour Defender et l'UAC : les désactiver réduit la protection du PC.
 4. Vérifiez le récapitulatif : **O** lance, **R** repose les cinq questions, **M** annule. Aucun choix de ce parcours n'est appliqué avant confirmation.
 
 Pour des préférences limitées avec sauvegarde ciblée, utilisez **[G] → [P]** ci-dessous. Les sections **[1] à [7]** restent accessibles séparément, après avertissement. Les limites du [retour arrière](#retour-arrière) s'appliquent aux profils globaux.
@@ -93,8 +93,9 @@ Choisissez un usage et un niveau d'énergie. Les sections **[1] à [7]** ne dema
 - **Normal + Eco** : le mode d'alimentation Windows est remis sur Équilibré (les surcharges « Performances maximales » sont retirées), le Wi-Fi reste en économie d'énergie sur batterie (0 sur secteur, 2 sur batterie). Les réglages TCP de latence sont retirés en IPv4 et IPv6 ; sur portable, le lissage TCP (pacing) est activé.
 - **Réseau, Gaming + Performance Max** : économies d'énergie de la carte réseau réduites et réglages de latence, selon ce que propose le pilote.
 - **Performance Max** : compression mémoire coupée au-delà de 8 Go de RAM, économies d'énergie des disques coupées (Eco les rétablit).
-- **Defender, Performance Max** : analyses plus légères (priorité basse, aucune analyse planifiée, ni réseau, ni USB, ni archives). La protection en temps réel reste active. Le mode **Défaut Windows** du menu [8] rétablit les valeurs d'origine.
+- **Defender, Performance Max** : analyses plus légères (priorité basse, aucune analyse planifiée, ni réseau, ni USB). La protection en temps réel reste active. Le mode **Défaut Windows** du menu [8] rétablit les valeurs d'origine.
 - **Fichier hosts** : Defender signale à tort le blocage de télémétrie (`PossibleHostsFileHijack`). Le script exclut ce seul fichier de l'analyse ; l'exclusion reste après une restauration.
+- **Menu contextuel** : ajoute « Devenir Propriétaire » aux fichiers et dossiers (prise de possession `takeown`/`icacls`) ; le mode **Défaut Windows** restaure l'état capturé.
 
 ### Menu principal
 
@@ -140,7 +141,7 @@ Dans **Tout optimiser**, l'option Protections Windows applique Gaming pour l'usa
 | **[2]** | UAC | Modifie les notifications du contrôle de compte utilisateur. |
 | **[3]** | Animations | Active ou désactive les animations de l'interface. |
 | **[4]** | IA et Widgets | Gère Copilot, l'IA du Bloc-notes, les Widgets et Recall selon la version de Windows, et séparément l'IA d'Edge et de Chrome (Gemini, modèles IA locaux). Désactiver Recall supprime ses instantanés enregistrés. |
-| **[5]** | OneDrive | Désinstalle OneDrive et arrête la synchronisation. Le dossier local OneDrive est supprimé, sauf si Bureau, Documents ou Images y sont rangés. |
+| **[5]** | OneDrive | Désinstalle OneDrive et arrête la synchronisation. Le dossier local OneDrive est supprimé, sauf si un dossier utilisateur (Bureau, Documents, Images…) y est rangé. |
 | **[6]** | Microsoft Edge | Désinstalle Edge en conservant WebView2. Certaines fonctions Windows et applications web peuvent être affectées. |
 | **[7]** | Runtimes | Installe les composants Visual C++ et DirectX manquants. |
 | **[8]** | Applications | Choix individuels pour le compte élevé affiché ; ancien lot tous comptes via **[A] Avancé**. |
@@ -237,7 +238,7 @@ Oui, depuis Microsoft. Les politiques de mise à jour posées lors de la suppres
 
 Exécutez-la dans PowerShell, pas dans l'invite de commandes. Vérifiez la connexion Internet, acceptez la demande d'administration et consultez le message d'erreur. Vous pouvez aussi télécharger le script et le lancer en tant qu'administrateur.
 
-Pour vérifier uniquement le téléchargement depuis une copie de `launcher.ps1`, utilisez `.\launcher.ps1 -VerifyOnly` dans PowerShell. Ce mode ne lance pas l'optimiseur et affiche la source ainsi qu'un SHA-256 informatif. Le lanceur utilise toujours le script publié, même si un `All in One.cmd` se trouve à côté de lui.
+Pour vérifier uniquement le téléchargement depuis une copie de `launcher.ps1`, utilisez `powershell -NoProfile -ExecutionPolicy Bypass -File .\launcher.ps1 -VerifyOnly` dans PowerShell. Ce mode ne lance pas l'optimiseur et affiche la source ainsi qu'un SHA-256 informatif. Le lanceur utilise toujours le script publié, même si un `All in One.cmd` se trouve à côté de lui.
 
 </details>
 
