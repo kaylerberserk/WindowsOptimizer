@@ -8,7 +8,7 @@ Read this owner through the root [AGENTS.md](../AGENTS.md#verification) before c
 
 ## Contract checks
 
-CI runs [`.github/check-batch.py`](../.github/check-batch.py) on non-draft pull requests touching the batch, launcher, `.gitattributes`, checker, or workflow (plus daily scheduled and manual runs), alongside its unit suite (`.github/test_check_batch.py`), PowerShell AST parsing of `launcher.ps1`, and `launcher.ps1 -VerifyOnly` on `windows-latest`; locally before every push, run:
+CI runs [`.github/check-batch.py`](../.github/check-batch.py) on non-draft pull requests touching the batch, launcher, `.gitattributes`, checker, or workflow (plus daily scheduled and manual runs), alongside its unit suite (`.github/test_check_batch.py`), PowerShell AST parsing of `launcher.ps1`, and `launcher.ps1 -VerifyOnly` on `windows-latest` (same-repository pull requests only: the job verifies the upstream raw URL, which does not serve fork commits); locally before every push, run:
 
 ```bash
 python3 .github/check-batch.py "All in One.cmd"
@@ -47,7 +47,7 @@ For comment-only edits, compare the effective noncomment batch command stream by
 Run from the repository root with `f="All in One.cmd"`. Strip CR (`tr -d '\r'`) before end-anchored patterns. Recompute when code changes; historical figures belong in Git. These repository structure methods belong here; experiments belong to winopt-bench.
 
 - VC++ minimum: inspect `:VC14_REG_OK` (`VC_REG_MINOR`) and `:DETECT_VC14_RUNTIME`; timer: search `5275`; memory-compression threshold: inspect `:SET_MEMORY_POWER_PROFILE` and `RAM_GB`.
-- Advanced cleaning steps: `grep -c 'set /a "CLEAN_STEP+=1"' "$f"` must equal `grep -oE 'CLEAN_TOTAL=[0-9]+' "$f"`.
+- Advanced cleaning steps: `grep -c 'call :CLEAN_PROGRESS ' "$f"` must equal the number in `set /a "CLEAN_TOTAL=<n>"` (`grep -oE 'CLEAN_TOTAL=[0-9]+' "$f" | cut -d= -f2`).
 - PowerShell invocation count: `grep -viE '^\s*(@?rem|::)(\s|$)' "$f" | grep -oiE 'powershell(\.exe)?"? +-' | wc -l`. Count a loop/helper once; `where powershell` and echoed mentions are not invocations. Case-sensitive comment filtering is not comparable. This count alone does not measure latency.
 - Privacy registry writes: within `:OPTIMISATIONS_SYSTEME`, use the command range between the `echo` containing `Desactivation de la telemetrie et des publicites...` and the `echo` containing `Preparation du reglage des services Windows...`. Count `reg add` excluding Autologger and the ContentDeliveryManager loop body, then add the `for %%V in (` values. Count WMI autologgers from `for %%L in (` and explicit `Autologger\...` names without duplicates. Keep these counting methods independent of explanatory comments.
 - Disabled tasks: `tr -d '\r' < "$f" | sed -n '/^for %%T in ($/,/^) do set "WINOPT_TELEMETRY_TASKS/p' | grep -c '^\s*"Microsoft'`. Actual availability requires `Get-ScheduledTask`, or an existing stock capture: `iconv -f UTF-16 -t UTF-8 ~/vms/win11/states/0_stock/tasks.txt` (`\Path\Name|State`).
