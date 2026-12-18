@@ -18,7 +18,7 @@
 - `INIT_PROFILS` owns normalization and composite flags: usage owns input/I/O/GPU latency; power owns energy/NIC/plan.
 - Gaming+MaxPerf alone gets aggressive Nagle/DelACK and RSC/LSO.
 - The Defender workload profile follows the PERFORMANCE MAX power profile (`PROFIL_POWER=0`).
-- *Tout optimiser* applies it without confirmation because the usage question is already asked; Windows-default mode restores captured values, or documented defaults when no capture exists.
+- *Tout optimiser* applies it without confirmation because the usage and energy choice is already asked; the Defender question and recap must show that Performance Max lightens analyses even when Defender itself stays enabled. Windows-default mode restores captured values, or documented defaults when no capture exists.
 - Default laptops to Eco and desktops to MaxPerf; retain actual detected laptop type.
 - Timer diagnostic BCD overrides are removed for every profile.
 - Silently select the target power plan before sections 1–6 write `SCHEME_CURRENT`; section 7 still executes in sequence.
@@ -74,7 +74,7 @@
 
 - `MaxFrameLatency` belongs to each device class key, not `GraphicsDrivers`.
 - Use `Windows\Temp` when elevated user `TEMP` might be unmapped; environment-based PowerShell copies preserve exclamation marks.
-- NPI CLI import requires `>=3.0.1.10`.
+- NPI CLI import accepts 2.4.x (bundled binary 2.4.0.29) and versions `>=3.0.1.10`; the script rejects 3.x below 3.0.1.10.
 - Restore only imported Base Profile SettingIDs through `ResetValue` (`DRS_RestoreProfileDefaultSetting` + `SaveSettings`), preserving unrelated customizations.
 
 ## TCP
@@ -84,8 +84,9 @@
 - `initialRTO` concerns SYN establishment, not established connections: Gaming `3000/2` follows documented values; Normal `1000/4` follows observed 25H2 client state, not a universal default.
 - Stock congestion provider observed `cubic`.
 - Normal+Eco laptops enable TCP pacing `always`; other Normal profiles keep `off`, applied by `:APPLIQUER_PACING_TCP` from network and energy [7] paths. ECN stays disabled and congestion provider stays `cubic`. Local Wi-Fi paired tests (11 rounds): throughput median +4.5 %, 9/11 better; ping median -0.8 ms, 9/11 better; web TTFB mixed (7/11 better overall, but 2/5 better and +5.7 ms mean on the 5 clean-link confirmation rounds).
+- Manual energy [7] Eco forces `PROFIL_USAGE=1` while applying, then restores the caller value, so pacing never inherits a stale or Gaming default.
 - `LanmanServer` `Size=1` is the client default; removing `FastSendDatagramThreshold` restores the native 1024-byte fast-path threshold.
-- Nagle apply/restore must cover all interface keys (Tcpip and Tcpip6), including disconnected ones, symmetrically; absent keys restore native behavior.
+- Nagle apply/restore must cover all interface keys (Tcpip and Tcpip6), including disconnected ones, symmetrically; absent keys restore native behavior. Microsoft documents `TcpAckFrequency` only under `Tcpip`; the Tcpip6 effect is not documented by Microsoft.
 
 ## Input
 
@@ -95,7 +96,7 @@
 ## Energy
 
 - Preserve OEM/custom plans, global hibernation/fast-start preferences and driver-owned WDF values.
-- Eco clears the Windows power mode overlays (AC/DC) to Balanced via the documented powrprof APIs and registry values; it also sets Wi-Fi power saving AC=0/DC=2 explicitly.
+- Eco clears the Windows power mode overlays (AC/DC) to Balanced via the documented powrprof APIs (`const GUID *` pointer) and registry values; it also sets Wi-Fi power saving AC=0/DC=2 explicitly, then reactivates `SCHEME_CURRENT` so the value-index writes apply. Power-mode API failures set the energy section result instead of reporting `[FAIT]`.
 - `PowerRestoreDefaultPowerSchemes` deletes all plans.
 - Ultimate Performance `e9a42b02` was hidden/nonactivatable on 25H2 until duplicated to a fixed GUID; keep reuse idempotent.
 - USB changes target the selected plan with one final activation.
@@ -193,5 +194,6 @@ Consulted 2026-10-16 and compared with settings; Windows tests establish paths/s
 - Recall deletion obligations: [manage-recall](https://learn.microsoft.com/windows/client-management/manage-recall), [policy-csp-windowsai](https://learn.microsoft.com/windows/client-management/mdm/policy-csp-windowsai).
 - Additional code-comment references retained: Microsoft “Configure added LSA protection”; Microsoft powercfg “energy-saver-settings”; Intel EEE wake-latency guidance; Microsoft “Hosts file is detected as malware in Windows Defender” (https://support.microsoft.com/en-us/topic/hosts-file-is-detected-as-malware-in-windows-defender-4320fa8b-0d54-1129-db85-61f095144521); [StackOverflow #67493523](https://stackoverflow.com/questions/67493523). These transferred references were not revalidated in this comment-only change.
 - Community cross-checks: [Win11Debloat](https://github.com/Raphire/Win11Debloat), [WinUtil](https://github.com/ChrisTitusTech/winutil). Their lists establish neither necessity nor performance gains.
-- [PowerSetUserConfiguredACPowerMode](https://learn.microsoft.com/en-us/windows/win32/api/powrprof/nf-powrprof-powersetuserconfiguredacpowermode) and [PowerSetUserConfiguredDCPowerMode](https://learn.microsoft.com/en-us/windows/win32/api/powrprof/nf-powrprof-powersetuserconfigureddcpowermode) (consulted 2026-12-17): Balanced is GUID_POWER_MODE_NONE 00000000-0000-0000-0000-000000000000; power modes were previously called overlays.
+- [PowerSetUserConfiguredACPowerMode](https://learn.microsoft.com/en-us/windows/win32/api/powrprof/nf-powrprof-powersetuserconfiguredacpowermode) and [PowerSetUserConfiguredDCPowerMode](https://learn.microsoft.com/en-us/windows/win32/api/powrprof/nf-powrprof-powersetuserconfigureddcpowermode) (consulted 2026-12-17): Balanced is GUID_POWER_MODE_NONE 00000000-0000-0000-0000-000000000000; power modes were previously called overlays. Both APIs take a `const GUID *` pointer; value-index writes need [powercfg /setactive](https://learn.microsoft.com/en-us/windows-server/administration/performance-tuning/hardware/power/power-performance-tuning) to apply (consulted 2026-12-17).
+- [TCP ACK registry entry](https://learn.microsoft.com/en-us/troubleshoot/windows-server/networking/registry-entry-control-tcp-acknowledgment-behavior) (consulted 2026-12-17): `TcpAckFrequency` is documented under `Tcpip\Parameters\Interfaces\<GUID>` only.
 - [netsh interface tcp](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/netsh-interface) (consulted 2026-12-17): `pacingprofile=off|initialwindow|slowstart|always|default` and `ecncapability` values.

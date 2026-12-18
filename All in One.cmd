@@ -179,6 +179,11 @@ exit /b
 
 
 
+:CLEAN_PROGRESS
+set /a "CLEAN_STEP+=1"
+call :PROGRESS_BAR %CLEAN_STEP% %CLEAN_TOTAL% "%~1"
+exit /b 0
+
 :DETECT_HARDWARE
 set "HW_OS=Windows" & set "HW_CPU=Inconnu" & set "HW_GPU=Inconnu" & set "HW_RAM=?" & set "HAS_NVIDIA=0"
 if not "%~1"=="1" (
@@ -1022,6 +1027,7 @@ echo %COLOR_WHITE% Le desactiver coupe l'analyse en temps reel et SmartScreen.%C
 echo.
 echo %COLOR_RED% [ATTENTION]%COLOR_RESET% %COLOR_WHITE%Ne le desactivez que si un autre antivirus protege le PC.%COLOR_RESET%
 echo %COLOR_YELLOW% [INFO]%COLOR_RESET% %COLOR_WHITE%Vous pourrez reactiver Defender depuis Gestion Windows.%COLOR_RESET%
+if "!PROFIL_POWER!"=="0" echo %COLOR_YELLOW% [INFO]%COLOR_RESET% %COLOR_WHITE%Performance max allege aussi les analyses Defender.%COLOR_RESET%
 echo.
 echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
 echo %COLOR_RED% [O] DESACTIVER%COLOR_RESET%        - Couper Defender et les protections associees
@@ -1108,6 +1114,8 @@ if "!APPLIQUER_SECURITE!"=="1" (
 )
 if "!DESACTIVER_DEFENDER!"=="1" (
     echo %COLOR_RED% [DESACTIVER]%COLOR_RESET% %COLOR_WHITE%Windows Defender%COLOR_RESET%
+) else if "!PROFIL_POWER!"=="0" (
+    echo %COLOR_YELLOW% [ALLEGE]%COLOR_RESET% %COLOR_WHITE%Windows Defender par Performance max%COLOR_RESET%
 ) else (
     echo %COLOR_GREEN% [INCHANGE]%COLOR_RESET% %COLOR_WHITE%Windows Defender%COLOR_RESET%
 )
@@ -1267,8 +1275,10 @@ if "!AIO_RUNTIME_RC!"=="0" (
 if "!PROFIL_POWER!"=="0" (
     echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Energie Performance max demandee.%COLOR_RESET%
     echo %COLOR_WHITE%Performances et consommation augmentees.%COLOR_RESET%
-) else (
+) else if "!AIO_POWER_RC!"=="0" (
     echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Energie Eco demandee : Plan Equilibre et economies d'energie actives.%COLOR_RESET%
+) else (
+    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Energie Eco appliquee partiellement.%COLOR_RESET%
 )
 if not "!AIO_POWER_RC!"=="0" echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% Section Energie partielle : voir les erreurs signalees.
 echo.
@@ -1835,6 +1845,24 @@ echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Activation demandee : mainten
 call :FINISH_ACTION "Reglages disques"
 exit /b 0
 
+:PREPARER_NPI
+set "NPI_DIR=%SystemRoot%\Temp\NPI_%~1%RANDOM%_%RANDOM%"
+if not exist "!NPI_DIR!" mkdir "!NPI_DIR!" >nul 2>&1
+powershell -NoProfile -Command "try{$b=Join-Path $env:WINOPT_SOURCE_DIR 'Tools\NVIDIA Inspector';$d=$env:NPI_DIR;$e=Join-Path $d 'nvidiaProfileInspector.exe';$p=Join-Path $d 'Kaylers_profile.nip';if(-not([IO.File]::Exists($e))){$s=Join-Path $b 'nvidiaProfileInspector.exe';if([IO.File]::Exists($s)){Copy-Item -LiteralPath $s -Destination $e -Force}};if(-not([IO.File]::Exists($p))){$s2=Join-Path $b 'Kaylers_profile.nip';if([IO.File]::Exists($s2)){Copy-Item -LiteralPath $s2 -Destination $p -Force}}}catch{}"
+if not exist "!NPI_DIR!\nvidiaProfileInspector.exe" curl.exe -fsSL --retry 2 --connect-timeout 15 "!WINOPT_RELEASE_BASE_URL!/Tools/NVIDIA%%20Inspector/nvidiaProfileInspector.exe" -o "!NPI_DIR!\nvidiaProfileInspector.exe" >nul 2>&1
+if not exist "!NPI_DIR!\Kaylers_profile.nip" curl.exe -fsSL --retry 2 --connect-timeout 15 "!WINOPT_RELEASE_BASE_URL!/Tools/NVIDIA%%20Inspector/Kaylers_profile.nip" -o "!NPI_DIR!\Kaylers_profile.nip" >nul 2>&1
+exit /b 0
+
+:NETTOYER_NPI
+del /f /q "!NPI_DIR!\*.*" >nul 2>&1
+rmdir "!NPI_DIR!" >nul 2>&1
+set "NPI_EXE_SRC="
+set "NPI_PROFILE_SRC="
+set "NPI_DIR="
+set "NPI_VALID="
+set "NPI_CLI_SUPPORTED="
+exit /b 0
+
 :OPTIMISATIONS_GPU
 cls
 call :INIT_PROFILS
@@ -1961,14 +1989,8 @@ REM  4.8 - NVIDIA Profile Inspector
 if "!HAS_NVIDIA!"=="1" (
     if "!PROFIL_USAGE!"=="0" (
         echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Preparation du profil GPU NVIDIA...%COLOR_RESET%
-
-        set "NPI_DIR=%SystemRoot%\Temp\NPI_%RANDOM%_%RANDOM%"
-        if not exist "!NPI_DIR!" mkdir "!NPI_DIR!" >nul 2>&1
-
         echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Preparation de NVIDIA Profile Inspector et du profil...%COLOR_RESET%
-        powershell -NoProfile -Command "try{$b=Join-Path $env:WINOPT_SOURCE_DIR 'Tools\NVIDIA Inspector';$d=$env:NPI_DIR;$e=Join-Path $d 'nvidiaProfileInspector.exe';$p=Join-Path $d 'Kaylers_profile.nip';if(-not([IO.File]::Exists($e))){$s=Join-Path $b 'nvidiaProfileInspector.exe';if([IO.File]::Exists($s)){Copy-Item -LiteralPath $s -Destination $e -Force}};if(-not([IO.File]::Exists($p))){$s2=Join-Path $b 'Kaylers_profile.nip';if([IO.File]::Exists($s2)){Copy-Item -LiteralPath $s2 -Destination $p -Force}}}catch{}"
-        if not exist "!NPI_DIR!\nvidiaProfileInspector.exe" curl.exe -fsSL --retry 2 --connect-timeout 15 "!WINOPT_RELEASE_BASE_URL!/Tools/NVIDIA%%20Inspector/nvidiaProfileInspector.exe" -o "!NPI_DIR!\nvidiaProfileInspector.exe" >nul 2>&1
-        if not exist "!NPI_DIR!\Kaylers_profile.nip" curl.exe -fsSL --retry 2 --connect-timeout 15 "!WINOPT_RELEASE_BASE_URL!/Tools/NVIDIA%%20Inspector/Kaylers_profile.nip" -o "!NPI_DIR!\Kaylers_profile.nip" >nul 2>&1
+        call :PREPARER_NPI ""
 
         set "NPI_VALID=1"
         if exist "!NPI_DIR!\nvidiaProfileInspector.exe" (
@@ -2010,20 +2032,10 @@ if "!HAS_NVIDIA!"=="1" (
             echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Profil NVIDIA ignore : Fichiers absents ou invalides.%COLOR_RESET%
         )
 
-        del /f /q "!NPI_DIR!\*.*" >nul 2>&1
-        rmdir "!NPI_DIR!" >nul 2>&1
-        set "NPI_EXE_SRC="
-        set "NPI_PROFILE_SRC="
-        set "NPI_DIR="
-        set "NPI_VALID="
-        set "NPI_CLI_SUPPORTED="
+        call :NETTOYER_NPI
     ) else (
         echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Preparation de la restauration du profil GPU...%COLOR_RESET%
-        set "NPI_DIR=%SystemRoot%\Temp\NPI_restore_%RANDOM%_%RANDOM%"
-        if not exist "!NPI_DIR!" mkdir "!NPI_DIR!" >nul 2>&1
-        powershell -NoProfile -Command "try{$b=Join-Path $env:WINOPT_SOURCE_DIR 'Tools\NVIDIA Inspector';$d=$env:NPI_DIR;$e=Join-Path $d 'nvidiaProfileInspector.exe';$p=Join-Path $d 'Kaylers_profile.nip';if(-not([IO.File]::Exists($e))){$s=Join-Path $b 'nvidiaProfileInspector.exe';if([IO.File]::Exists($s)){Copy-Item -LiteralPath $s -Destination $e -Force}};if(-not([IO.File]::Exists($p))){$s2=Join-Path $b 'Kaylers_profile.nip';if([IO.File]::Exists($s2)){Copy-Item -LiteralPath $s2 -Destination $p -Force}}}catch{}"
-        if not exist "!NPI_DIR!\nvidiaProfileInspector.exe" curl.exe -fsSL --retry 2 --connect-timeout 15 "!WINOPT_RELEASE_BASE_URL!/Tools/NVIDIA%%20Inspector/nvidiaProfileInspector.exe" -o "!NPI_DIR!\nvidiaProfileInspector.exe" >nul 2>&1
-        if not exist "!NPI_DIR!\Kaylers_profile.nip" curl.exe -fsSL --retry 2 --connect-timeout 15 "!WINOPT_RELEASE_BASE_URL!/Tools/NVIDIA%%20Inspector/Kaylers_profile.nip" -o "!NPI_DIR!\Kaylers_profile.nip" >nul 2>&1
+        call :PREPARER_NPI "restore_"
         set "NPI_EXE_SRC=!NPI_DIR!\nvidiaProfileInspector.exe"
         set "NPI_PROFILE_SRC=!NPI_DIR!\Kaylers_profile.nip"
         set "NPI_VALID=1"
@@ -2043,12 +2055,7 @@ if "!HAS_NVIDIA!"=="1" (
             set "GPU_SECTION_ERROR=1"
             echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Restauration NVIDIA ignoree : outil ou profil absent/invalide.%COLOR_RESET%
         )
-        del /f /q "!NPI_DIR!\*.*" >nul 2>&1
-        rmdir "!NPI_DIR!" >nul 2>&1
-        set "NPI_EXE_SRC="
-        set "NPI_PROFILE_SRC="
-        set "NPI_DIR="
-        set "NPI_VALID="
+        call :NETTOYER_NPI
     )
 ) else (
     echo %COLOR_CYAN%[IGNORE]%COLOR_RESET% %COLOR_WHITE%NVIDIA Profile Inspector ignore. Aucun GPU NVIDIA detecte.%COLOR_RESET%
@@ -2488,7 +2495,11 @@ if !errorlevel! EQU 1 goto :DO_RESTAURER_ECONOMIES
 goto :MENU_ENERGIE
 
 :DO_RESTAURER_ECONOMIES
+set "PROFIL_USAGE_TMP=!PROFIL_USAGE!"
+set "PROFIL_USAGE=1"
 call :RESTAURER_ECONOMIES_ENERGIE
+set "PROFIL_USAGE=!PROFIL_USAGE_TMP!"
+set "PROFIL_USAGE_TMP="
 goto :MENU_ENERGIE
 
 :DO_DESACTIVER_ECONOMIES
@@ -2779,9 +2790,15 @@ if "!POWER_PLAN_ALREADY_ACTIVE!"=="1" (
     echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Plan Equilibre active et verifie.%COLOR_RESET%
 )
 set "POWER_PLAN_ALREADY_ACTIVE="
+set "POWER_MODE_ERROR=0"
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Retour au mode d'alimentation Equilibre...%COLOR_RESET%
-powershell -NoProfile -Command "$ErrorActionPreference='SilentlyContinue'; $p='HKLM:\SYSTEM\CurrentControlSet\Control\Power\User\PowerSchemes'; $z='00000000-0000-0000-0000-000000000000'; foreach($n in 'ActiveOverlayAcPowerScheme','ActiveOverlayDcPowerScheme'){ $cur=(Get-ItemProperty -LiteralPath $p -Name $n -ErrorAction SilentlyContinue).$n; if($cur -ne $z){ if($null -eq $cur){ New-ItemProperty -LiteralPath $p -Name $n -PropertyType String -Value $z -Force | Out-Null } else { Set-ItemProperty -LiteralPath $p -Name $n -Value $z -ErrorAction SilentlyContinue } } }; try { Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class WOPwr { [DllImport(\"powrprof.dll\")] public static extern uint PowerSetUserConfiguredACPowerMode(Guid g); [DllImport(\"powrprof.dll\")] public static extern uint PowerSetUserConfiguredDCPowerMode(Guid g); }'; [void][WOPwr]::PowerSetUserConfiguredACPowerMode([Guid]::Empty); [void][WOPwr]::PowerSetUserConfiguredDCPowerMode([Guid]::Empty) } catch {}; powercfg /setactive SCHEME_CURRENT" >nul 2>&1
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Mode d'alimentation Equilibre demande.%COLOR_RESET%
+powershell -NoProfile -Command "$ErrorActionPreference='SilentlyContinue'; $p='HKLM:\SYSTEM\CurrentControlSet\Control\Power\User\PowerSchemes'; $z='00000000-0000-0000-0000-000000000000'; foreach($n in 'ActiveOverlayAcPowerScheme','ActiveOverlayDcPowerScheme'){ $cur=(Get-ItemProperty -LiteralPath $p -Name $n -ErrorAction SilentlyContinue).$n; if($cur -ne $z){ if($null -eq $cur){ New-ItemProperty -LiteralPath $p -Name $n -PropertyType String -Value $z -Force | Out-Null } else { Set-ItemProperty -LiteralPath $p -Name $n -Value $z -ErrorAction SilentlyContinue } } }; $rc=0; try { Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class WOPwr { [DllImport(\"powrprof.dll\")] public static extern uint PowerSetUserConfiguredACPowerMode(ref Guid g); [DllImport(\"powrprof.dll\")] public static extern uint PowerSetUserConfiguredDCPowerMode(ref Guid g); }'; $g=[Guid]::Empty; if([WOPwr]::PowerSetUserConfiguredACPowerMode([ref]$g) -ne 0){$rc=1}; if([WOPwr]::PowerSetUserConfiguredDCPowerMode([ref]$g) -ne 0){$rc=1} } catch {$rc=1}; powercfg /setactive SCHEME_CURRENT; if($LASTEXITCODE -ne 0){$rc=1}; exit $rc" >nul 2>&1
+if errorlevel 1 (
+    set "POWER_MODE_ERROR=1"
+    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Mode d'alimentation Equilibre non confirme.%COLOR_RESET%
+) else (
+    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Mode d'alimentation Equilibre demande.%COLOR_RESET%
+)
 
 
 REM  7.3 - USB Selective Suspend
@@ -2865,6 +2882,8 @@ powercfg /setacvalueindex SCHEME_CURRENT 19cbb8fa-5279-450e-9fac-8a3d5fedd0c1 12
 if errorlevel 1 set "NIC_ECO_PROFILE_ERROR=1"
 powercfg /setdcvalueindex SCHEME_CURRENT 19cbb8fa-5279-450e-9fac-8a3d5fedd0c1 12bbebe6-58d6-4636-95bb-3217ef867c1a 2 >nul 2>&1
 if errorlevel 1 set "NIC_ECO_PROFILE_ERROR=1"
+powercfg /setactive SCHEME_CURRENT >nul 2>&1
+if errorlevel 1 set "NIC_ECO_PROFILE_ERROR=1"
 if not "!AIO_MODE!"=="1" (
     netsh int tcp set global rsc=enabled >nul 2>&1
     call :RESET_NAGLE_PROFILE
@@ -2935,7 +2954,9 @@ REM  7.22 - Les surcharges de l'optimiseur ont ete annulees sans toucher aux aut
 set "STR_STARTUP_LNK="
 set "ENERGY_SECTION_RC=0"
 if "!NIC_ECO_PROFILE_ERROR!"=="1" set "ENERGY_SECTION_RC=1"
+if "!POWER_MODE_ERROR!"=="1" set "ENERGY_SECTION_RC=1"
 set "NIC_ECO_PROFILE_ERROR="
+set "POWER_MODE_ERROR="
 if not "!AIO_MODE!"=="1" (
     call :SET_MEMORY_POWER_PROFILE
     if !errorlevel! NEQ 0 set "ENERGY_SECTION_RC=1"
@@ -3898,24 +3919,14 @@ if !WIDGETS_BUILD! GEQ 22000 (
 )
 endlocal & exit /b 0
 
-:CORE_ACTIVER_RECALL
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Activation de Recall et de ses fonctions associees...%COLOR_RESET%
-reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsAI" /v "DisableAIDataAnalysis" /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKCU\Software\Policies\Microsoft\Windows\WindowsAI" /v "DisableAIDataAnalysis" /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsAI" /v "AllowRecallEnablement" /t REG_DWORD /d 1 /f >nul 2>&1
+:CORE_REGLAGES_RECALL_COMMUNS
 reg delete "HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsAI" /v "TurnOffSavingSnapshots" /f >nul 2>&1
 reg delete "HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsAI" /v "AllowAIGameFeatures" /f >nul 2>&1
 reg delete "HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsAI" /v "AllowClickToDo" /f >nul 2>&1
-for %%V in (DisableAgentWorkspaces DisableAgentConnectors DisableRemoteAgentConnectors DisableClickToDo) do (
-    call :DELETE_REG_VALUE_IF_PRESENT "HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsAI" "%%V"
-)
 reg delete "HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsAI" /v "DisableImageInsights" /f >nul 2>&1
 reg delete "HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsAI" /v "DisableImageCreator" /f >nul 2>&1
 reg delete "HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsAI" /v "DisableCocreator" /f >nul 2>&1
 reg delete "HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsAI" /v "DisableGenerativeFill" /f >nul 2>&1
-for %%V in (DisableImageCreator DisableCocreator DisableGenerativeFill) do (
-    call :DELETE_REG_VALUE_IF_PRESENT "HKLM\Software\Microsoft\Windows\CurrentVersion\Policies\Paint" "%%V"
-)
 reg delete "HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsAI" /v "SetMaximumStorageSpaceForRecallSnapshots" /f >nul 2>&1
 reg delete "HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsAI" /v "SetMaximumStorageDurationForRecallSnapshots" /f >nul 2>&1
 reg delete "HKCU\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\systemAIModels" /v "Value" /f >nul 2>&1
@@ -3923,6 +3934,20 @@ reg delete "HKCU\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManag
 reg delete "HKCU\Software\Microsoft\Speech_OneCore\Settings\VoiceActivation\UserPreferenceForAllApps" /v "AgentActivationEnabled" /f >nul 2>&1
 reg delete "HKCU\Software\Microsoft\Windows\Shell\ClickToDo" /v "DisableClickToDo" /f >nul 2>&1
 reg delete "HKCU\Software\Microsoft\input\Settings" /v "InsightsEnabled" /f >nul 2>&1
+exit /b 0
+
+:CORE_ACTIVER_RECALL
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Activation de Recall et de ses fonctions associees...%COLOR_RESET%
+reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsAI" /v "DisableAIDataAnalysis" /t REG_DWORD /d 0 /f >nul 2>&1
+reg add "HKCU\Software\Policies\Microsoft\Windows\WindowsAI" /v "DisableAIDataAnalysis" /t REG_DWORD /d 0 /f >nul 2>&1
+reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsAI" /v "AllowRecallEnablement" /t REG_DWORD /d 1 /f >nul 2>&1
+for %%V in (DisableAgentWorkspaces DisableAgentConnectors DisableRemoteAgentConnectors DisableClickToDo) do (
+    call :DELETE_REG_VALUE_IF_PRESENT "HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsAI" "%%V"
+)
+for %%V in (DisableImageCreator DisableCocreator DisableGenerativeFill) do (
+    call :DELETE_REG_VALUE_IF_PRESENT "HKLM\Software\Microsoft\Windows\CurrentVersion\Policies\Paint" "%%V"
+)
+call :CORE_REGLAGES_RECALL_COMMUNS
 powershell -NoProfile -Command "$ProgressPreference='SilentlyContinue'; $f=Get-WindowsOptionalFeature -Online -FeatureName 'Recall' -ErrorAction SilentlyContinue; if($null -eq $f){exit 2}; try { Enable-WindowsOptionalFeature -Online -FeatureName 'Recall' -NoRestart -ErrorAction Stop *>$null; exit 0 } catch { exit 1 }" >nul 2>&1
 set "AI_FEATURE_RC=!errorlevel!"
 if "!AI_FEATURE_RC!"=="2" (
@@ -3939,29 +3964,16 @@ exit /b 0
 :CORE_DESACTIVER_RECALL
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Application des restrictions pour Recall...%COLOR_RESET%
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsAI" /v "DisableAIDataAnalysis" /t REG_DWORD /d 1 /f >nul 2>&1
-reg delete "HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsAI" /v "TurnOffSavingSnapshots" /f >nul 2>&1
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsAI" /v "AllowRecallEnablement" /t REG_DWORD /d 0 /f >nul 2>&1
-reg delete "HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsAI" /v "AllowAIGameFeatures" /f >nul 2>&1
-reg delete "HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsAI" /v "AllowClickToDo" /f >nul 2>&1
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsAI" /v "DisableAgentWorkspaces" /t REG_DWORD /d 2 /f >nul 2>&1
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsAI" /v "DisableAgentConnectors" /t REG_DWORD /d 2 /f >nul 2>&1
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsAI" /v "DisableRemoteAgentConnectors" /t REG_DWORD /d 2 /f >nul 2>&1
-reg delete "HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsAI" /v "DisableImageInsights" /f >nul 2>&1
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsAI" /v "DisableClickToDo" /t REG_DWORD /d 1 /f >nul 2>&1
-reg delete "HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsAI" /v "DisableImageCreator" /f >nul 2>&1
-reg delete "HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsAI" /v "DisableCocreator" /f >nul 2>&1
-reg delete "HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsAI" /v "DisableGenerativeFill" /f >nul 2>&1
 reg add "HKLM\Software\Microsoft\Windows\CurrentVersion\Policies\Paint" /v "DisableImageCreator" /t REG_DWORD /d 1 /f >nul 2>&1
 reg add "HKLM\Software\Microsoft\Windows\CurrentVersion\Policies\Paint" /v "DisableCocreator" /t REG_DWORD /d 1 /f >nul 2>&1
 reg add "HKLM\Software\Microsoft\Windows\CurrentVersion\Policies\Paint" /v "DisableGenerativeFill" /t REG_DWORD /d 1 /f >nul 2>&1
-reg delete "HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsAI" /v "SetMaximumStorageSpaceForRecallSnapshots" /f >nul 2>&1
-reg delete "HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsAI" /v "SetMaximumStorageDurationForRecallSnapshots" /f >nul 2>&1
 reg add "HKCU\Software\Policies\Microsoft\Windows\WindowsAI" /v "DisableAIDataAnalysis" /t REG_DWORD /d 1 /f >nul 2>&1
-reg delete "HKCU\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\systemAIModels" /v Value /f >nul 2>&1
-reg delete "HKCU\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\userActivityFeedGlobal" /v Value /f >nul 2>&1
-reg delete "HKCU\Software\Microsoft\Speech_OneCore\Settings\VoiceActivation\UserPreferenceForAllApps" /v AgentActivationEnabled /f >nul 2>&1
-reg delete "HKCU\Software\Microsoft\Windows\Shell\ClickToDo" /v DisableClickToDo /f >nul 2>&1
-reg delete "HKCU\Software\Microsoft\input\Settings" /v InsightsEnabled /f >nul 2>&1
+call :CORE_REGLAGES_RECALL_COMMUNS
 powershell -NoProfile -Command "$ProgressPreference='SilentlyContinue'; try { $f=Get-WindowsOptionalFeature -Online -FeatureName 'Recall' -ErrorAction SilentlyContinue; if($null -ne $f -and $f.State -ne 'DisabledWithPayloadRemoved'){ Disable-WindowsOptionalFeature -Online -FeatureName 'Recall' -Remove -NoRestart -ErrorAction Stop *>$null }; exit 0 } catch { exit 1 }" >nul 2>&1
 if !errorlevel! NEQ 0 echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Strategies actives ; composant Recall conserve.%COLOR_RESET%
 reg query "HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsAI" /v "DisableAIDataAnalysis" 2>nul | findstr /R /C:"0x1[ ]*$" >nul
@@ -4047,7 +4059,7 @@ for /d %%C in ("%Temp%\OneDrive*") do rd "%%C" /q /s >nul 2>&1
 set "ONEDRIVE_KFM_PROTECTED=0"
 reg query "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders" 2>nul | findstr /i "OneDrive" >nul 2>&1 && set "ONEDRIVE_KFM_PROTECTED=1"
 if "%ONEDRIVE_KFM_PROTECTED%"=="1" (
-    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Bureau, Documents ou Images sont DANS le dossier OneDrive.%COLOR_RESET%
+    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Un dossier utilisateur (Bureau, Documents, Images...) est DANS le dossier OneDrive.%COLOR_RESET%
     echo %COLOR_WHITE%   Ce dossier n'est donc PAS supprime : vos fichiers y sont encore.%COLOR_RESET%
     echo %COLOR_WHITE%   Desactivez d'abord 'Sauvegarde des dossiers Bureau, Documents et Images'%COLOR_RESET%
     echo %COLOR_WHITE%   Parametres ^> Comptes ^> Sauvegarde et synchronisation, puis relancez.%COLOR_RESET%
@@ -4344,24 +4356,20 @@ set /a "CLEAN_TOTAL=26"
 set /a "CLEAN_STEP=0"
 set /a "CLEAN_WARNINGS=0"
 
-set /a "CLEAN_STEP+=1"
-call :PROGRESS_BAR %CLEAN_STEP% %CLEAN_TOTAL% "Fichiers temporaires utilisateur"
+call :CLEAN_PROGRESS "Fichiers temporaires utilisateur"
 powershell -NoProfile -Command "$ErrorActionPreference='SilentlyContinue';$self=[IO.Path]::GetFullPath($env:WINOPT_SELF_BACKUP_SOURCE);Get-ChildItem -LiteralPath $env:TEMP -Force|Where-Object{$p=[IO.Path]::GetFullPath($_.FullName);$p-ne$self-and-not $self.StartsWith($p+'\',[StringComparison]::OrdinalIgnoreCase)}|Remove-Item -Recurse -Force -ErrorAction SilentlyContinue;exit 0" >nul 2>&1
 
-set /a "CLEAN_STEP+=1"
-call :PROGRESS_BAR %CLEAN_STEP% %CLEAN_TOTAL% "Fichiers temporaires Windows"
+call :CLEAN_PROGRESS "Fichiers temporaires Windows"
 del /s /q /f "%SystemRoot%\Temp\*.*" >nul 2>&1
 for /d %%d in ("%SystemRoot%\Temp\*") do rd /s /q "%%d" >nul 2>&1
 if exist "%SystemRoot%\Servicing\LC\*.tmp" del /s /q /f "%SystemRoot%\Servicing\LC\*.tmp" >nul 2>&1
 
-set /a "CLEAN_STEP+=1"
-call :PROGRESS_BAR %CLEAN_STEP% %CLEAN_TOTAL% "Logs systeme"
+call :CLEAN_PROGRESS "Logs systeme"
 del /s /q /f "%SystemRoot%\Logs\*.log" >nul 2>&1
 del /s /q /f "%SystemRoot%\System32\LogFiles\*.log" >nul 2>&1
 del /s /q /f "%SystemRoot%\Panther\*.log" >nul 2>&1
 
-set /a "CLEAN_STEP+=1"
-call :PROGRESS_BAR %CLEAN_STEP% %CLEAN_TOTAL% "Fichiers de crash et dumps"
+call :CLEAN_PROGRESS "Fichiers de crash et dumps"
 del /s /q /f "%SystemRoot%\Minidump\*.*" >nul 2>&1
 del /q /f "%SystemRoot%\*.dmp" >nul 2>&1
 del /s /q /f "%SystemRoot%\memory.dmp" >nul 2>&1
@@ -4369,13 +4377,11 @@ del /s /q /f "%SystemRoot%\LiveKernelReports\*.dmp" >nul 2>&1
 del /s /q /f "%SystemRoot%\System32\Sysdata\*.dmp" >nul 2>&1
 del /s /q /f "%LOCALAPPDATA%\CrashDumps\*.*" >nul 2>&1
 
-set /a "CLEAN_STEP+=1"
-call :PROGRESS_BAR %CLEAN_STEP% %CLEAN_TOTAL% "Rapports d'erreurs et Telemetrie"
+call :CLEAN_PROGRESS "Rapports d'erreurs et Telemetrie"
 for %%D in (ReportArchive ReportQueue Temp) do if exist "%ProgramData%\Microsoft\Windows\WER\%%D" rd /s /q "%ProgramData%\Microsoft\Windows\WER\%%D" >nul 2>&1
 for %%D in (ReportArchive ReportQueue Temp) do if exist "%LOCALAPPDATA%\Microsoft\Windows\WER\%%D" rd /s /q "%LOCALAPPDATA%\Microsoft\Windows\WER\%%D" >nul 2>&1
 
-set /a "CLEAN_STEP+=1"
-call :PROGRESS_BAR %CLEAN_STEP% %CLEAN_TOTAL% "Cache Windows Update et Delivery Optimization"
+call :CLEAN_PROGRESS "Cache Windows Update et Delivery Optimization"
 for %%S in (wuauserv bits dosvc) do (
     set "CLEAN_WAS_RUNNING_%%S=0"
     sc query %%S 2>nul | findstr /c:"RUNNING" >nul 2>&1
@@ -4394,19 +4400,16 @@ for %%S in (wuauserv bits dosvc) do (
     set "CLEAN_WAS_RUNNING_%%S="
 )
 
-set /a "CLEAN_STEP+=1"
-call :PROGRESS_BAR %CLEAN_STEP% %CLEAN_TOTAL% "Corbeille"
+call :CLEAN_PROGRESS "Corbeille"
 powershell -NoProfile -Command "Clear-RecycleBin -Force -ErrorAction SilentlyContinue" >nul 2>&1
 
-set /a "CLEAN_STEP+=1"
-call :PROGRESS_BAR %CLEAN_STEP% %CLEAN_TOTAL% "Journaux composants Windows"
+call :CLEAN_PROGRESS "Journaux composants Windows"
 del /s /q /f "%SystemRoot%\Logs\CBS\*.log" >nul 2>&1
 del /s /q /f "%SystemRoot%\Logs\CBS\*.cab" >nul 2>&1
 del /s /q /f "%SystemRoot%\Logs\DISM\*.log" >nul 2>&1
 del /s /q /f "%SystemRoot%\Logs\DISM\*.cab" >nul 2>&1
 
-set /a "CLEAN_STEP+=1"
-call :PROGRESS_BAR %CLEAN_STEP% %CLEAN_TOTAL% "Cache de polices"
+call :CLEAN_PROGRESS "Cache de polices"
 set "CLEAN_FONTCACHE_WAS_RUNNING=0"
 sc query FontCache 2>nul | findstr /c:"RUNNING" >nul 2>&1
 if !errorlevel! EQU 0 set "CLEAN_FONTCACHE_WAS_RUNNING=1"
@@ -4417,20 +4420,16 @@ del /q /f "%SystemRoot%\System32\FNTCACHE.DAT" >nul 2>&1
 if "!CLEAN_FONTCACHE_WAS_RUNNING!"=="1" net start FontCache >nul 2>&1
 set "CLEAN_FONTCACHE_WAS_RUNNING="
 
-set /a "CLEAN_STEP+=1"
-call :PROGRESS_BAR %CLEAN_STEP% %CLEAN_TOTAL% "Cache Windows Store et applications"
+call :CLEAN_PROGRESS "Cache Windows Store et applications"
 powershell -NoProfile -Command "Get-ChildItem -Path (Join-Path $env:LOCALAPPDATA 'Packages') -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -notmatch 'Edge|WebView|Microsoft\.Windows' } | ForEach-Object { Remove-Item -Path ($_.FullName+'\AC\INetCache\*') -Recurse -Force -ErrorAction SilentlyContinue; Remove-Item -Path ($_.FullName+'\AC\Temp\*') -Recurse -Force -ErrorAction SilentlyContinue; Remove-Item -Path ($_.FullName+'\LocalState\Cache\*') -Recurse -Force -ErrorAction SilentlyContinue }" >nul 2>&1
 
-set /a "CLEAN_STEP+=1"
-call :PROGRESS_BAR %CLEAN_STEP% %CLEAN_TOTAL% "Cache DNS"
+call :CLEAN_PROGRESS "Cache DNS"
 ipconfig /flushdns >nul 2>&1
 
-set /a "CLEAN_STEP+=1"
-call :PROGRESS_BAR %CLEAN_STEP% %CLEAN_TOTAL% "Journaux Event Viewer archives"
+call :CLEAN_PROGRESS "Journaux Event Viewer archives"
 del /q /f "%SystemRoot%\System32\winevt\Logs\Archive-*.evtx" >nul 2>&1
 
-set /a "CLEAN_STEP+=1"
-call :PROGRESS_BAR %CLEAN_STEP% %CLEAN_TOTAL% "Anciennes installations Windows"
+call :CLEAN_PROGRESS "Anciennes installations Windows"
 if exist "%SystemDrive%\Windows.old" (
     echo %COLOR_RED%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Supprimer Windows.old efface l'ancienne installation.%COLOR_RESET%
     call :ASK_IF_INTERACTIVE "[O] OUI : Supprimer Windows.old   [N] NON : Conserver Windows.old : "
@@ -4442,12 +4441,10 @@ if exist "%SystemDrive%\Windows.old" (
     )
 )
 
-set /a "CLEAN_STEP+=1"
-call :PROGRESS_BAR %CLEAN_STEP% %CLEAN_TOTAL% "Optimisation disque TRIM et Defrag"
+call :CLEAN_PROGRESS "Optimisation disque TRIM et Defrag"
 defrag %SystemDrive% /O /H >nul 2>&1
 
-set /a "CLEAN_STEP+=1"
-call :PROGRESS_BAR %CLEAN_STEP% %CLEAN_TOTAL% "Nettoyage Windows"
+call :CLEAN_PROGRESS "Nettoyage Windows"
 set "CLEANMGR_RC=0"
 call :SELECT_CLEANMGR_SAGEID
 if errorlevel 1 goto :CLEAN_STEP_SKIP_CLEANMGR
@@ -4466,8 +4463,7 @@ powershell -NoProfile -Command "Get-ChildItem 'Registry::HKEY_LOCAL_MACHINE\SOFT
 :CLEAN_STEP_SKIP_CLEANMGR
 set "CLEANMGR_RC="
 
-set /a "CLEAN_STEP+=1"
-call :PROGRESS_BAR %CLEAN_STEP% %CLEAN_TOTAL% "Nettoyage des composants systeme"
+call :CLEAN_PROGRESS "Nettoyage des composants systeme"
 dism /online /Cleanup-Image /StartComponentCleanup /Quiet >nul 2>&1
 set "CLEAN_DISM_RC=!errorlevel!"
 if not "!CLEAN_DISM_RC!"=="0" if not "!CLEAN_DISM_RC!"=="3010" (
@@ -4477,14 +4473,12 @@ if not "!CLEAN_DISM_RC!"=="0" if not "!CLEAN_DISM_RC!"=="3010" (
 )
 set "CLEAN_DISM_RC="
 
-set /a "CLEAN_STEP+=1"
-call :PROGRESS_BAR %CLEAN_STEP% %CLEAN_TOTAL% "Profil systeme et caches Internet"
+call :CLEAN_PROGRESS "Profil systeme et caches Internet"
 del /s /q /f "%SystemRoot%\System32\config\systemprofile\AppData\Local\*.tmp" >nul 2>&1
 del /s /q /f "%SystemRoot%\System32\config\systemprofile\AppData\Local\Microsoft\Windows\INetCache\*.*" >nul 2>&1
 del /s /q /f "%SystemRoot%\System32\config\systemprofile\AppData\LocalLow\*.tmp" >nul 2>&1
 
-set /a "CLEAN_STEP+=1"
-call :PROGRESS_BAR %CLEAN_STEP% %CLEAN_TOTAL% "Cache d'icones"
+call :CLEAN_PROGRESS "Cache d'icones"
 set "CLEAN_EXPLORER_WAS_RUNNING=0"
 tasklist /fi "imagename eq explorer.exe" 2>nul | find /i "explorer.exe" >nul
 if !errorlevel! EQU 0 set "CLEAN_EXPLORER_WAS_RUNNING=1"
@@ -4495,8 +4489,7 @@ del /q /f "%LOCALAPPDATA%\Microsoft\Windows\Explorer\thumbcache_*" >nul 2>&1
 if "!CLEAN_EXPLORER_WAS_RUNNING!"=="1" start explorer.exe >nul 2>&1
 set "CLEAN_EXPLORER_WAS_RUNNING="
 
-set /a "CLEAN_STEP+=1"
-call :PROGRESS_BAR %CLEAN_STEP% %CLEAN_TOTAL% "Widgets, Copilot, Recall"
+call :CLEAN_PROGRESS "Widgets, Copilot, Recall"
 if exist "%LOCALAPPDATA%\Packages\MicrosoftWindows.Client.CBS_cw5n1h2txyewy\AC\INetCache" rd /s /q "%LOCALAPPDATA%\Packages\MicrosoftWindows.Client.CBS_cw5n1h2txyewy\AC\INetCache" >nul 2>&1
 if exist "%LOCALAPPDATA%\Packages\MicrosoftWindows.Client.CBS_cw5n1h2txyewy\LocalCache" rd /s /q "%LOCALAPPDATA%\Packages\MicrosoftWindows.Client.CBS_cw5n1h2txyewy\LocalCache" >nul 2>&1
 if exist "%LOCALAPPDATA%\Packages\MicrosoftWindows.Client.WebExperience_cw5n1h2txyewy\AC\INetCache" rd /s /q "%LOCALAPPDATA%\Packages\MicrosoftWindows.Client.WebExperience_cw5n1h2txyewy\AC\INetCache" >nul 2>&1
@@ -4509,29 +4502,25 @@ if exist "%LOCALAPPDATA%\Packages\Microsoft.Windows.AI.Explorer_*\AC\Temp" for /
     if exist "%%d\AC\Temp" rd /s /q "%%d\AC\Temp" >nul 2>&1
 )
 
-set /a "CLEAN_STEP+=1"
-call :PROGRESS_BAR %CLEAN_STEP% %CLEAN_TOTAL% "Logs notifications"
+call :CLEAN_PROGRESS "Logs notifications"
 if exist "%LOCALAPPDATA%\Microsoft\Windows\Notifications" (
     del /s /q /f "%LOCALAPPDATA%\Microsoft\Windows\Notifications\*.log" >nul 2>&1
 )
 
-set /a "CLEAN_STEP+=1"
-call :PROGRESS_BAR %CLEAN_STEP% %CLEAN_TOTAL% "Logs OneDrive"
+call :CLEAN_PROGRESS "Logs OneDrive"
 if exist "%LOCALAPPDATA%\Microsoft\OneDrive\logs" rd /s /q "%LOCALAPPDATA%\Microsoft\OneDrive\logs" >nul 2>&1
 if exist "%LOCALAPPDATA%\Microsoft\OneDrive\setup\logs" rd /s /q "%LOCALAPPDATA%\Microsoft\OneDrive\setup\logs" >nul 2>&1
 if exist "%LOCALAPPDATA%\Microsoft\OneDrive\setup\*.log" del /s /q /f "%LOCALAPPDATA%\Microsoft\OneDrive\setup\*.log" >nul 2>&1
 if exist "%LOCALAPPDATA%\Microsoft\OneDrive\setup\*.tmp" del /q /f "%LOCALAPPDATA%\Microsoft\OneDrive\setup\*.tmp" >nul 2>&1
 if exist "%LOCALAPPDATA%\Microsoft\OneDrive\*.tmp" del /s /q /f "%LOCALAPPDATA%\Microsoft\OneDrive\*.tmp" >nul 2>&1
 
-set /a "CLEAN_STEP+=1"
-call :PROGRESS_BAR %CLEAN_STEP% %CLEAN_TOTAL% "Logs support Defender"
+call :CLEAN_PROGRESS "Logs support Defender"
 if exist "%ProgramData%\Microsoft\Windows Defender\Support\*.log" del /s /q /f "%ProgramData%\Microsoft\Windows Defender\Support\*.log" >nul 2>&1
 if exist "%ProgramData%\Microsoft\Windows Defender\Support\*.cab" del /s /q /f "%ProgramData%\Microsoft\Windows Defender\Support\*.cab" >nul 2>&1
 if exist "%ProgramData%\Microsoft\Windows Defender\Support\*.tmp" del /s /q /f "%ProgramData%\Microsoft\Windows Defender\Support\*.tmp" >nul 2>&1
 if exist "%ProgramData%\Microsoft\Windows Defender\Scans\*.tmp" del /s /q /f "%ProgramData%\Microsoft\Windows Defender\Scans\*.tmp" >nul 2>&1
 
-set /a "CLEAN_STEP+=1"
-call :PROGRESS_BAR %CLEAN_STEP% %CLEAN_TOTAL% "Optimisation indexation recherche"
+call :CLEAN_PROGRESS "Optimisation indexation recherche"
 set "CLEAN_WSEARCH_WAS_RUNNING=0"
 sc query WSearch 2>nul | findstr /c:"RUNNING" >nul 2>&1
 if !errorlevel! EQU 0 set "CLEAN_WSEARCH_WAS_RUNNING=1"
@@ -4541,18 +4530,15 @@ if exist "%ProgramData%\Microsoft\Search\Data\Applications\Windows\*.log" del /s
 if "!CLEAN_WSEARCH_WAS_RUNNING!"=="1" net start WSearch >nul 2>&1
 set "CLEAN_WSEARCH_WAS_RUNNING="
 
-set /a "CLEAN_STEP+=1"
-call :PROGRESS_BAR %CLEAN_STEP% %CLEAN_TOTAL% "Cache Bureau a distance RDP"
+call :CLEAN_PROGRESS "Cache Bureau a distance RDP"
 if exist "%LOCALAPPDATA%\Microsoft\TerminalServerClient\Cache" rd /s /q "%LOCALAPPDATA%\Microsoft\TerminalServerClient\Cache" >nul 2>&1
 if exist "%LOCALAPPDATA%\Microsoft\Remote Desktop Connection Manager\*.tmp" del /s /q /f "%LOCALAPPDATA%\Microsoft\Remote Desktop Connection Manager\*.tmp" >nul 2>&1
 
-set /a "CLEAN_STEP+=1"
-call :PROGRESS_BAR %CLEAN_STEP% %CLEAN_TOTAL% "Temporaires Office"
+call :CLEAN_PROGRESS "Temporaires Office"
 if exist "%LOCALAPPDATA%\Microsoft\Office\*.tmp" del /s /q /f "%LOCALAPPDATA%\Microsoft\Office\*.tmp" >nul 2>&1
 if exist "%TEMP%\Microsoft\Office\*.tmp" del /s /q /f "%TEMP%\Microsoft\Office\*.tmp" >nul 2>&1
 
-set /a "CLEAN_STEP+=1"
-call :PROGRESS_BAR %CLEAN_STEP% %CLEAN_TOTAL% "Cache npm"
+call :CLEAN_PROGRESS "Cache npm"
 powershell -NoProfile -Command "$cache=[string](npm config get cache 2>$null|Select-Object -First 1); $cache=$cache.Trim(); if($cache -and [IO.Path]::IsPathRooted($cache) -and (Test-Path -LiteralPath $cache -PathType Container)){ foreach($n in '_cacache','_npx','_logs'){ $d=Join-Path $cache $n; if(Test-Path -LiteralPath $d -PathType Container){ Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction SilentlyContinue } } }" >nul 2>&1
 
 if "%SPACE_MEASURE_OK%"=="1" (
