@@ -17,7 +17,7 @@
 
 - `INIT_PROFILS` owns normalization and composite flags: usage owns input/I/O/GPU latency; power owns energy/NIC/plan.
 - Gaming+MaxPerf alone gets aggressive Nagle/DelACK and RSC/LSO. MaxPerf disables adapter power saving for both usages (EEE, green Ethernet, selective suspend); Normal keeps Wake-on-LAN and flow control.
-- The Defender workload profile follows the PERFORMANCE MAX power profile (`PROFIL_POWER=0`).
+- The Defender workload profile follows the PERFORMANCE MAX power profile (`PROFIL_POWER=0`), except in *Tout optimiser* when Defender was actually disabled; a refusal (Tamper Protection is on by default) still applies the lighter profile.
 - *Tout optimiser* applies it without confirmation because the usage and energy choice is already asked; the Defender question and recap must show that Performance Max lightens analyses even when Defender itself stays enabled. Windows-default mode restores captured values, or documented defaults when no capture exists.
 - Default laptops to Eco and desktops to MaxPerf; retain actual detected laptop type.
 - Timer diagnostic BCD overrides are removed for every profile.
@@ -99,8 +99,10 @@
 
 - Preserve OEM/custom plans, global hibernation/fast-start preferences and driver-owned WDF values.
 - Eco clears the Windows power mode overlays (AC/DC) to Balanced via the documented powrprof APIs (`const GUID *` pointer) and registry values; it also sets Wi-Fi power saving AC=0/DC=2 explicitly, then reactivates `SCHEME_CURRENT` so the value-index writes apply. Power-mode API failures set the energy section result instead of reporting `[FAIT]`.
+- MaxPerf pins the minimum processor state to 100 % on AC and DC. Eco resets `SCHEDPOLICY` to `5` on the Balanced plan except for Gaming usage. Gaming keeps `SCHEDPOLICY` `2` on AC and DC; only Gaming+Eco on a laptop keeps `5` on DC. MaxPerf rewrites it so the manual energy path matches. Eco restores the captured Defender scan settings, then drops the capture so the next MaxPerf run captures afresh.
 - `PowerRestoreDefaultPowerSchemes` deletes all plans.
 - Ultimate Performance `e9a42b02` was hidden/nonactivatable on 25H2 until duplicated to a fixed GUID; keep reuse idempotent.
+- MaxPerf writes `PERFEPP`/`PERFEPP1` `0`, `PERFBOOSTMODE` `2` and `IDLEDISABLE` `0` on AC and DC. EPP only acts with CPPC v2 and autonomous mode enabled; Aggressive boost differs from Enabled only without autonomous mode.
 - USB changes target the selected plan with one final activation.
 - Keep hardcoded `SUB_PROCESSOR` where localized aliases fail; optional GPU driver keys may be absent without error.
 - Observed stock (not universally inferred): `VetoPolicy=0`, `Attributes=1` for Thread Director/P/E parking and `2` for PCIe visibility.
@@ -201,4 +203,5 @@ Consulted 2026-10-16 and compared with settings; Windows tests establish paths/s
 - Community cross-checks: [Win11Debloat](https://github.com/Raphire/Win11Debloat), [WinUtil](https://github.com/ChrisTitusTech/winutil). Their lists establish neither necessity nor performance gains.
 - [PowerSetUserConfiguredACPowerMode](https://learn.microsoft.com/en-us/windows/win32/api/powrprof/nf-powrprof-powersetuserconfiguredacpowermode) and [PowerSetUserConfiguredDCPowerMode](https://learn.microsoft.com/en-us/windows/win32/api/powrprof/nf-powrprof-powersetuserconfigureddcpowermode) (consulted 2026-12-17): Balanced is GUID_POWER_MODE_NONE 00000000-0000-0000-0000-000000000000; power modes were previously called overlays. Both APIs take a `const GUID *` pointer; value-index writes need [powercfg /setactive](https://learn.microsoft.com/en-us/windows-server/administration/performance-tuning/hardware/power/power-performance-tuning) to apply (consulted 2026-12-17).
 - [TCP ACK registry entry](https://learn.microsoft.com/en-us/troubleshoot/windows-server/networking/registry-entry-control-tcp-acknowledgment-behavior) (consulted 2026-12-17): `TcpAckFrequency` is documented under `Tcpip\Parameters\Interfaces\<GUID>` only.
+- [PerfEnergyPreference](https://learn.microsoft.com/en-us/windows-hardware/customize/power-settings/options-for-perf-state-engine-perfenergypreference) and [PerfBoostMode](https://learn.microsoft.com/en-us/windows-hardware/customize/power-settings/options-for-perf-state-engine-perfboostmode) (consulted 2026-12-19): ranges, meaning and applicability.
 - [netsh interface tcp](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/netsh-interface) (consulted 2026-12-17): `pacingprofile=off|initialwindow|slowstart|always|default` and `ecncapability` values.
