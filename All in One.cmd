@@ -1117,7 +1117,12 @@ if "!DESACTIVER_DEFENDER!"=="1" (
 ) else if "!PROFIL_POWER!"=="0" (
     echo %COLOR_YELLOW% [ALLEGE]%COLOR_RESET% %COLOR_WHITE%Windows Defender par Performance max%COLOR_RESET%
 ) else (
-    echo %COLOR_GREEN% [INCHANGE]%COLOR_RESET% %COLOR_WHITE%Windows Defender%COLOR_RESET%
+    reg query "HKLM\SOFTWARE\WindowsOptimizer\DefenderPerf" /v Captured >nul 2>&1
+    if !errorlevel! EQU 0 (
+        echo %COLOR_CYAN% [RETABLIR]%COLOR_RESET% %COLOR_WHITE%Analyses Windows Defender d'avant Performance max%COLOR_RESET%
+    ) else (
+        echo %COLOR_GREEN% [INCHANGE]%COLOR_RESET% %COLOR_WHITE%Windows Defender%COLOR_RESET%
+    )
 )
 if "!DESACTIVER_ANIMATIONS!"=="1" (
     echo %COLOR_YELLOW% [DESACTIVER]%COLOR_RESET% %COLOR_WHITE%Animations Windows%COLOR_RESET%
@@ -1192,11 +1197,14 @@ if "!PROFIL_POWER!"=="0" (
 if "!APPLIQUER_SECURITE!"=="1" (
     call :APPLIQUER_PROFIL_SECURITE
 )
+set "AIO_DEFENDER_OFF=0"
+if "!PROFIL_POWER!"=="0" set "DEFENDER_PERF_UNDONE="
 if "!DESACTIVER_DEFENDER!"=="1" (
     call :DESACTIVER_DEFENDER_SECTION
+    if !errorlevel! EQU 0 set "AIO_DEFENDER_OFF=1"
 )
 set "AIO_DEFENDER_PERF_RC="
-if "!PROFIL_POWER!"=="0" (
+if "!PROFIL_POWER!"=="0" if "!AIO_DEFENDER_OFF!"=="0" (
     call :APPLY_DEFENDER_PERF_SECTION
     set "AIO_DEFENDER_PERF_RC=!errorlevel!"
 )
@@ -1238,6 +1246,8 @@ set "AIO_NETWORK_RC="
 set "AIO_POWER_RC="
 set "AIO_GPU_RC="
 set "AIO_PERIPH_RC="
+set "AIO_DEFENDER_OFF="
+set "DEFENDER_PERF_UNDONE="
 set "AIO_DEFENDER_PERF_RC="
 goto :MENU_PRINCIPAL
 
@@ -1295,6 +1305,8 @@ if "!APPLIQUER_SECURITE!"=="1" (
 )
 if "!DESACTIVER_DEFENDER!"=="1" (
     echo %COLOR_YELLOW%[DEMANDE]%COLOR_RESET% %COLOR_WHITE%Desactivation de Windows Defender demandee.%COLOR_RESET%
+) else if "!DEFENDER_PERF_UNDONE!"=="1" (
+    echo %COLOR_GREEN%[OK]%COLOR_RESET% %COLOR_WHITE%Analyses Defender d'avant Performance max retablies.%COLOR_RESET%
 ) else if not defined AIO_DEFENDER_PERF_RC (
     echo %COLOR_CYAN%[INCHANGE]%COLOR_RESET% %COLOR_WHITE%Aucun changement de Windows Defender.%COLOR_RESET%
 )
@@ -1708,7 +1720,7 @@ set "STEP_ERRORS=0"
 if "!PROFIL_USAGE!"=="0" (
     powercfg /setacvalueindex SCHEME_CURRENT 54533251-82be-4824-96c1-47b60b740d00 93b8b6dc-0698-4d1c-9ee4-0644e900c85d 2 >nul 2>&1
     if !errorlevel! NEQ 0 set /a "STEP_ERRORS+=1"
-    if "!DETECTE_PORTABLE!"=="1" (
+    if "!DETECTE_PORTABLE!!PROFIL_POWER!"=="11" (
         powercfg /setdcvalueindex SCHEME_CURRENT 54533251-82be-4824-96c1-47b60b740d00 93b8b6dc-0698-4d1c-9ee4-0644e900c85d 5 >nul 2>&1
         if !errorlevel! NEQ 0 set /a "STEP_ERRORS+=1"
         call :STEP_RESULT "Reglage Gaming : performances favorisees sur secteur" "" "Reglage Gaming sur secteur partiellement applique" "La batterie reste equilibree."
@@ -1721,6 +1733,7 @@ if "!PROFIL_USAGE!"=="0" (
     call :SET_POWERCFG_ACDC 54533251-82be-4824-96c1-47b60b740d00 93b8b6dc-0698-4d1c-9ee4-0644e900c85d 5
     call :STEP_RESULT "Planification des coeurs reglee pour le profil Normal" "" "Planification des coeurs partiellement reglee pour le profil Normal"
 )
+if not "!AIO_MODE!"=="1" powercfg /setactive SCHEME_CURRENT >nul 2>&1
 
 call :FINISH_ACTION "Reglages systeme"
 exit /b !SYSTEM_SECTION_ERROR!
@@ -2566,6 +2579,12 @@ call :SET_POWERCFG_ACDC 238c9fa8-0aad-41ed-83f4-97be242c8f20 94ac6d29-73ce-41a6-
 call :SET_POWERCFG_ACDC 238c9fa8-0aad-41ed-83f4-97be242c8f20 9d7815a6-7ee4-497e-8888-515a05f02364 0
 call :SET_POWERCFG_ACDC 2a737441-1930-4402-8d77-b2bebba308a3 0853a681-27c8-4100-a2fd-82013e970683 0
 
+call :SET_POWERCFG_ACDC 54533251-82be-4824-96c1-47b60b740d00 893dee8e-2bef-41e0-89c6-b55d0929964c 100
+if "!PROFIL_USAGE!"=="0" (
+    call :SET_POWERCFG_ACDC 54533251-82be-4824-96c1-47b60b740d00 93b8b6dc-0698-4d1c-9ee4-0644e900c85d 2
+) else (
+    call :SET_POWERCFG_ACDC 54533251-82be-4824-96c1-47b60b740d00 93b8b6dc-0698-4d1c-9ee4-0644e900c85d 5
+)
 call :SET_POWERCFG_ACDC 54533251-82be-4824-96c1-47b60b740d00 bc5038f7-23e0-4960-96da-33abaf5935ec 100
 call :SET_POWERCFG_ACDC 54533251-82be-4824-96c1-47b60b740d00 94d3a615-a899-4ac5-ae2b-e4d8f634367f 1
 call :SET_POWERCFG_ACDC 7516b95f-f776-4464-8c53-06167f40cc99 3c0bc021-c8a8-4e07-a973-6b14cbcb2b7e 600
@@ -2591,6 +2610,13 @@ call :STEP_RESULT "Coeurs de processeur maintenus disponibles" "" "Reglages de r
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Le processeur evite la mise en veille automatique des coeurs.%COLOR_RESET%
 call :SET_POWERCFG_ACDC 54533251-82be-4824-96c1-47b60b740d00 0cc5b647-c1df-4637-891a-dec35c318584 100
 call :STEP_RESULT "Reglage des coeurs demande" "" "Reglage des coeurs partiellement applique"
+
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Verrouillage du boost CPU, EPP et C-States...%COLOR_RESET%
+call :SET_POWERCFG_ACDC 54533251-82be-4824-96c1-47b60b740d00 36687f9e-e3a5-4dbf-b1dc-15eb381c6863 0
+call :SET_POWERCFG_ACDC 54533251-82be-4824-96c1-47b60b740d00 36687f9e-e3a5-4dbf-b1dc-15eb381c6864 0
+call :SET_POWERCFG_ACDC 54533251-82be-4824-96c1-47b60b740d00 be337238-0d82-4146-a960-4f3749d470c7 2
+call :SET_POWERCFG_ACDC 54533251-82be-4824-96c1-47b60b740d00 5d76a2ca-e8c0-402f-a133-2158492d58ad 0
+call :STEP_RESULT "Boost CPU, EPP et C-States verrouilles pour Performance max" "" "Reglages boost CPU / EPP partiellement appliques"
 
 REM  7.5 - Desactivation economies d'energie USB et peripheriques HID/USB
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Reduction de la mise en veille des peripheriques...%COLOR_RESET%
@@ -2680,8 +2706,6 @@ if exist "%STR_EXE%" (
 
 REM  7.11 - Desactivation du PDC et Power Throttling
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Le processeur ne sera plus limite automatiquement.%COLOR_RESET%
-reg add "HKLM\SYSTEM\CurrentControlSet\Control\Power\PDC\Activators\Default\VetoPolicy" /v "EA:EnergySaverEngaged" /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKLM\SYSTEM\CurrentControlSet\Control\Power\PDC\Activators\28\VetoPolicy" /v "EA:PowerStateDischarging" /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerThrottling" /v PowerThrottlingOff /t REG_DWORD /d 1 /f >nul 2>&1
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Reglage de la limitation automatique demande.%COLOR_RESET%
 
@@ -2842,6 +2866,10 @@ echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Autolancement SetTimerResolut
 REM  7.6 - Restaurer Intel Thread Director (visibilite panneau)
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Windows peut a nouveau regler la repartition des taches.%COLOR_RESET%
 reg add "HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerSettings\54533251-82be-4824-96c1-47b60b740d00\93b8b6dc-0698-4d1c-9ee4-0644e900c85d" /v Attributes /t REG_DWORD /d 1 /f >nul 2>&1
+if not "!PROFIL_USAGE!"=="0" (
+    powercfg /setacvalueindex SCHEME_CURRENT 54533251-82be-4824-96c1-47b60b740d00 93b8b6dc-0698-4d1c-9ee4-0644e900c85d 5 >nul 2>&1
+    powercfg /setdcvalueindex SCHEME_CURRENT 54533251-82be-4824-96c1-47b60b740d00 93b8b6dc-0698-4d1c-9ee4-0644e900c85d 5 >nul 2>&1
+)
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Reglage de la repartition des taches demande.%COLOR_RESET%
 
 REM  7.7 - Restaurer Core Parking (powercfg + visibilite panneau)
@@ -2851,8 +2879,6 @@ echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Mise en veille des coeurs ren
 
 REM  7.8 - Power Throttling
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Windows peut de nouveau limiter le processeur si necessaire.%COLOR_RESET%
-reg add "HKLM\SYSTEM\CurrentControlSet\Control\Power\PDC\Activators\Default\VetoPolicy" /v "EA:EnergySaverEngaged" /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKLM\SYSTEM\CurrentControlSet\Control\Power\PDC\Activators\28\VetoPolicy" /v "EA:PowerStateDischarging" /t REG_DWORD /d 0 /f >nul 2>&1
 reg delete "HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerThrottling" /v PowerThrottlingOff /f >nul 2>&1
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Limitation automatique rendue a Windows.%COLOR_RESET%
 
@@ -2954,6 +2980,8 @@ REM  7.22 - Les surcharges de l'optimiseur ont ete annulees sans toucher aux aut
 set "STR_STARTUP_LNK="
 set "ENERGY_SECTION_RC=0"
 if "!NIC_ECO_PROFILE_ERROR!"=="1" set "ENERGY_SECTION_RC=1"
+call :ANNULER_DEFENDER_PERF
+if !errorlevel! NEQ 0 set "ENERGY_SECTION_RC=1"
 if "!POWER_MODE_ERROR!"=="1" set "ENERGY_SECTION_RC=1"
 set "NIC_ECO_PROFILE_ERROR="
 set "POWER_MODE_ERROR="
@@ -3401,6 +3429,16 @@ if "!DEFENDER_PERF_ERROR!"=="0" (
     echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Profil Defender partiel ou refuse par Windows.%COLOR_RESET%
 )
 exit /b !DEFENDER_PERF_ERROR!
+
+:ANNULER_DEFENDER_PERF
+set "DEFENDER_PERF_UNDONE="
+reg query "HKLM\SOFTWARE\WindowsOptimizer\DefenderPerf" /v Captured >nul 2>&1
+if errorlevel 1 exit /b 0
+call :RESTORE_DEFENDER_PERF_SECTION
+if !errorlevel! NEQ 0 exit /b 1
+reg delete "HKLM\SOFTWARE\WindowsOptimizer\DefenderPerf" /f >nul 2>&1
+set "DEFENDER_PERF_UNDONE=1"
+exit /b 0
 
 :RESTORE_DEFENDER_PERF_SECTION
 set "DEFENDER_PERF_ERROR=0"
@@ -4059,7 +4097,7 @@ for /d %%C in ("%Temp%\OneDrive*") do rd "%%C" /q /s >nul 2>&1
 set "ONEDRIVE_KFM_PROTECTED=0"
 reg query "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders" 2>nul | findstr /i "OneDrive" >nul 2>&1 && set "ONEDRIVE_KFM_PROTECTED=1"
 if "%ONEDRIVE_KFM_PROTECTED%"=="1" (
-    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Un dossier utilisateur (Bureau, Documents, Images...) est DANS le dossier OneDrive.%COLOR_RESET%
+    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Un dossier utilisateur ^(Bureau, Documents, Images...^) est DANS le dossier OneDrive.%COLOR_RESET%
     echo %COLOR_WHITE%   Ce dossier n'est donc PAS supprime : vos fichiers y sont encore.%COLOR_RESET%
     echo %COLOR_WHITE%   Desactivez d'abord 'Sauvegarde des dossiers Bureau, Documents et Images'%COLOR_RESET%
     echo %COLOR_WHITE%   Parametres ^> Comptes ^> Sauvegarde et synchronisation, puis relancez.%COLOR_RESET%
