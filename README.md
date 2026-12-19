@@ -93,7 +93,7 @@ Choisissez un usage et un niveau d'énergie. Les sections **[1] à [7]** ne dema
 - **Normal + Eco** : le mode d'alimentation Windows est remis sur Équilibré (les surcharges « Performances maximales » sont retirées), le Wi-Fi reste en économie d'énergie sur batterie (0 sur secteur, 2 sur batterie). Les réglages TCP de latence sont retirés en IPv4 et IPv6 ; sur portable, le lissage TCP (pacing) est activé.
 - **Réseau, Gaming + Performance Max** : économies d'énergie de la carte réseau réduites et réglages de latence, selon ce que propose le pilote.
 - **Performance Max** : compression mémoire coupée au-delà de 8 Go de RAM, économies d'énergie des disques coupées (Eco les rétablit).
-- **Defender, Performance Max** : analyses plus légères (priorité basse, aucune analyse planifiée, ni réseau, ni USB). La protection en temps réel reste active. Le mode **Défaut Windows** du menu [8] rétablit les valeurs d'origine.
+- **Defender, Performance Max** : analyses plus légères (priorité basse, aucune analyse planifiée, ni réseau, ni USB). La protection en temps réel reste active. Passer en **Eco**, ou choisir **Défaut Windows** dans le menu [8], rétablit les valeurs d'origine.
 - **Fichier hosts** : Defender signale à tort le blocage de télémétrie (`PossibleHostsFileHijack`). Le script exclut ce seul fichier de l'analyse ; l'exclusion reste après une restauration.
 - **Menu contextuel** : ajoute « Devenir Propriétaire » aux fichiers et dossiers (prise de possession `takeown`/`icacls`) ; le mode **Défaut Windows** restaure l'état capturé.
 
