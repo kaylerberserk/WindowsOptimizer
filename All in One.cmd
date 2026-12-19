@@ -4059,7 +4059,7 @@ for /d %%C in ("%Temp%\OneDrive*") do rd "%%C" /q /s >nul 2>&1
 set "ONEDRIVE_KFM_PROTECTED=0"
 reg query "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders" 2>nul | findstr /i "OneDrive" >nul 2>&1 && set "ONEDRIVE_KFM_PROTECTED=1"
 if "%ONEDRIVE_KFM_PROTECTED%"=="1" (
-    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Un dossier utilisateur (Bureau, Documents, Images...) est DANS le dossier OneDrive.%COLOR_RESET%
+    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Un dossier utilisateur ^(Bureau, Documents, Images...^) est DANS le dossier OneDrive.%COLOR_RESET%
     echo %COLOR_WHITE%   Ce dossier n'est donc PAS supprime : vos fichiers y sont encore.%COLOR_RESET%
     echo %COLOR_WHITE%   Desactivez d'abord 'Sauvegarde des dossiers Bureau, Documents et Images'%COLOR_RESET%
     echo %COLOR_WHITE%   Parametres ^> Comptes ^> Sauvegarde et synchronisation, puis relancez.%COLOR_RESET%
