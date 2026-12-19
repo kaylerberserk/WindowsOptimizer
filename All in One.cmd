@@ -2005,9 +2005,9 @@ if "!PROFIL_USAGE!"=="0" (
 )
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Reglage des priorites demande au pilote GPU.%COLOR_RESET%
 
-REM  4.8 - NVIDIA Profile Inspector
+REM  4.8 - NVIDIA Profile Inspector (ignore en Gaming+Eco pour preserver l autonomie GPU)
 if "!HAS_NVIDIA!"=="1" (
-    if "!PROFIL_USAGE!"=="0" (
+    if "!PROFIL_USAGE!!PROFIL_POWER!"=="00" (
         echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Preparation du profil GPU NVIDIA...%COLOR_RESET%
         echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Preparation de NVIDIA Profile Inspector et du profil...%COLOR_RESET%
         call :PREPARER_NPI ""
