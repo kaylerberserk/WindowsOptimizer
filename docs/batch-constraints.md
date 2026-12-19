@@ -99,7 +99,7 @@
 - Eco clears the Windows power mode overlays (AC/DC) to Balanced via the documented powrprof APIs (`const GUID *` pointer) and registry values; it also sets Wi-Fi power saving AC=0/DC=2 explicitly, then reactivates `SCHEME_CURRENT` so the value-index writes apply. Power-mode API failures set the energy section result instead of reporting `[FAIT]`.
 - `PowerRestoreDefaultPowerSchemes` deletes all plans.
 - Ultimate Performance `e9a42b02` was hidden/nonactivatable on 25H2 until duplicated to a fixed GUID; keep reuse idempotent.
-- MaxPerf writes `PERFEPP`/`PERFEPP1` `0` on AC only, so battery keeps the plan value; `PERFBOOSTMODE` `2` and `IDLEDISABLE` `0` apply to AC and DC. EPP only acts with CPPC v2 and autonomous mode enabled; Aggressive boost differs from Enabled only without autonomous mode.
+- MaxPerf writes `PERFEPP`/`PERFEPP1` `0`, `PERFBOOSTMODE` `2` and `IDLEDISABLE` `0` on AC and DC. EPP only acts with CPPC v2 and autonomous mode enabled; Aggressive boost differs from Enabled only without autonomous mode.
 - USB changes target the selected plan with one final activation.
 - Keep hardcoded `SUB_PROCESSOR` where localized aliases fail; optional GPU driver keys may be absent without error.
 - Observed stock (not universally inferred): `VetoPolicy=0`, `Attributes=1` for Thread Director/P/E parking and `2` for PCIe visibility.
