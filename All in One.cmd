@@ -1654,7 +1654,7 @@ reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\PerfTrack" /v Disabled /t REG_
 reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Diagnostics\PerfTrack" /v Enabled /t REG_DWORD /d 0 /f >nul 2>&1
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Reglages de confidentialite avances appliques%COLOR_RESET%
 
-REM  1.9 - Navigateurs
+REM  1.9 - Navigateurs (Edge + Chrome, reactivite web et anti-bloat UI)
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Optimisation navigateurs...%COLOR_RESET%
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v HideFirstRunExperience /t REG_DWORD /d 1 /f >nul 2>&1
 reg add "HKCU\Software\Policies\Microsoft\Edge" /v StartupBoostEnabled /t REG_DWORD /d 1 /f >nul 2>&1
@@ -1664,6 +1664,12 @@ reg add "HKCU\Software\Policies\Microsoft\Edge" /v DnsOverHttpsTemplates /t REG_
 reg add "HKCU\Software\Policies\Microsoft\Edge" /v HardwareAccelerationModeEnabled /t REG_DWORD /d 1 /f >nul 2>&1
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v DiagnosticData /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v PersonalizationReportingEnabled /t REG_DWORD /d 0 /f >nul 2>&1
+reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v ShowRecommendationsEnabled /t REG_DWORD /d 0 /f >nul 2>&1
+reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v EdgeShoppingAssistantEnabled /t REG_DWORD /d 0 /f >nul 2>&1
+reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v ShowMicrosoftRewards /t REG_DWORD /d 0 /f >nul 2>&1
+reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v SpotlightExperiencesAndRecommendationsEnabled /t REG_DWORD /d 0 /f >nul 2>&1
+reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v NewTabPageContentEnabled /t REG_DWORD /d 0 /f >nul 2>&1
+reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v ShowAcrobatSubscriptionButton /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKCU\Software\Policies\Microsoft\Edge" /v UserFeedbackAllowed /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKCU\Software\Policies\Microsoft\Edge" /v BackgroundModeEnabled /t REG_DWORD /d 1 /f >nul 2>&1
 reg add "HKCU\Software\Policies\Microsoft\Edge" /v EdgeCollectionsEnabled /t REG_DWORD /d 0 /f >nul 2>&1
@@ -1675,6 +1681,7 @@ reg add "HKCU\Software\Policies\Google\Chrome" /v DnsOverHttpsMode /t REG_SZ /d 
 reg add "HKCU\Software\Policies\Google\Chrome" /v DnsOverHttpsTemplates /t REG_SZ /d "https://cloudflare-dns.com/dns-query" /f >nul 2>&1
 reg add "HKCU\Software\Policies\Google\Chrome" /v HardwareAccelerationModeEnabled /t REG_DWORD /d 1 /f >nul 2>&1
 reg add "HKCU\Software\Policies\Google\Chrome" /v BackgroundModeEnabled /t REG_DWORD /d 1 /f >nul 2>&1
+reg add "HKCU\Software\Policies\Google\Chrome" /v NetworkPredictionOptions /t REG_DWORD /d 0 /f >nul 2>&1
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Navigateurs optimises%COLOR_RESET%
 
 REM  1.10 - Desactivation du stockage reserve
@@ -1998,9 +2005,9 @@ if "!PROFIL_USAGE!"=="0" (
 )
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Reglage des priorites demande au pilote GPU.%COLOR_RESET%
 
-REM  4.8 - NVIDIA Profile Inspector
+REM  4.8 - NVIDIA Profile Inspector (ignore en Gaming+Eco pour preserver l autonomie GPU)
 if "!HAS_NVIDIA!"=="1" (
-    if "!PROFIL_USAGE!"=="0" (
+    if "!PROFIL_USAGE!!PROFIL_POWER!"=="00" (
         echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Preparation du profil GPU NVIDIA...%COLOR_RESET%
         echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Preparation de NVIDIA Profile Inspector et du profil...%COLOR_RESET%
         call :PREPARER_NPI ""
@@ -2783,6 +2790,7 @@ if not "!AIO_MODE!"=="1" (
     call :SET_MEMORY_POWER_PROFILE
     if !errorlevel! NEQ 0 set "ENERGY_SECTION_RC=1"
 )
+call :SET_BROWSER_POWER_PROFILE 0
 call :FINISH_ACTION "Reglages d'energie Performance max"
 exit /b !ENERGY_SECTION_RC!
 
@@ -2989,6 +2997,7 @@ if not "!AIO_MODE!"=="1" (
     call :SET_MEMORY_POWER_PROFILE
     if !errorlevel! NEQ 0 set "ENERGY_SECTION_RC=1"
 )
+call :SET_BROWSER_POWER_PROFILE 1
 call :FINISH_ACTION "Reglages d'energie Eco"
 exit /b !ENERGY_SECTION_RC!
 
@@ -5128,6 +5137,20 @@ if not "%~4"=="" echo %COLOR_WHITE%%~4%COLOR_RESET%
 :STEP_RESULT_END
 set "STEP_ERRORS=0"
 set "STEP_TAG="
+exit /b 0
+
+:SET_BROWSER_POWER_PROFILE
+if "%~1"=="0" (
+    reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v SleepingTabsEnabled /t REG_DWORD /d 0 /f >nul 2>&1
+    reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v EfficiencyModeEnabled /t REG_DWORD /d 0 /f >nul 2>&1
+    reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v BatterySaverModeAvailability /t REG_DWORD /d 0 /f >nul 2>&1
+
+    reg add "HKLM\SOFTWARE\Policies\Google\Chrome" /v HighEfficiencyModeEnabled /t REG_DWORD /d 0 /f >nul 2>&1
+    reg add "HKLM\SOFTWARE\Policies\Google\Chrome" /v BatterySaverModeAvailability /t REG_DWORD /d 0 /f >nul 2>&1
+) else (
+    for %%V in (SleepingTabsEnabled EfficiencyModeEnabled BatterySaverModeAvailability IntensiveWakeUpThrottlingEnabled) do reg delete "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v "%%V" /f >nul 2>&1
+    for %%V in (HighEfficiencyModeEnabled BatterySaverModeAvailability IntensiveWakeUpThrottlingEnabled) do reg delete "HKLM\SOFTWARE\Policies\Google\Chrome" /v "%%V" /f >nul 2>&1
+)
 exit /b 0
 
 :SET_UI_ANIMATIONS
