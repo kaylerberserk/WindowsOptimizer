@@ -2247,11 +2247,6 @@ if !errorlevel! NEQ 0 (
 ) else (
     echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Profil NIC Eco demande%COLOR_RESET%
 )
-call :SET_NIC_PROFILE_CONVERGENCE !PROFIL_POWER! !PROFIL_USAGE!
-if !errorlevel! NEQ 0 (
-    set "NETWORK_SECTION_ERROR=1"
-    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%La convergence des cartes reseau reste partielle.%COLOR_RESET%
-)
 REM  5.8 - Gestion energie USB (impacte adaptateurs Wi-Fi USB, clavier, souris)
 set "USB_POWER_DEFERRED=0"
 if "!AIO_MODE!"=="1" set "USB_POWER_DEFERRED=1"
@@ -2762,11 +2757,6 @@ if not "!AIO_MODE!"=="1" (
     ) else (
         echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Synchronisation avec Performance max demandee.%COLOR_RESET%
     )
-    call :SET_NIC_PROFILE_CONVERGENCE 0 !PROFIL_USAGE!
-    if !errorlevel! NEQ 0 (
-        set "NIC_PROFILE_ERROR=1"
-        echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%La convergence des cartes reseau reste partielle.%COLOR_RESET%
-    )
 )
 
 powercfg /S SCHEME_CURRENT >nul 2>&1
@@ -2915,8 +2905,6 @@ if not "!AIO_MODE!"=="1" (
     call :RESET_NAGLE_PROFILE
     call :APPLIQUER_PACING_TCP
     call :SET_NIC_PROFILE 1 1
-    if !errorlevel! NEQ 0 set "NIC_ECO_PROFILE_ERROR=1"
-    call :SET_NIC_PROFILE_CONVERGENCE 1 1
     if !errorlevel! NEQ 0 set "NIC_ECO_PROFILE_ERROR=1"
 )
 if "!NIC_ECO_PROFILE_ERROR!"=="1" (
@@ -5488,14 +5476,195 @@ powershell -NoProfile -Command "$ErrorActionPreference='Stop';$class='%~1';$gami
 exit /b !errorlevel!
 
 :SET_NIC_PROFILE
-powershell -NoProfile -Command "$ErrorActionPreference='Stop';function NK($ad){$c='HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4D36E972-E325-11CE-BFC1-08002bE10318}';$id=('{0}'-f$ad.InterfaceGuid).ToUpper().Trim();if(-not$id-or$id-notmatch'^\{[0-9A-F\-]+\}$'){return $null};$k=(Get-ChildItem -Path $c -ErrorAction SilentlyContinue|Where-Object{$_.PSChildName-match'^\d{4}$'}|Where-Object{(Get-ItemPropertyValue -LiteralPath $_.PSPath -Name 'NetCfgInstanceId' -ErrorAction SilentlyContinue)-eq$id}|Select-Object -First 1).PSChildName;if(-not$k){return $null};return($c+'\'+$k)};$gaming=('%~1'-eq'0'-and'%~2'-eq'0');$adapters=@(Get-NetAdapter -Physical|Where-Object{$_.AdminStatus-eq'Up'-and$_.PnPDeviceID-match'^PCI\\VEN_10EC&'});foreach($a in $adapters){$r=NK $a;if(-not$r){continue};if($gaming){Remove-ItemProperty -LiteralPath $r -Name 'ITR','TxIntDelay' -ErrorAction SilentlyContinue;New-ItemProperty -LiteralPath $r -Name 'IntMitiInterval' -PropertyType DWord -Value 0 -Force|Out-Null;New-ItemProperty -LiteralPath $r -Name 'InterruptModerationLevel' -PropertyType String -Value '0' -Force|Out-Null}else{Remove-ItemProperty -LiteralPath $r -Name 'ITR','TxIntDelay','IntMitiInterval','InterruptModerationLevel' -ErrorAction SilentlyContinue}};exit 0" >nul 2>&1
-if !errorlevel! NEQ 0 exit /b 1
-powershell -NoProfile -Command "$ErrorActionPreference='SilentlyContinue';function NK($ad){$c='HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4D36E972-E325-11CE-BFC1-08002bE10318}';$id=('{0}'-f$ad.InterfaceGuid).ToUpper().Trim();if(-not$id-or$id-notmatch'^\{[0-9A-F\-]+\}$'){return $null};$k=(Get-ChildItem -Path $c -ErrorAction SilentlyContinue|Where-Object{$_.PSChildName-match'^\d{4}$'}|Where-Object{(Get-ItemPropertyValue -LiteralPath $_.PSPath -Name 'NetCfgInstanceId' -ErrorAction SilentlyContinue)-eq$id}|Select-Object -First 1).PSChildName;if(-not$k){return $null};return($c+'\'+$k)};$eco=('%~1'-eq'1');$gaming=('%~1'-eq'0'-and'%~2'-eq'0');$script:failed=$false;function FP($a){(@(Get-NetAdapterAdvancedProperty -Name $a -AllProperties -ErrorAction SilentlyContinue|Sort-Object RegistryKeyword|ForEach-Object{$_.RegistryKeyword+'='+(@($_.RegistryValue)-join',')})-join';')};$managed=@('*FlowControl','*GreenGbe','*RscIPv6','*PacketCoalescing','EnableExtraPowerSaving','*EEE','AdvancedEEE','EEELinkAdvertisement','SipsEnabled','ULPMode','EnableGreenEthernet','PowerSavingMode','GigaLite','ReduceSpeedOnPowerDown','*WakeOnMagicPacket','S5WakeOnLan','*ShutdownLinkSpeed','S3S4WolLinkSpeed','EnableDynamicPowerGating','AutoPowerSaveModeEnabled','EnableConnectedPowerGating','*NicAutoPowerSaver','TxIntDelay','MIMOPowerSaveMode','uAPSDSupport','FatChannelIntolerant','*ReceiveBuffers','*TransmitBuffers','PendingReceives','PendingTransmits','ITR','*InterruptModeration');function SetP($a,$kw,$vals,$cache){if(-not $cache.ContainsKey($kw)){return};$p=$cache[$kw];$ok=$false;foreach($v in $vals){$valid=@($p.ValidRegistryValues);if($null-ne$p.ValidRegistryValues-and $valid.Count-gt 0-and $valid-notcontains[string]$v){continue};try{Set-NetAdapterAdvancedProperty -Name $a -RegistryKeyword $kw -RegistryValue $v -AllProperties -NoRestart -ErrorAction Stop;$script:changed=$true;$ok=$true;break}catch{}};if(-not $ok){$script:failed=$true}};function SetMinP($a,$kw,$cache){$p=$cache[$kw];if(-not $p){return};$nums=@();if($null-ne$p.NumericParameterMinValue-and $p.NumericParameterMaxValue-gt 0){$nums+=[int]$p.NumericParameterMinValue};$nums+=@($p.ValidRegistryValues|Where-Object{[string]$_-match'^\d+$'}|ForEach-Object{[int]$_});if($nums.Count){$v=(($nums|Measure-Object -Minimum).Minimum).ToString();SetP $a $kw @($v) $cache}};function ResetP($a,$kw,$cache){$p=$cache[$kw];if(-not $p){return};try{if($p.DisplayName){$p|Reset-NetAdapterAdvancedProperty -NoRestart -ErrorAction Stop}else{$d=@($p.DefaultRegistryValue);if($d.Count-eq 0-or $null-eq $d[0]){return};Set-NetAdapterAdvancedProperty -Name $a -RegistryKeyword $kw -RegistryValue $d -AllProperties -NoRestart -ErrorAction Stop};$script:changed=$true}catch{$script:failed=$true}};function SetF($get,$set,$n){$f=& $get -Name $n -ErrorAction SilentlyContinue;if($null-eq$f){return};try{& $set -Name $n -NoRestart -ErrorAction Stop;$script:changed=$true}catch{$script:failed=$true}};function SetPMFlags($n,$r,$cache,$ecoMode,$gamingMode){$pm=$null;try{$pm=Get-NetAdapterPowerManagement -Name $n -ErrorAction Stop}catch{};$map=[ordered]@{'ArpOffload'='*PMARPOffload';'NSOffload'='*PMNSOffload';'WakeOnPattern'='*WakeOnPattern';'SelectiveSuspend'='*SelectiveSuspend'};foreach($item in $map.GetEnumerator()){$param=$item.Key;$kw=$item.Value;$ndi=$null;if($r){$ndi=$r+'\Ndi\Params\'+$kw};$state=$null;if($pm){$state=$pm.PSObject.Properties[$param].Value};$supported=$cache.ContainsKey($kw)-or($ndi-and(Test-Path -LiteralPath $ndi))-or($state-and([string]$state-ne'Unsupported'));if(-not $supported){continue};$desired=if($gamingMode-or(-not$ecoMode-and$param-eq'SelectiveSuspend')-or($ecoMode-and$param-eq'WakeOnPattern')){'Disabled'}else{'Enabled'};$target=if($desired-eq'Enabled'){'1'}else{'0'};$ok=$false;$args=@{Name=$n;NoRestart=$true;ErrorAction='Stop'};$args[$param]=$desired;try{Set-NetAdapterPowerManagement @args;$ok=$true;$script:changed=$true}catch{};if($ndi-and(Test-Path -LiteralPath $ndi)){$v=$null;try{$v=Get-ItemPropertyValue -LiteralPath $r -Name $kw -ErrorAction Stop}catch{};if([string]$v-ne$target){try{New-ItemProperty -LiteralPath $r -Name $kw -PropertyType String -Value $target -Force -ErrorAction Stop|Out-Null;$v=Get-ItemPropertyValue -LiteralPath $r -Name $kw -ErrorAction Stop;$ok=([string]$v-eq$target);$script:changed=$true}catch{$ok=$false}}else{$ok=$true}};if(-not $ok){$script:failed=$true}}};try{$adapters=@(Get-NetAdapter -Physical -ErrorAction Stop|Where-Object{$_.AdminStatus-eq'Up'})}catch{exit 1};foreach($adapter in $adapters){$script:changed=$false;$n=$adapter.Name;$fp0=FP $n;$props=@{};try{Get-NetAdapterAdvancedProperty -Name $n -AllProperties -ErrorAction Stop|ForEach-Object{if($_.RegistryKeyword){$props[$_.RegistryKeyword]=$_}}}catch{$script:failed=$true};$r=NK $adapter;if($eco){foreach($kw in $managed){ResetP $n $kw $props}}elseif(-not $gaming){foreach($kw in @('*RscIPv6','ITR','TxIntDelay','*InterruptModeration')){ResetP $n $kw $props}};if(($eco-or(-not $gaming))-and $r){Remove-ItemProperty -Path $r -Name 'ITR','TxIntDelay' -ErrorAction SilentlyContinue;$script:changed=$true};SetF 'Get-NetAdapterRss' 'Enable-NetAdapterRss' $n;if($eco-or(-not $gaming)){SetF 'Get-NetAdapterRsc' 'Enable-NetAdapterRsc' $n;SetF 'Get-NetAdapterLso' 'Enable-NetAdapterLso' $n}else{SetF 'Get-NetAdapterRsc' 'Disable-NetAdapterRsc' $n;SetF 'Get-NetAdapterLso' 'Disable-NetAdapterLso' $n};foreach($kw in @('*IPChecksumOffloadIPv4','*TCPChecksumOffloadIPv4','*TCPChecksumOffloadIPv6','*UDPChecksumOffloadIPv4','*UDPChecksumOffloadIPv6')){SetP $n $kw @('3') $props};if($eco){SetF 'Get-NetAdapterPowerManagement' 'Enable-NetAdapterPowerManagement' $n}else{foreach($kw in @('*FlowControl','*GreenGbe','*PacketCoalescing','EnableExtraPowerSaving','*EEE','AdvancedEEE','EEELinkAdvertisement','SipsEnabled','ULPMode','EnableGreenEthernet','PowerSavingMode','GigaLite','ReduceSpeedOnPowerDown','*WakeOnMagicPacket','S5WakeOnLan','*ShutdownLinkSpeed','S3S4WolLinkSpeed','EnableDynamicPowerGating','AutoPowerSaveModeEnabled','EnableConnectedPowerGating','*NicAutoPowerSaver')){if($gaming-or$kw-notmatch'Flow|Wake|Wol|Shut'){SetP $n $kw @('0') $props}}};if($gaming){SetF 'Get-NetAdapterPowerManagement' 'Disable-NetAdapterPowerManagement' $n;SetP $n '*RscIPv6' @('0') $props;SetP $n '*InterruptModeration' @('1') $props;if($r){foreach($kw in @('ITR','TxIntDelay')){if(-not(Test-Path -LiteralPath ($r+'\Ndi\Params\'+$kw))){Remove-ItemProperty -LiteralPath $r -Name $kw -ErrorAction SilentlyContinue;$props.Remove($kw)|Out-Null;$script:changed=$true}}};foreach($kw in @('ITR','*InterruptModerationRate','InterruptModerationRate','RxIntDelay','TxIntDelay')){SetMinP $n $kw $props};if($adapter.InterfaceDescription-match'Intel|Wireless|Wi-Fi|802\.11'){SetP $n 'MIMOPowerSaveMode' @('3') $props;SetP $n 'uAPSDSupport' @('0') $props;SetP $n 'FatChannelIntolerant' @('0') $props};foreach($kw in @('*ReceiveBuffers','*TransmitBuffers')){$p=$props[$kw];if($p-and $p.NumericParameterMaxValue-gt 0){$v=[math]::Min([int]$p.NumericParameterMaxValue,2048).ToString();SetP $n $kw @($v) $props}};foreach($kw in @('PendingReceives','PendingTransmits')){$p=$props[$kw];if($p-and $p.NumericParameterMaxValue-gt 0){$v=[math]::Min([int]$p.NumericParameterMaxValue,64).ToString();SetP $n $kw @($v) $props}}}else{foreach($kw in @('*FlowControl','*WakeOnMagicPacket','S5WakeOnLan','*ShutdownLinkSpeed','S3S4WolLinkSpeed')){ResetP $n $kw $props}};SetPMFlags $n $r $props $eco $gaming;if($script:changed-and((FP $n)-ne$fp0)){try{Restart-NetAdapter -Name $n -Confirm:$false -ErrorAction Stop}catch{$script:failed=$true}}};if($script:failed){exit 1};exit 0" >nul 2>&1
-exit /b !errorlevel!
+setlocal
+set "WINOPT_NIC_POWER=%~1"
+set "WINOPT_NIC_USAGE=%~2"
+powershell -NoProfile -Command "$c=@([IO.File]::ReadAllLines($env:WINOPT_SELF_BACKUP_SOURCE)|Where-Object{$_.StartsWith('::NICPS ')}|ForEach-Object{$_.Substring(8)});if($c[-1] -ne 'exit 0'){exit 1};& ([scriptblock]::Create($c-join[Environment]::NewLine))" >nul 2>&1
+endlocal & exit /b %errorlevel%
 
-:SET_NIC_PROFILE_CONVERGENCE
-powershell -NoProfile -Command "$ErrorActionPreference='Stop';function NK($ad){$c='HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4D36E972-E325-11CE-BFC1-08002bE10318}';$id=('{0}'-f$ad.InterfaceGuid).ToUpper().Trim();if(-not$id-or$id-notmatch'^\{[0-9A-F\-]+\}$'){return $null};$k=(Get-ChildItem -Path $c -ErrorAction SilentlyContinue|Where-Object{$_.PSChildName-match'^\d{4}$'}|Where-Object{(Get-ItemPropertyValue -LiteralPath $_.PSPath -Name 'NetCfgInstanceId' -ErrorAction SilentlyContinue)-eq$id}|Select-Object -First 1).PSChildName;if(-not$k){return $null};return($c+'\'+$k)};$eco=('%~1'-eq'1');$gaming=('%~1'-eq'0'-and'%~2'-eq'0');$script:failed=$false;try{$adapters=@(Get-NetAdapter -Physical -ErrorAction Stop)}catch{exit 1};foreach($a in $adapters){$up=($a.AdminStatus-eq'Up');$props=@{};try{Get-NetAdapterAdvancedProperty -Name $a.Name -AllProperties -ErrorAction Stop|ForEach-Object{if($_.RegistryKeyword){$props[$_.RegistryKeyword]=$_}}}catch{$script:failed=$true};function SetP($kw,$val){$p=$props[$kw];if(-not$p){return};$valid=@($p.ValidRegistryValues);if($null-ne$p.ValidRegistryValues-and$valid.Count-gt 0-and$valid-notcontains[string]$val){return};try{Set-NetAdapterAdvancedProperty -Name $a.Name -RegistryKeyword $kw -RegistryValue $val -AllProperties -NoRestart -ErrorAction Stop}catch{$script:failed=$true}};function ResetP($kw){$p=$props[$kw];if(-not$p){return};try{if($p.DisplayName){$p|Reset-NetAdapterAdvancedProperty -NoRestart -ErrorAction Stop}elseif($null-ne$p.DefaultRegistryValue){Set-NetAdapterAdvancedProperty -Name $a.Name -RegistryKeyword $kw -RegistryValue $p.DefaultRegistryValue -AllProperties -NoRestart -ErrorAction Stop}}catch{$script:failed=$true}};if($eco-or-not$gaming){foreach($kw in @('*RscIPv6','ITR','TxIntDelay','*InterruptModerationRate','InterruptModerationRate','RxIntDelay')){ResetP $kw}};if($eco-or-not$gaming){ResetP '*FlowControl';ResetP '*InterruptModeration'}else{SetP '*FlowControl' '0';SetP '*InterruptModeration' '1'};$r=NK $a;if($a.PnPDeviceID-match'^PCI\\VEN_10EC&'-and$r){if($gaming){Remove-ItemProperty -LiteralPath $r -Name 'ITR','TxIntDelay' -ErrorAction SilentlyContinue;New-ItemProperty -LiteralPath $r -Name 'IntMitiInterval' -PropertyType DWord -Value 0 -Force|Out-Null;New-ItemProperty -LiteralPath $r -Name 'InterruptModerationLevel' -PropertyType String -Value '0' -Force|Out-Null}else{Remove-ItemProperty -LiteralPath $r -Name 'ITR','TxIntDelay','IntMitiInterval','InterruptModerationLevel' -ErrorAction SilentlyContinue}};if($r){$arpNs=if($gaming){'0'}else{'1'};foreach($name in @('*PMARPOffload','*PMNSOffload','*WakeOnPattern')){$ndi=$r+'\Ndi\Params\'+$name;if(Test-Path -LiteralPath $ndi){$value=if($name-eq'*WakeOnPattern'){if($eco-or$gaming){'0'}else{'1'}}else{$arpNs};New-ItemProperty -LiteralPath $r -Name $name -PropertyType String -Value $value -Force|Out-Null}}};if($up){if($eco-or-not$gaming){Enable-NetAdapterRsc -Name $a.Name -NoRestart -ErrorAction SilentlyContinue;Enable-NetAdapterLso -Name $a.Name -NoRestart -ErrorAction SilentlyContinue}else{Disable-NetAdapterRsc -Name $a.Name -NoRestart -ErrorAction SilentlyContinue;Disable-NetAdapterLso -Name $a.Name -NoRestart -ErrorAction SilentlyContinue};$args=@{Name=$a.Name;NoRestart=$true;ErrorAction='SilentlyContinue'};if($eco){$args['ArpOffload']='Enabled';$args['NSOffload']='Enabled';$args['WakeOnPattern']='Disabled'}elseif($gaming){$args['ArpOffload']='Disabled';$args['NSOffload']='Disabled';$args['WakeOnPattern']='Disabled'}else{$args['ArpOffload']='Enabled';$args['NSOffload']='Enabled';$args['WakeOnPattern']='Enabled'};Set-NetAdapterPowerManagement @args}};if($script:failed){exit 1};exit 0" >nul 2>&1
-exit /b !errorlevel!
+::NICPS $ErrorActionPreference = 'SilentlyContinue'
+::NICPS $eco = $env:WINOPT_NIC_POWER -eq '1'
+::NICPS $gaming = -not $eco -and $env:WINOPT_NIC_USAGE -eq '0'
+::NICPS $class = 'HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4D36E972-E325-11CE-BFC1-08002bE10318}'
+::NICPS $powerSaving = '*GreenGbe','*PacketCoalescing','EnableExtraPowerSaving','*EEE','AdvancedEEE','EEELinkAdvertisement','SipsEnabled','ULPMode','EnableGreenEthernet','PowerSavingMode','GigaLite','ReduceSpeedOnPowerDown','EnableDynamicPowerGating','AutoPowerSaveModeEnabled','EnableConnectedPowerGating','*NicAutoPowerSaver'
+::NICPS $flowAndWake = '*FlowControl','*WakeOnMagicPacket','S5WakeOnLan','*ShutdownLinkSpeed','S3S4WolLinkSpeed'
+::NICPS $managed = $powerSaving + $flowAndWake + '*RscIPv6','TxIntDelay','ITR','MIMOPowerSaveMode','uAPSDSupport','FatChannelIntolerant','*ReceiveBuffers','*TransmitBuffers','PendingReceives','PendingTransmits','*InterruptModeration'
+::NICPS $moderation = 'ITR','TxIntDelay','*InterruptModerationRate','InterruptModerationRate','RxIntDelay'
+::NICPS $checksums = '*IPChecksumOffloadIPv4','*TCPChecksumOffloadIPv4','*TCPChecksumOffloadIPv6','*UDPChecksumOffloadIPv4','*UDPChecksumOffloadIPv6'
+::NICPS $script:changed = $false
+::NICPS $script:failed = $false
+::NICPS function Get-ClassKey($adapter) {
+::NICPS     $id = ([string]$adapter.InterfaceGuid).ToUpper().Trim()
+::NICPS     if ($id -notmatch '^\{[0-9A-F\-]+\}$') { return }
+::NICPS     foreach ($key in Get-ChildItem -Path $class -ErrorAction SilentlyContinue) {
+::NICPS         if ($key.PSChildName -match '^\d{4}$' -and $key.GetValue('NetCfgInstanceId') -eq $id) { return $class + '\' + $key.PSChildName }
+::NICPS     }
+::NICPS }
+::NICPS function Get-Properties($name) {
+::NICPS     $found = @{}
+::NICPS     try { Get-NetAdapterAdvancedProperty -Name $name -AllProperties -ErrorAction Stop | Where-Object RegistryKeyword | ForEach-Object { $found[$_.RegistryKeyword] = $_ } }
+::NICPS     catch { $script:failed = $true }
+::NICPS     $found
+::NICPS }
+::NICPS function Get-Fingerprint($name) {
+::NICPS     @(Get-NetAdapterAdvancedProperty -Name $name -AllProperties -ErrorAction SilentlyContinue | Sort-Object RegistryKeyword | ForEach-Object { $_.RegistryKeyword + '=' + (@($_.RegistryValue) -join ',') }) -join ';'
+::NICPS }
+::NICPS function Test-Accepted($property, $value) {
+::NICPS     $valid = @($property.ValidRegistryValues)
+::NICPS     $null -eq $property.ValidRegistryValues -or $valid.Count -eq 0 -or $valid -contains [string]$value
+::NICPS }
+::NICPS function Set-Property($keyword, $value, [switch]$Optional) {
+::NICPS     $property = $properties[$keyword]
+::NICPS     if (-not $property) { return }
+::NICPS     if (-not (Test-Accepted $property $value)) { if (-not $Optional) { $script:failed = $true }; return }
+::NICPS     try { Set-NetAdapterAdvancedProperty -Name $name -RegistryKeyword $keyword -RegistryValue $value -AllProperties -NoRestart -ErrorAction Stop; $script:changed = $true }
+::NICPS     catch { $script:failed = $true }
+::NICPS }
+::NICPS function Set-Lowest($keyword) {
+::NICPS     $property = $properties[$keyword]
+::NICPS     if (-not $property) { return }
+::NICPS     $values = @($property.ValidRegistryValues | Where-Object { [string]$_ -match '^\d+$' } | ForEach-Object { [int]$_ })
+::NICPS     if ($null -ne $property.NumericParameterMinValue -and $property.NumericParameterMaxValue -gt 0) { $values += [int]$property.NumericParameterMinValue }
+::NICPS     if ($values.Count) { Set-Property $keyword ([string]($values | Measure-Object -Minimum).Minimum) }
+::NICPS }
+::NICPS function Set-Highest($keyword, $limit) {
+::NICPS     $property = $properties[$keyword]
+::NICPS     if ($property -and $property.NumericParameterMaxValue -gt 0) { Set-Property $keyword ([string][math]::Min([int]$property.NumericParameterMaxValue, $limit)) }
+::NICPS }
+::NICPS function Reset-Property($keyword) {
+::NICPS     $property = $properties[$keyword]
+::NICPS     if (-not $property) { return }
+::NICPS     try {
+::NICPS         if ($property.DisplayName) { $property | Reset-NetAdapterAdvancedProperty -NoRestart -ErrorAction Stop }
+::NICPS         else {
+::NICPS             $default = @($property.DefaultRegistryValue)
+::NICPS             if ($default.Count -eq 0 -or $null -eq $default[0]) { return }
+::NICPS             Set-NetAdapterAdvancedProperty -Name $name -RegistryKeyword $keyword -RegistryValue $default -AllProperties -NoRestart -ErrorAction Stop
+::NICPS         }
+::NICPS         $script:changed = $true
+::NICPS     } catch { $script:failed = $true }
+::NICPS }
+::NICPS function Switch-Feature($feature, $state) {
+::NICPS     if ($null -eq (& "Get-NetAdapter$feature" -Name $name -ErrorAction SilentlyContinue)) { return }
+::NICPS     try { & "$state-NetAdapter$feature" -Name $name -NoRestart -ErrorAction Stop; $script:changed = $true }
+::NICPS     catch { $script:failed = $true }
+::NICPS }
+::NICPS function Set-PowerFeature($parameter, $keyword, $enabled, $current) {
+::NICPS     $choices = if ($key) { $key + '\Ndi\Params\' + $keyword }
+::NICPS     $listed = $choices -and (Test-Path -LiteralPath $choices)
+::NICPS     $state = if ($current) { [string]$current.$parameter }
+::NICPS     if (-not ($properties.ContainsKey($keyword) -or $listed -or ($state -and $state -ne 'Unsupported'))) { return }
+::NICPS     $done = $false
+::NICPS     $request = @{ Name = $name; NoRestart = $true; ErrorAction = 'Stop'; $parameter = $(if ($enabled) { 'Enabled' } else { 'Disabled' }) }
+::NICPS     try { Set-NetAdapterPowerManagement @request; $done = $true; $script:changed = $true } catch {}
+::NICPS     if ($listed) {
+::NICPS         $value = if ($enabled) { '1' } else { '0' }
+::NICPS         $done = [string](Get-Item -LiteralPath $key).GetValue($keyword) -eq $value
+::NICPS         if (-not $done) {
+::NICPS             try {
+::NICPS                 New-ItemProperty -LiteralPath $key -Name $keyword -PropertyType String -Value $value -Force -ErrorAction Stop | Out-Null
+::NICPS                 $script:changed = $true
+::NICPS                 $done = [string](Get-ItemPropertyValue -LiteralPath $key -Name $keyword -ErrorAction Stop) -eq $value
+::NICPS             } catch { $done = $false }
+::NICPS         }
+::NICPS     }
+::NICPS     if (-not $done) { $script:failed = $true }
+::NICPS }
+::NICPS function Set-RealtekModeration($adapter, $key) {
+::NICPS     if (-not $key -or $adapter.PnPDeviceID -notmatch '^PCI\\VEN_10EC&') { return }
+::NICPS     $ErrorActionPreference = 'Stop'
+::NICPS     if ($gaming) {
+::NICPS         Remove-ItemProperty -LiteralPath $key -Name 'ITR','TxIntDelay' -ErrorAction SilentlyContinue
+::NICPS         New-ItemProperty -LiteralPath $key -Name 'IntMitiInterval' -PropertyType DWord -Value 0 -Force | Out-Null
+::NICPS         New-ItemProperty -LiteralPath $key -Name 'InterruptModerationLevel' -PropertyType String -Value '0' -Force | Out-Null
+::NICPS     } else { Remove-ItemProperty -LiteralPath $key -Name 'ITR','TxIntDelay','IntMitiInterval','InterruptModerationLevel' -ErrorAction SilentlyContinue }
+::NICPS }
+::NICPS function Set-Profile($adapter) {
+::NICPS     $name = $adapter.Name
+::NICPS     $script:changed = $false
+::NICPS     $before = Get-Fingerprint $name
+::NICPS     $properties = Get-Properties $name
+::NICPS     $key = Get-ClassKey $adapter
+::NICPS     if ($eco) { foreach ($keyword in $managed) { Reset-Property $keyword } }
+::NICPS     elseif (-not $gaming) { foreach ($keyword in '*RscIPv6','ITR','TxIntDelay','*InterruptModeration') { Reset-Property $keyword } }
+::NICPS     if (-not $gaming -and $key) { Remove-ItemProperty -Path $key -Name 'ITR','TxIntDelay' -ErrorAction SilentlyContinue; $script:changed = $true }
+::NICPS     Switch-Feature Rss Enable
+::NICPS     foreach ($feature in 'Rsc','Lso') { Switch-Feature $feature $(if ($gaming) { 'Disable' } else { 'Enable' }) }
+::NICPS     foreach ($keyword in $checksums) { Set-Property $keyword '3' }
+::NICPS     if ($eco) { Switch-Feature PowerManagement Enable }
+::NICPS     else { foreach ($keyword in $powerSaving) { Set-Property $keyword '0' } }
+::NICPS     if ($gaming) {
+::NICPS         foreach ($keyword in $flowAndWake) { Set-Property $keyword '0' }
+::NICPS         Switch-Feature PowerManagement Disable
+::NICPS         Set-Property '*RscIPv6' '0'
+::NICPS         Set-Property '*InterruptModeration' '1'
+::NICPS         foreach ($keyword in 'ITR','TxIntDelay') {
+::NICPS             if ($key -and -not (Test-Path -LiteralPath ($key + '\Ndi\Params\' + $keyword))) {
+::NICPS                 Remove-ItemProperty -LiteralPath $key -Name $keyword -ErrorAction SilentlyContinue
+::NICPS                 $properties.Remove($keyword); $script:changed = $true
+::NICPS             }
+::NICPS         }
+::NICPS         foreach ($keyword in $moderation) { Set-Lowest $keyword }
+::NICPS         if ($adapter.InterfaceDescription -match 'Intel|Wireless|Wi-Fi|802\.11') {
+::NICPS             Set-Property 'MIMOPowerSaveMode' '3'
+::NICPS             Set-Property 'uAPSDSupport' '0'
+::NICPS             Set-Property 'FatChannelIntolerant' '0'
+::NICPS         }
+::NICPS         foreach ($keyword in '*ReceiveBuffers','*TransmitBuffers') { Set-Highest $keyword 2048 }
+::NICPS         foreach ($keyword in 'PendingReceives','PendingTransmits') { Set-Highest $keyword 64 }
+::NICPS     } else { foreach ($keyword in $flowAndWake) { Reset-Property $keyword } }
+::NICPS     $current = $null
+::NICPS     try { $current = Get-NetAdapterPowerManagement -Name $name -ErrorAction Stop } catch {}
+::NICPS     Set-PowerFeature ArpOffload '*PMARPOffload' (-not $gaming) $current
+::NICPS     Set-PowerFeature NSOffload '*PMNSOffload' (-not $gaming) $current
+::NICPS     Set-PowerFeature WakeOnPattern '*WakeOnPattern' (-not $gaming -and -not $eco) $current
+::NICPS     Set-PowerFeature SelectiveSuspend '*SelectiveSuspend' $eco $current
+::NICPS     if ($script:changed -and (Get-Fingerprint $name) -ne $before) {
+::NICPS         try { Restart-NetAdapter -Name $name -Confirm:$false -ErrorAction Stop } catch { $script:failed = $true }
+::NICPS     }
+::NICPS }
+::NICPS function Confirm-Profile($adapter) {
+::NICPS     $ErrorActionPreference = 'Stop'
+::NICPS     $name = $adapter.Name
+::NICPS     $properties = Get-Properties $name
+::NICPS     if ($gaming) {
+::NICPS         Set-Property '*FlowControl' '0' -Optional
+::NICPS         Set-Property '*InterruptModeration' '1' -Optional
+::NICPS     } else {
+::NICPS         foreach ($keyword in @('*RscIPv6') + $moderation + '*FlowControl','*InterruptModeration') { Reset-Property $keyword }
+::NICPS     }
+::NICPS     $key = Get-ClassKey $adapter
+::NICPS     Set-RealtekModeration $adapter $key
+::NICPS     $flags = [ordered]@{ '*PMARPOffload' = -not $gaming; '*PMNSOffload' = -not $gaming; '*WakeOnPattern' = -not $gaming -and -not $eco }
+::NICPS     if ($key) {
+::NICPS         foreach ($keyword in $flags.Keys) {
+::NICPS             if (Test-Path -LiteralPath ($key + '\Ndi\Params\' + $keyword)) {
+::NICPS                 New-ItemProperty -LiteralPath $key -Name $keyword -PropertyType String -Value ([string][int]$flags[$keyword]) -Force | Out-Null
+::NICPS             }
+::NICPS         }
+::NICPS     }
+::NICPS     if ($adapter.AdminStatus -ne 'Up') { return }
+::NICPS     $action = if ($gaming) { 'Disable' } else { 'Enable' }
+::NICPS     foreach ($feature in 'Rsc','Lso') { & "$action-NetAdapter$feature" -Name $name -NoRestart -ErrorAction SilentlyContinue }
+::NICPS     $offload = if ($gaming) { 'Disabled' } else { 'Enabled' }
+::NICPS     $wake = if ($gaming -or $eco) { 'Disabled' } else { 'Enabled' }
+::NICPS     Set-NetAdapterPowerManagement -Name $name -NoRestart -ArpOffload $offload -NSOffload $offload -WakeOnPattern $wake -ErrorAction SilentlyContinue
+::NICPS }
+::NICPS try {
+::NICPS     foreach ($adapter in Get-NetAdapter -Physical -ErrorAction Stop) {
+::NICPS         if ($adapter.AdminStatus -eq 'Up' -and $adapter.PnPDeviceID -match '^PCI\\VEN_10EC&') {
+::NICPS             Set-RealtekModeration $adapter (Get-ClassKey $adapter)
+::NICPS         }
+::NICPS     }
+::NICPS     foreach ($adapter in Get-NetAdapter -Physical -ErrorAction Stop) {
+::NICPS         if ($adapter.AdminStatus -eq 'Up') { Set-Profile $adapter }
+::NICPS     }
+::NICPS } catch { $script:failed = $true }
+::NICPS try {
+::NICPS     foreach ($adapter in Get-NetAdapter -Physical -ErrorAction Stop) { Confirm-Profile $adapter }
+::NICPS } catch { exit 2 }
+::NICPS if ($script:failed) { exit 1 }
+::NICPS exit 0
 
 :SET_USB_POWER
 set "USB_POWER_ERROR=0"
