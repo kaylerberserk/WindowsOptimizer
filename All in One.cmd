@@ -5502,6 +5502,117 @@ set "WINOPT_TIMER_SOURCE=%~f0"
 powershell -NoProfile -Command "$ErrorActionPreference='Stop';try{$c=@([IO.File]::ReadAllLines($env:WINOPT_TIMER_SOURCE)|Where-Object{$_.StartsWith('::TIMERPS ')}|ForEach-Object{$_.Substring(10)});if($c.Count-lt 20){exit 1};$d=Join-Path $env:LOCALAPPDATA 'WindowsOptimizer';New-Item -ItemType Directory -Path $d -Force|Out-Null;$p=Join-Path $d 'timer_calibrate.ps1';$q=[char]34;$sq=[char]39;$hdr=@('$env:WINOPT_TIMER_MODE='+$sq+'runonce'+$sq,'$env:STR_EXE='+$sq+$env:STR_EXE+$sq,'$env:STR_DIR='+$sq+$env:STR_DIR+$sq,'$env:STR_STARTUP_LNK='+$sq+$env:STR_STARTUP_LNK+$sq);[IO.File]::WriteAllLines($p,($hdr+$c),[Text.Encoding]::ASCII);$cmd='powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File '+$q+$p+$q;New-Item -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce' -Force|Out-Null;New-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce' -Name 'WindowsOptimizer_TimerCalibrate' -PropertyType String -Value $cmd -Force|Out-Null;exit 0}catch{exit 1}" >nul 2>&1
 endlocal & exit /b %errorlevel%
 
+::TIMERPS $ErrorActionPreference='Stop'
+::TIMERPS $mode=$env:WINOPT_TIMER_MODE
+::TIMERPS if($mode-eq'runonce'){Start-Sleep -Seconds 4;Get-Process -Name 'SetTimerResolution' -ErrorAction SilentlyContinue|Stop-Process -Force -ErrorAction SilentlyContinue;Start-Sleep -Milliseconds 300}
+::TIMERPS $cs=@'
+::TIMERPS using System;
+::TIMERPS using System.Collections.Generic;
+::TIMERPS using System.Diagnostics;
+::TIMERPS using System.Globalization;
+::TIMERPS using System.Runtime.InteropServices;
+::TIMERPS using System.Threading;
+::TIMERPS public class WinOptTimerCal {
+::TIMERPS   [DllImport("ntdll.dll")] static extern int NtQueryTimerResolution(out uint minR, out uint maxR, out uint curR);
+::TIMERPS   [DllImport("ntdll.dll")] static extern int NtSetTimerResolution(uint desR, bool setR, out uint curR);
+::TIMERPS   struct Stats {
+::TIMERPS     public uint Req, Act;
+::TIMERPS     public double Mean, Stdev, P95;
+::TIMERPS     public int Cliffs;
+::TIMERPS     public double Score { get { return Mean + 2.5 * Stdev; } }
+::TIMERPS     public bool Stable { get { return Act + 5 >= Req && Cliffs == 0 && Stdev <= 0.012 && P95 <= 0.070; } }
+::TIMERPS   }
+::TIMERPS   static Stats Measure(uint res, int samples, Random rng) {
+::TIMERPS     uint cur = 0;
+::TIMERPS     NtSetTimerResolution(res, true, out cur);
+::TIMERPS     Thread.Sleep(180);
+::TIMERPS     double[] d = new double[samples];
+::TIMERPS     double freq = (double)Stopwatch.Frequency / 1000.0;
+::TIMERPS     int cliffs = 0;
+::TIMERPS     for (int i = 0; i < samples; i++) {
+::TIMERPS       long t0 = Stopwatch.GetTimestamp();
+::TIMERPS       Thread.Sleep(1);
+::TIMERPS       long t1 = Stopwatch.GetTimestamp();
+::TIMERPS       double delta = Math.Abs(((t1 - t0) / freq) - 1.0);
+::TIMERPS       d[i] = delta;
+::TIMERPS       if (delta > 0.20) cliffs++;
+::TIMERPS       Thread.Sleep(rng.Next(23, 47));
+::TIMERPS     }
+::TIMERPS     Array.Sort(d);
+::TIMERPS     int keep = Math.Max(4, samples - 1);
+::TIMERPS     double sum = 0.0;
+::TIMERPS     for (int i = 0; i < keep; i++) sum += d[i];
+::TIMERPS     double mean = sum / keep;
+::TIMERPS     double varSum = 0.0;
+::TIMERPS     for (int i = 0; i < keep; i++) { double x = d[i] - mean; varSum += x * x; }
+::TIMERPS     double sd = Math.Sqrt(varSum / keep);
+::TIMERPS     double p95 = d[Math.Max(0, samples - 2)];
+::TIMERPS     return new Stats { Req = res, Act = cur, Mean = mean, Stdev = sd, P95 = p95, Cliffs = cliffs };
+::TIMERPS   }
+::TIMERPS   public static string Run() {
+::TIMERPS     ThreadPriority prev = Thread.CurrentThread.Priority;
+::TIMERPS     Random rng = new Random(1337);
+::TIMERPS     uint minR = 0, maxR = 5000, curR = 156250, dummy = 0;
+::TIMERPS     try {
+::TIMERPS       Thread.CurrentThread.Priority = ThreadPriority.Highest;
+::TIMERPS       NtQueryTimerResolution(out minR, out maxR, out curR);
+::TIMERPS       if (curR <= 5500) return "5275;LOCKED;0";
+::TIMERPS       uint floorR = (maxR >= 5000 && maxR <= 5500) ? maxR : 5000;
+::TIMERPS       uint[] coarse = new uint[] { 5000, 5040, 5070, 5100, 5150, 5200, 5275, 5350, 5500 };
+::TIMERPS       uint bestC = 5275; double bestScore = 1e9;
+::TIMERPS       for (int i = 0; i < coarse.Length; i++) {
+::TIMERPS         uint r = coarse[i] < floorR ? floorR : coarse[i];
+::TIMERPS         Stats s = Measure(r, 8, rng);
+::TIMERPS         if (s.Act + 5 < s.Req) return "5275;LOCKED;0";
+::TIMERPS         if (s.Stable && s.Score < bestScore) { bestScore = s.Score; bestC = r; }
+::TIMERPS       }
+::TIMERPS       int start = Math.Max((int)floorR, (int)bestC - 30);
+::TIMERPS       int end = Math.Min(5500, (int)bestC + 40);
+::TIMERPS       var fine = new List<Stats>();
+::TIMERPS       for (int r = start; r <= end; r += 10) fine.Add(Measure((uint)r, 14, rng));
+::TIMERPS       int bestIdx = -1; bestScore = 1e9;
+::TIMERPS       for (int i = 0; i < fine.Count; i++) {
+::TIMERPS         if (fine[i].Stable && fine[i].Score < bestScore) { bestScore = fine[i].Score; bestIdx = i; }
+::TIMERPS       }
+::TIMERPS       if (bestIdx < 0) return "5275;FALLBACK;0";
+::TIMERPS       if (bestIdx > 0 && !fine[bestIdx - 1].Stable && bestIdx + 1 < fine.Count && fine[bestIdx + 1].Stable) bestIdx++;
+::TIMERPS       uint cand = fine[bestIdx].Req;
+::TIMERPS       for (int tries = 0; tries < 4 && cand <= 5500; tries++) {
+::TIMERPS         Stats c = Measure(cand, 30, rng);
+::TIMERPS         if (c.Stable) return string.Format(CultureInfo.InvariantCulture, "{0};{1:F3};{2:F3}", c.Req, c.Mean, c.Stdev);
+::TIMERPS         cand += 10;
+::TIMERPS       }
+::TIMERPS       return "5275;FALLBACK;0";
+::TIMERPS     } finally {
+::TIMERPS       NtSetTimerResolution(curR, false, out dummy);
+::TIMERPS       Thread.CurrentThread.Priority = prev;
+::TIMERPS     }
+::TIMERPS   }
+::TIMERPS }
+::TIMERPS '@
+::TIMERPS if(-not('WinOptTimerCal' -as [type])){Add-Type -TypeDefinition $cs -Language CSharp}
+::TIMERPS $out=[WinOptTimerCal]::Run()
+::TIMERPS $parts=$out.Split(';')
+::TIMERPS $best=$parts[0]
+::TIMERPS if($best -notmatch '^\d{4}$' -or [int]$best -lt 5000 -or [int]$best -gt 5500){$best='5275'}
+::TIMERPS if($mode-eq'runonce'){
+::TIMERPS   try{
+::TIMERPS     if([IO.File]::Exists($env:STR_EXE)){
+::TIMERPS       $arg='--resolution '+$best+' --no-console'
+::TIMERPS       $d=Split-Path -Parent $env:STR_STARTUP_LNK
+::TIMERPS       New-Item -ItemType Directory -Path $d -Force|Out-Null
+::TIMERPS       $w=New-Object -ComObject WScript.Shell
+::TIMERPS       $s=$w.CreateShortcut($env:STR_STARTUP_LNK)
+::TIMERPS       $s.TargetPath=$env:STR_EXE;$s.Arguments=$arg;$s.WorkingDirectory=$env:STR_DIR;$s.Description='SetTimerResolution - WindowsOptimizer';$s.Save()
+::TIMERPS       Start-Process -FilePath $env:STR_EXE -ArgumentList '--resolution',$best,'--no-console' -WorkingDirectory $env:STR_DIR -WindowStyle Hidden
+::TIMERPS     }
+::TIMERPS   }finally{
+::TIMERPS     if($PSCommandPath -and (Test-Path -LiteralPath $PSCommandPath)){Remove-Item -LiteralPath $PSCommandPath -Force -ErrorAction SilentlyContinue}
+::TIMERPS   }
+::TIMERPS }else{
+::TIMERPS   [Console]::WriteLine($out)
+::TIMERPS }
+
 :RUN_EDGE_UNINSTALLER
 pushd "%~1" >nul 2>&1
 if !errorlevel! NEQ 0 (
