@@ -1682,7 +1682,6 @@ reg add "HKCU\Software\Policies\Google\Chrome" /v DnsOverHttpsTemplates /t REG_S
 reg add "HKCU\Software\Policies\Google\Chrome" /v HardwareAccelerationModeEnabled /t REG_DWORD /d 1 /f >nul 2>&1
 reg add "HKCU\Software\Policies\Google\Chrome" /v BackgroundModeEnabled /t REG_DWORD /d 1 /f >nul 2>&1
 reg add "HKCU\Software\Policies\Google\Chrome" /v NetworkPredictionOptions /t REG_DWORD /d 0 /f >nul 2>&1
-call :SET_BROWSER_POWER_PROFILE !PROFIL_POWER!
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Navigateurs optimises%COLOR_RESET%
 
 REM  1.10 - Desactivation du stockage reserve
@@ -2790,8 +2789,8 @@ set "NIC_PROFILE_ERROR="
 if not "!AIO_MODE!"=="1" (
     call :SET_MEMORY_POWER_PROFILE
     if !errorlevel! NEQ 0 set "ENERGY_SECTION_RC=1"
-    call :SET_BROWSER_POWER_PROFILE 0
 )
+call :SET_BROWSER_POWER_PROFILE 0
 call :FINISH_ACTION "Reglages d'energie Performance max"
 exit /b !ENERGY_SECTION_RC!
 
@@ -2997,8 +2996,8 @@ set "POWER_MODE_ERROR="
 if not "!AIO_MODE!"=="1" (
     call :SET_MEMORY_POWER_PROFILE
     if !errorlevel! NEQ 0 set "ENERGY_SECTION_RC=1"
-    call :SET_BROWSER_POWER_PROFILE 1
 )
+call :SET_BROWSER_POWER_PROFILE 1
 call :FINISH_ACTION "Reglages d'energie Eco"
 exit /b !ENERGY_SECTION_RC!
 
