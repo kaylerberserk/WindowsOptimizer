@@ -2685,11 +2685,13 @@ if exist "%STR_EXE%" (
     set "STR_CAL_DELTA="
     set "STR_CAL_STDEV="
     if "!WINOPT_DTICK_WAS_ON!"=="1" (
-        echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Calibrage automatique de la resolution timer sur ce PC - ~9s...%COLOR_RESET%
+        echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Calibrage automatique de la resolution timer sur ce PC - ~14s...%COLOR_RESET%
         call :CALIBRATE_TIMER_RESOLUTION
         if /i "!STR_CAL_DELTA!"=="LOCKED" (
             call :INSTALL_STR_CALIBRATE_RUNONCE
             echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Timer deja verrouille par une appli ; !STR_RES! applique et calibrage programme au prochain boot.%COLOR_RESET%
+        ) else if /i "!STR_CAL_DELTA!"=="FALLBACK" (
+            echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Aucun plateau plus stable trouve : valeur de repli !STR_RES! conservee.%COLOR_RESET%
         ) else if defined STR_CAL_DELTA (
             echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Resolution calibree : !STR_RES! - delta !STR_CAL_DELTA! ms, stdev !STR_CAL_STDEV! ms.%COLOR_RESET%
         ) else (
@@ -2698,11 +2700,8 @@ if exist "%STR_EXE%" (
     ) else (
         call :INSTALL_STR_CALIBRATE_RUNONCE
         echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Valeur initiale !STR_RES! appliquee ; calibrage fin programme au prochain redemarrage.%COLOR_RESET%
-    ) else (
-        call :INSTALL_STR_CALIBRATE_RUNONCE
-        echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Valeur initiale !STR_RES! appliquee ; calibrage fin programme au prochain redemarrage.%COLOR_RESET%
     )
-    powershell -NoProfile -Command "$ErrorActionPreference='Stop';$rc=0;$res=$env:STR_RES;if($res -notmatch '^\d{4}$' -or [int]$res -lt 5000 -or [int]$res -gt 5500){$res='5070'};$arg='--resolution '+$res+' --no-console';try{$d=Split-Path -Parent $env:STR_STARTUP_LNK;New-Item -ItemType Directory -Path $d -Force|Out-Null;$w=New-Object -ComObject WScript.Shell;$s=$w.CreateShortcut($env:STR_STARTUP_LNK);$s.TargetPath=$env:STR_EXE;$s.Arguments=$arg;$s.WorkingDirectory=$env:STR_DIR;$s.Description='SetTimerResolution - WindowsOptimizer';$s.Save();$v=$w.CreateShortcut($env:STR_STARTUP_LNK);if(-not(Test-Path -LiteralPath $env:STR_STARTUP_LNK)-or$v.TargetPath-ne$env:STR_EXE-or$v.Arguments-ne$arg){$rc=$rc-bor1}}catch{$rc=$rc-bor1};try{Start-Process -FilePath $env:STR_EXE -ArgumentList '--resolution',$res,'--no-console' -WorkingDirectory $env:STR_DIR -WindowStyle Hidden -ErrorAction Stop;Start-Sleep -Milliseconds 700;if(-not(Get-Process -Name 'SetTimerResolution' -ErrorAction SilentlyContinue)){$rc=$rc-bor4}}catch{$rc=$rc-bor2};exit $rc" >nul 2>&1
+    powershell -NoProfile -Command "$ErrorActionPreference='Stop';$rc=0;$res=$env:STR_RES;if($res -notmatch '^\d{4}$' -or [int]$res -lt 5000 -or [int]$res -gt 5500){$res='5275'};$arg='--resolution '+$res+' --no-console';try{$d=Split-Path -Parent $env:STR_STARTUP_LNK;New-Item -ItemType Directory -Path $d -Force|Out-Null;$w=New-Object -ComObject WScript.Shell;$s=$w.CreateShortcut($env:STR_STARTUP_LNK);$s.TargetPath=$env:STR_EXE;$s.Arguments=$arg;$s.WorkingDirectory=$env:STR_DIR;$s.Description='SetTimerResolution - WindowsOptimizer';$s.Save();$v=$w.CreateShortcut($env:STR_STARTUP_LNK);if(-not(Test-Path -LiteralPath $env:STR_STARTUP_LNK)-or$v.TargetPath-ne$env:STR_EXE-or$v.Arguments-ne$arg){$rc=$rc-bor1}}catch{$rc=$rc-bor1};try{Start-Process -FilePath $env:STR_EXE -ArgumentList '--resolution',$res,'--no-console' -WorkingDirectory $env:STR_DIR -WindowStyle Hidden -ErrorAction Stop;Start-Sleep -Milliseconds 700;if(-not(Get-Process -Name 'SetTimerResolution' -ErrorAction SilentlyContinue)){$rc=$rc-bor4}}catch{$rc=$rc-bor2};exit $rc" >nul 2>&1
     set "STR_START_RC=!errorlevel!"
     set /a "STR_LNK_ERR=STR_START_RC & 1", "STR_RUN_ERR=STR_START_RC & 2", "STR_ALIVE_ERR=STR_START_RC & 4"
     if "!STR_LNK_ERR!"=="0" (
