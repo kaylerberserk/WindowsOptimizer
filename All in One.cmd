@@ -5144,10 +5144,9 @@ if "%~1"=="0" (
     reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v SleepingTabsEnabled /t REG_DWORD /d 0 /f >nul 2>&1
     reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v EfficiencyModeEnabled /t REG_DWORD /d 0 /f >nul 2>&1
     reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v BatterySaverModeAvailability /t REG_DWORD /d 0 /f >nul 2>&1
-    reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v IntensiveWakeUpThrottlingEnabled /t REG_DWORD /d 0 /f >nul 2>&1
+
     reg add "HKLM\SOFTWARE\Policies\Google\Chrome" /v HighEfficiencyModeEnabled /t REG_DWORD /d 0 /f >nul 2>&1
     reg add "HKLM\SOFTWARE\Policies\Google\Chrome" /v BatterySaverModeAvailability /t REG_DWORD /d 0 /f >nul 2>&1
-    reg add "HKLM\SOFTWARE\Policies\Google\Chrome" /v IntensiveWakeUpThrottlingEnabled /t REG_DWORD /d 0 /f >nul 2>&1
 ) else (
     for %%V in (SleepingTabsEnabled EfficiencyModeEnabled BatterySaverModeAvailability IntensiveWakeUpThrottlingEnabled) do reg delete "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v "%%V" /f >nul 2>&1
     for %%V in (HighEfficiencyModeEnabled BatterySaverModeAvailability IntensiveWakeUpThrottlingEnabled) do reg delete "HKLM\SOFTWARE\Policies\Google\Chrome" /v "%%V" /f >nul 2>&1
