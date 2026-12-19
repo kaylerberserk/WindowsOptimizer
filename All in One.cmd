@@ -1117,7 +1117,12 @@ if "!DESACTIVER_DEFENDER!"=="1" (
 ) else if "!PROFIL_POWER!"=="0" (
     echo %COLOR_YELLOW% [ALLEGE]%COLOR_RESET% %COLOR_WHITE%Windows Defender par Performance max%COLOR_RESET%
 ) else (
-    echo %COLOR_GREEN% [INCHANGE]%COLOR_RESET% %COLOR_WHITE%Windows Defender%COLOR_RESET%
+    reg query "HKLM\SOFTWARE\WindowsOptimizer\DefenderPerf" /v Captured >nul 2>&1
+    if !errorlevel! EQU 0 (
+        echo %COLOR_CYAN% [RETABLIR]%COLOR_RESET% %COLOR_WHITE%Analyses Windows Defender d'avant Performance max%COLOR_RESET%
+    ) else (
+        echo %COLOR_GREEN% [INCHANGE]%COLOR_RESET% %COLOR_WHITE%Windows Defender%COLOR_RESET%
+    )
 )
 if "!DESACTIVER_ANIMATIONS!"=="1" (
     echo %COLOR_YELLOW% [DESACTIVER]%COLOR_RESET% %COLOR_WHITE%Animations Windows%COLOR_RESET%
@@ -1193,6 +1198,7 @@ if "!APPLIQUER_SECURITE!"=="1" (
     call :APPLIQUER_PROFIL_SECURITE
 )
 set "AIO_DEFENDER_OFF=0"
+if "!PROFIL_POWER!"=="0" set "DEFENDER_PERF_UNDONE="
 if "!DESACTIVER_DEFENDER!"=="1" (
     call :DESACTIVER_DEFENDER_SECTION
     if !errorlevel! EQU 0 set "AIO_DEFENDER_OFF=1"
@@ -1241,6 +1247,7 @@ set "AIO_POWER_RC="
 set "AIO_GPU_RC="
 set "AIO_PERIPH_RC="
 set "AIO_DEFENDER_OFF="
+set "DEFENDER_PERF_UNDONE="
 set "AIO_DEFENDER_PERF_RC="
 goto :MENU_PRINCIPAL
 
@@ -1298,6 +1305,8 @@ if "!APPLIQUER_SECURITE!"=="1" (
 )
 if "!DESACTIVER_DEFENDER!"=="1" (
     echo %COLOR_YELLOW%[DEMANDE]%COLOR_RESET% %COLOR_WHITE%Desactivation de Windows Defender demandee.%COLOR_RESET%
+) else if "!DEFENDER_PERF_UNDONE!"=="1" (
+    echo %COLOR_GREEN%[OK]%COLOR_RESET% %COLOR_WHITE%Analyses Defender d'avant Performance max retablies.%COLOR_RESET%
 ) else if not defined AIO_DEFENDER_PERF_RC (
     echo %COLOR_CYAN%[INCHANGE]%COLOR_RESET% %COLOR_WHITE%Aucun changement de Windows Defender.%COLOR_RESET%
 )
@@ -1711,7 +1720,7 @@ set "STEP_ERRORS=0"
 if "!PROFIL_USAGE!"=="0" (
     powercfg /setacvalueindex SCHEME_CURRENT 54533251-82be-4824-96c1-47b60b740d00 93b8b6dc-0698-4d1c-9ee4-0644e900c85d 2 >nul 2>&1
     if !errorlevel! NEQ 0 set /a "STEP_ERRORS+=1"
-    if "!DETECTE_PORTABLE!"=="1" (
+    if "!DETECTE_PORTABLE!!PROFIL_POWER!"=="11" (
         powercfg /setdcvalueindex SCHEME_CURRENT 54533251-82be-4824-96c1-47b60b740d00 93b8b6dc-0698-4d1c-9ee4-0644e900c85d 5 >nul 2>&1
         if !errorlevel! NEQ 0 set /a "STEP_ERRORS+=1"
         call :STEP_RESULT "Reglage Gaming : performances favorisees sur secteur" "" "Reglage Gaming sur secteur partiellement applique" "La batterie reste equilibree."
@@ -2568,6 +2577,11 @@ call :SET_POWERCFG_ACDC 238c9fa8-0aad-41ed-83f4-97be242c8f20 9d7815a6-7ee4-497e-
 call :SET_POWERCFG_ACDC 2a737441-1930-4402-8d77-b2bebba308a3 0853a681-27c8-4100-a2fd-82013e970683 0
 
 call :SET_POWERCFG_ACDC 54533251-82be-4824-96c1-47b60b740d00 893dee8e-2bef-41e0-89c6-b55d0929964c 100
+if "!PROFIL_USAGE!"=="0" (
+    call :SET_POWERCFG_ACDC 54533251-82be-4824-96c1-47b60b740d00 93b8b6dc-0698-4d1c-9ee4-0644e900c85d 2
+) else (
+    call :SET_POWERCFG_ACDC 54533251-82be-4824-96c1-47b60b740d00 93b8b6dc-0698-4d1c-9ee4-0644e900c85d 5
+)
 call :SET_POWERCFG_ACDC 54533251-82be-4824-96c1-47b60b740d00 bc5038f7-23e0-4960-96da-33abaf5935ec 100
 call :SET_POWERCFG_ACDC 54533251-82be-4824-96c1-47b60b740d00 94d3a615-a899-4ac5-ae2b-e4d8f634367f 1
 call :SET_POWERCFG_ACDC 7516b95f-f776-4464-8c53-06167f40cc99 3c0bc021-c8a8-4e07-a973-6b14cbcb2b7e 600
@@ -2959,6 +2973,8 @@ REM  7.22 - Les surcharges de l'optimiseur ont ete annulees sans toucher aux aut
 set "STR_STARTUP_LNK="
 set "ENERGY_SECTION_RC=0"
 if "!NIC_ECO_PROFILE_ERROR!"=="1" set "ENERGY_SECTION_RC=1"
+call :ANNULER_DEFENDER_PERF
+if !errorlevel! NEQ 0 set "ENERGY_SECTION_RC=1"
 if "!POWER_MODE_ERROR!"=="1" set "ENERGY_SECTION_RC=1"
 set "NIC_ECO_PROFILE_ERROR="
 set "POWER_MODE_ERROR="
@@ -3406,6 +3422,16 @@ if "!DEFENDER_PERF_ERROR!"=="0" (
     echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Profil Defender partiel ou refuse par Windows.%COLOR_RESET%
 )
 exit /b !DEFENDER_PERF_ERROR!
+
+:ANNULER_DEFENDER_PERF
+set "DEFENDER_PERF_UNDONE="
+reg query "HKLM\SOFTWARE\WindowsOptimizer\DefenderPerf" /v Captured >nul 2>&1
+if errorlevel 1 exit /b 0
+call :RESTORE_DEFENDER_PERF_SECTION
+if !errorlevel! NEQ 0 exit /b 1
+reg delete "HKLM\SOFTWARE\WindowsOptimizer\DefenderPerf" /f >nul 2>&1
+set "DEFENDER_PERF_UNDONE=1"
+exit /b 0
 
 :RESTORE_DEFENDER_PERF_SECTION
 set "DEFENDER_PERF_ERROR=0"
