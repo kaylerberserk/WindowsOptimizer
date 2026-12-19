@@ -5139,6 +5139,21 @@ set "STEP_ERRORS=0"
 set "STEP_TAG="
 exit /b 0
 
+:SET_BROWSER_POWER_PROFILE
+if "%~1"=="0" (
+    reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v SleepingTabsEnabled /t REG_DWORD /d 0 /f >nul 2>&1
+    reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v EfficiencyModeEnabled /t REG_DWORD /d 0 /f >nul 2>&1
+    reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v BatterySaverModeAvailability /t REG_DWORD /d 0 /f >nul 2>&1
+    reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v IntensiveWakeUpThrottlingEnabled /t REG_DWORD /d 0 /f >nul 2>&1
+    reg add "HKLM\SOFTWARE\Policies\Google\Chrome" /v HighEfficiencyModeEnabled /t REG_DWORD /d 0 /f >nul 2>&1
+    reg add "HKLM\SOFTWARE\Policies\Google\Chrome" /v BatterySaverModeAvailability /t REG_DWORD /d 0 /f >nul 2>&1
+    reg add "HKLM\SOFTWARE\Policies\Google\Chrome" /v IntensiveWakeUpThrottlingEnabled /t REG_DWORD /d 0 /f >nul 2>&1
+) else (
+    for %%V in (SleepingTabsEnabled EfficiencyModeEnabled BatterySaverModeAvailability IntensiveWakeUpThrottlingEnabled) do reg delete "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v "%%V" /f >nul 2>&1
+    for %%V in (HighEfficiencyModeEnabled BatterySaverModeAvailability IntensiveWakeUpThrottlingEnabled) do reg delete "HKLM\SOFTWARE\Policies\Google\Chrome" /v "%%V" /f >nul 2>&1
+)
+exit /b 0
+
 :SET_UI_ANIMATIONS
 powershell -NoProfile -Command "$s=Add-Type -PassThru -Name U -Namespace W -MemberDefinition '[DllImport(\"user32.dll\")] public static extern bool SystemParametersInfo(uint a,uint b,IntPtr c,uint d);'; $f=0; foreach($a in 0x1003,0x1005,0x1007,0x1013,0x1015,0x1017,0x1043){ if(-not $s::SystemParametersInfo($a,0,[IntPtr]%~1,3)){$f=1} }; exit $f" >nul 2>&1
 exit /b !errorlevel!
