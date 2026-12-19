@@ -2121,11 +2121,7 @@ if "!PROFIL_USAGE!"=="0" (
 ) else (
     reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile" /v SystemResponsiveness /t REG_DWORD /d 20 /f >nul 2>&1
 )
-if "!PROFIL_USAGE!!PROFIL_POWER!"=="00" (
-    reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile" /v NetworkThrottlingIndex /t REG_DWORD /d 0xFFFFFFFF /f >nul 2>&1
-) else (
-    reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile" /v NetworkThrottlingIndex /t REG_DWORD /d 10 /f >nul 2>&1
-)
+reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile" /v NetworkThrottlingIndex /t REG_DWORD /d 10 /f >nul 2>&1
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Priorite reseau configuree selon l'usage.%COLOR_RESET%
 
 REM  5.2 - Pile TCP/IP Win11
@@ -2418,9 +2414,19 @@ if "!PROFIL_USAGE!"=="0" (
     echo %COLOR_CYAN%[IGNORE]%COLOR_RESET% %COLOR_WHITE%File clavier non modifiee pour le profil Normal.%COLOR_RESET%
 )
 
-REM  6.3 - Mise a l echelle DPI preservee (compatible 4K, HiDPI et multi-ecrans)
+REM  6.3 - Win8 Scaling adaptatif (applique uniquement si PC fixe deja a 100%% / 96 DPI)
 if "!PROFIL_USAGE!"=="0" (
-    echo %COLOR_CYAN%[INFO]%COLOR_RESET% %COLOR_WHITE%Mise a l'echelle DPI utilisateur preservee - compatible 4K et portables.%COLOR_RESET%
+    set "CUR_DPI=96"
+    for /f "tokens=3" %%D in ('reg query "HKCU\Control Panel\Desktop\WindowMetrics" /v AppliedDPI 2^>nul ^| findstr /i "AppliedDPI"') do set /a "CUR_DPI=%%D" 2>nul
+    if "!DETECTE_PORTABLE!"=="0" if "!CUR_DPI!"=="96" (
+        echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Reglage de la mise a l'echelle DPI 1:1 - ecran 100%% detecte...%COLOR_RESET%
+        reg add "HKCU\Control Panel\Desktop" /v Win8DpiScaling /t REG_DWORD /d 1 /f >nul 2>&1
+        reg add "HKCU\Control Panel\Desktop" /v LogPixels /t REG_DWORD /d 96 /f >nul 2>&1
+        echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Mise a l'echelle DPI reglee sur 1:1.%COLOR_RESET%
+    ) else (
+        echo %COLOR_CYAN%[INFO]%COLOR_RESET% %COLOR_WHITE%Echelle DPI !CUR_DPI! ou portable detecte : mise a l'echelle utilisateur preservee.%COLOR_RESET%
+    )
+    set "CUR_DPI="
 ) else (
     echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Restauration de la mise a l'echelle DPI Windows...%COLOR_RESET%
     reg delete "HKCU\Control Panel\Desktop" /v Win8DpiScaling /f >nul 2>&1
