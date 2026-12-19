@@ -97,7 +97,7 @@
 
 - Preserve OEM/custom plans, global hibernation/fast-start preferences and driver-owned WDF values.
 - Eco clears the Windows power mode overlays (AC/DC) to Balanced via the documented powrprof APIs (`const GUID *` pointer) and registry values; it also sets Wi-Fi power saving AC=0/DC=2 explicitly, then reactivates `SCHEME_CURRENT` so the value-index writes apply. Power-mode API failures set the energy section result instead of reporting `[FAIT]`.
-- Ultimate Performance already sets the minimum processor state to 100 % on AC and 5 % on DC (VM, build 26300); MaxPerf leaves both. Eco resets `SCHEDPOLICY` to `5` on the Balanced plan except for Gaming usage.
+- MaxPerf pins the minimum processor state to 100 % on AC and DC. Eco resets `SCHEDPOLICY` to `5` on the Balanced plan except for Gaming usage.
 - `PowerRestoreDefaultPowerSchemes` deletes all plans.
 - Ultimate Performance `e9a42b02` was hidden/nonactivatable on 25H2 until duplicated to a fixed GUID; keep reuse idempotent.
 - USB changes target the selected plan with one final activation.
