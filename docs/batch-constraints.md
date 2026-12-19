@@ -16,7 +16,7 @@
 ## Profiles
 
 - `INIT_PROFILS` owns normalization and composite flags: usage owns input/I/O/GPU latency; power owns energy/NIC/plan.
-- Gaming+MaxPerf alone gets aggressive Nagle/DelACK and RSC/LSO.
+- Gaming+MaxPerf alone gets aggressive Nagle/DelACK and RSC/LSO. MaxPerf disables adapter power saving for both usages (EEE, green Ethernet, selective suspend); Normal keeps Wake-on-LAN and flow control.
 - The Defender workload profile follows the PERFORMANCE MAX power profile (`PROFIL_POWER=0`).
 - *Tout optimiser* applies it without confirmation because the usage and energy choice is already asked; the Defender question and recap must show that Performance Max lightens analyses even when Defender itself stays enabled. Windows-default mode restores captured values, or documented defaults when no capture exists.
 - Default laptops to Eco and desktops to MaxPerf; retain actual detected laptop type.
@@ -113,7 +113,7 @@
 - Never pipe a batch helper to PowerShell `Out-Null`: `cmd` treats it as an unknown program and may terminate the remaining script.
 - `New-ItemProperty -Name` takes one string in PS 5.1; loop over names.
 - `:FOR_STORAGE_CLASS` only removes `EnableHIPM`, `EnableDIPM`, `EnableHDDParking` and `IoLatencyCap` left by earlier versions.
-- Leave the Primary NVMe idle timeout to the plan: Microsoft does not document `0`, and Ultimate Performance already has a 0 ms latency tolerance on AC (VM, build 26300), which rules out idle states.
+- Leave the Primary NVMe idle timeout to the plan: Microsoft does not document `0`, and Ultimate Performance already has a 0 ms latency tolerance on AC (VM, build 26300), which rules out idle states. MaxPerf writes that tolerance (primary and secondary) to `0` on AC and DC, because the plan keeps 50 ms on DC.
 
 ## Security
 
