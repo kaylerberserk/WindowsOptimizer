@@ -16,7 +16,7 @@
 ## Profiles
 
 - `INIT_PROFILS` owns normalization and composite flags: usage owns input/I/O/GPU latency; power owns energy/NIC/plan.
-- Gaming+MaxPerf alone gets aggressive Nagle/DelACK and RSC/LSO.
+- Gaming+MaxPerf alone gets aggressive Nagle/DelACK and RSC/LSO. MaxPerf disables adapter power saving for both usages (EEE, green Ethernet, selective suspend); Normal keeps Wake-on-LAN and flow control.
 - The Defender workload profile follows the PERFORMANCE MAX power profile (`PROFIL_POWER=0`), except in *Tout optimiser* when Defender was actually disabled; a refusal (Tamper Protection is on by default) still applies the lighter profile.
 - *Tout optimiser* applies it without confirmation because the usage and energy choice is already asked; the Defender question and recap must show that Performance Max lightens analyses even when Defender itself stays enabled. Windows-default mode restores captured values, or documented defaults when no capture exists.
 - Default laptops to Eco and desktops to MaxPerf; retain actual detected laptop type.
@@ -26,6 +26,8 @@
 
 ## Helpers
 
+- `New-Item -Force` on an existing registry key deletes it with all its values (reproduced on a scratch key; `Ndis\Parameters` survived only because the deletion failed); test the path first.
+- Filter display class keys by vendor on the full `ProviderName` (`Advanced Micro Devices`, `ATI Technologies`, `NVIDIA`): `ATI` alone matches `Corporation`, and current AMD drivers never contain `AMD` there.
 - Class enumeration filters numeric `NNNN` subkeys, excluding `Configuration`/`Properties`.
 - Match the adapter `InterfaceGuid` to `NetCfgInstanceId` to locate its device class key; do not infer that key from adapter order.
 - Assignment consumes caret escaping before `for /f`.
@@ -81,7 +83,7 @@
 
 - `MinRto` belongs to `set supplemental`, not `set global`.
 - Obsolete window-scaling heuristic `wsh` differs from supported `forcews`.
-- `initialRTO` concerns SYN establishment, not established connections: Gaming `3000/2` follows documented values; Normal `1000/4` follows observed 25H2 client state, not a universal default.
+- `initialRTO` concerns SYN establishment, not established connections: every profile uses `1000/4`, the observed 25H2 client state, not a universal default (Microsoft's older reference lists 3000). Two retransmissions would abandon a slow server after about 7 s (1+2+4) for no gaming benefit.
 - Stock congestion provider observed `cubic`.
 - Normal+Eco laptops enable TCP pacing `always`; other Normal profiles keep `off`, applied by `:APPLIQUER_PACING_TCP` from network and energy [7] paths. ECN stays disabled and congestion provider stays `cubic`. Local Wi-Fi paired tests (11 rounds): throughput median +4.5 %, 9/11 better; ping median -0.8 ms, 9/11 better; web TTFB mixed (7/11 better overall, but 2/5 better and +5.7 ms mean on the 5 clean-link confirmation rounds).
 - Manual energy [7] Eco forces `PROFIL_USAGE=1` while applying, then restores the caller value, so pacing never inherits a stale or Gaming default.
@@ -111,7 +113,9 @@
 - MaxPerf Dynamic Tick tuning is experimental/hardware dependent; Eco removes it and restores legacy-disabled HPET.
 - Create timer destination before transfer; hidden `Start-Process` kept `SetTimerResolution` alive where batch `start` did not.
 - Never pipe a batch helper to PowerShell `Out-Null`: `cmd` treats it as an unknown program and may terminate the remaining script.
-- `New-ItemProperty -Name` takes one string in PS 5.1; loop over names in the shared storage traversal covering `IoLatencyCap` too.
+- `New-ItemProperty -Name` takes one string in PS 5.1; loop over names.
+- `:FOR_STORAGE_CLASS` only removes `EnableHIPM`, `EnableDIPM`, `EnableHDDParking` and `IoLatencyCap` left by earlier versions.
+- Leave the Primary NVMe idle timeout to the plan: Microsoft does not document `0`, and Ultimate Performance already has a 0 ms latency tolerance on AC (VM, build 26300), which rules out idle states. MaxPerf writes that tolerance (primary and secondary) to `0` on AC and DC, because the plan keeps 50 ms on DC.
 
 ## Security
 
@@ -195,6 +199,7 @@ Consulted 2026-10-16 and compared with settings; Windows tests establish paths/s
 - Privacy group additions (consulted 2026-12-14): [Start HideRecommendedPersonalizedSites](https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-start#hiderecommendedpersonalizedsites) (Pro, Enterprise, Education), Edge [ShowRecommendationsEnabled](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-browser-policies/showrecommendationsenabled), [EdgeShoppingAssistantEnabled](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-browser-policies/edgeshoppingassistantenabled), [ShowMicrosoftRewards](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-browser-policies/showmicrosoftrewards), [SpotlightExperiencesAndRecommendationsEnabled](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-browser-policies/spotlightexperiencesandrecommendationsenabled), [DefaultBrowserSettingsCampaignEnabled](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-browser-policies/defaultbrowsersettingscampaignenabled), [NewTabPageContentEnabled](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-browser-policies/newtabpagecontentenabled), [ShowAcrobatSubscriptionButton](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-browser-policies/showacrobatsubscriptionbutton). Deprecated `WalletDonationEnabled` is not written.
 - Recall deletion obligations: [manage-recall](https://learn.microsoft.com/windows/client-management/manage-recall), [policy-csp-windowsai](https://learn.microsoft.com/windows/client-management/mdm/policy-csp-windowsai).
 - Additional code-comment references retained: Microsoft “Configure added LSA protection”; Microsoft powercfg “energy-saver-settings”; Intel EEE wake-latency guidance; Microsoft “Hosts file is detected as malware in Windows Defender” (https://support.microsoft.com/en-us/topic/hosts-file-is-detected-as-malware-in-windows-defender-4320fa8b-0d54-1129-db85-61f095144521); [StackOverflow #67493523](https://stackoverflow.com/questions/67493523). These transferred references were not revalidated in this comment-only change.
+- [New-Item](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.management/new-item?view=powershell-5.1) (consulted 2026-12-19): with `-Force`, an existing registry key is overwritten with an empty one. [NVMe power management](https://learn.microsoft.com/en-us/windows-hardware/design/component-guidelines/power-management-for-storage-hardware-devices-nvme) (consulted 2026-12-19): idle timeout, latency tolerance and per-scheme defaults.
 - Community cross-checks: [Win11Debloat](https://github.com/Raphire/Win11Debloat), [WinUtil](https://github.com/ChrisTitusTech/winutil). Their lists establish neither necessity nor performance gains.
 - [PowerSetUserConfiguredACPowerMode](https://learn.microsoft.com/en-us/windows/win32/api/powrprof/nf-powrprof-powersetuserconfiguredacpowermode) and [PowerSetUserConfiguredDCPowerMode](https://learn.microsoft.com/en-us/windows/win32/api/powrprof/nf-powrprof-powersetuserconfigureddcpowermode) (consulted 2026-12-17): Balanced is GUID_POWER_MODE_NONE 00000000-0000-0000-0000-000000000000; power modes were previously called overlays. Both APIs take a `const GUID *` pointer; value-index writes need [powercfg /setactive](https://learn.microsoft.com/en-us/windows-server/administration/performance-tuning/hardware/power/power-performance-tuning) to apply (consulted 2026-12-17).
 - [TCP ACK registry entry](https://learn.microsoft.com/en-us/troubleshoot/windows-server/networking/registry-entry-control-tcp-acknowledgment-behavior) (consulted 2026-12-17): `TcpAckFrequency` is documented under `Tcpip\Parameters\Interfaces\<GUID>` only.
