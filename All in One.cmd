@@ -2247,6 +2247,10 @@ if !errorlevel! NEQ 0 (
 ) else (
     echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Profil NIC Eco demande%COLOR_RESET%
 )
+if "!NIC_CONVERGENCE!"=="1" (
+    set "NETWORK_SECTION_ERROR=1"
+    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%La convergence des cartes reseau reste partielle.%COLOR_RESET%
+)
 REM  5.8 - Gestion energie USB (impacte adaptateurs Wi-Fi USB, clavier, souris)
 set "USB_POWER_DEFERRED=0"
 if "!AIO_MODE!"=="1" set "USB_POWER_DEFERRED=1"
@@ -2757,6 +2761,10 @@ if not "!AIO_MODE!"=="1" (
     ) else (
         echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Synchronisation avec Performance max demandee.%COLOR_RESET%
     )
+    if "!NIC_CONVERGENCE!"=="1" (
+        set "NIC_PROFILE_ERROR=1"
+        echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%La convergence des cartes reseau reste partielle.%COLOR_RESET%
+    )
 )
 
 powercfg /S SCHEME_CURRENT >nul 2>&1
@@ -2906,6 +2914,7 @@ if not "!AIO_MODE!"=="1" (
     call :APPLIQUER_PACING_TCP
     call :SET_NIC_PROFILE 1 1
     if !errorlevel! NEQ 0 set "NIC_ECO_PROFILE_ERROR=1"
+    if "!NIC_CONVERGENCE!"=="1" set "NIC_ECO_PROFILE_ERROR=1"
 )
 if "!NIC_ECO_PROFILE_ERROR!"=="1" (
     echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Restauration reseau appliquee partiellement.%COLOR_RESET%
@@ -5480,7 +5489,11 @@ setlocal
 set "WINOPT_NIC_POWER=%~1"
 set "WINOPT_NIC_USAGE=%~2"
 powershell -NoProfile -Command "$c=@([IO.File]::ReadAllLines($env:WINOPT_SELF_BACKUP_SOURCE)|Where-Object{$_.StartsWith('::NICPS ')}|ForEach-Object{$_.Substring(8)});if($c[-1] -ne 'exit 0'){exit 1};& ([scriptblock]::Create($c-join[Environment]::NewLine))" >nul 2>&1
-endlocal & exit /b %errorlevel%
+set "NIC_RESULT=!errorlevel!"
+set "NIC_CONVERGENCE=0"
+if "!NIC_RESULT!"=="3" set "NIC_CONVERGENCE=1"
+if "!NIC_RESULT!"=="2" (set "NIC_CONVERGENCE=1" & set "NIC_RESULT=0")
+endlocal & set "NIC_CONVERGENCE=%NIC_CONVERGENCE%" & exit /b %NIC_RESULT%
 
 ::NICPS $ErrorActionPreference = 'SilentlyContinue'
 ::NICPS $eco = $env:WINOPT_NIC_POWER -eq '1'
@@ -5497,7 +5510,7 @@ endlocal & exit /b %errorlevel%
 ::NICPS     $id = ([string]$adapter.InterfaceGuid).ToUpper().Trim()
 ::NICPS     if ($id -notmatch '^\{[0-9A-F\-]+\}$') { return }
 ::NICPS     foreach ($key in Get-ChildItem -Path $class -ErrorAction SilentlyContinue) {
-::NICPS         if ($key.PSChildName -match '^\d{4}$' -and $key.GetValue('NetCfgInstanceId') -eq $id) { return $class + '\' + $key.PSChildName }
+::NICPS         if ($key.PSChildName -match '^\d{4}$' -and (Get-ItemPropertyValue -LiteralPath $key.PSPath -Name NetCfgInstanceId -ErrorAction SilentlyContinue) -eq $id) { return $class + '\' + $key.PSChildName }
 ::NICPS     }
 ::NICPS }
 ::NICPS function Get-Properties($name) {
@@ -5559,12 +5572,13 @@ endlocal & exit /b %errorlevel%
 ::NICPS     try { Set-NetAdapterPowerManagement @request; $done = $true; $script:changed = $true } catch {}
 ::NICPS     if ($listed) {
 ::NICPS         $value = if ($enabled) { '1' } else { '0' }
-::NICPS         $done = [string](Get-Item -LiteralPath $key).GetValue($keyword) -eq $value
+::NICPS         try { $done = [string](Get-ItemPropertyValue -LiteralPath $key -Name $keyword -ErrorAction Stop) -eq $value }
+::NICPS         catch { $done = $false }
 ::NICPS         if (-not $done) {
 ::NICPS             try {
 ::NICPS                 New-ItemProperty -LiteralPath $key -Name $keyword -PropertyType String -Value $value -Force -ErrorAction Stop | Out-Null
-::NICPS                 $script:changed = $true
 ::NICPS                 $done = [string](Get-ItemPropertyValue -LiteralPath $key -Name $keyword -ErrorAction Stop) -eq $value
+::NICPS                 $script:changed = $true
 ::NICPS             } catch { $done = $false }
 ::NICPS         }
 ::NICPS     }
@@ -5660,10 +5674,14 @@ endlocal & exit /b %errorlevel%
 ::NICPS         if ($adapter.AdminStatus -eq 'Up') { Set-Profile $adapter }
 ::NICPS     }
 ::NICPS } catch { $script:failed = $true }
+::NICPS $profileFailed = $script:failed
+::NICPS $script:failed = $false
 ::NICPS try {
 ::NICPS     foreach ($adapter in Get-NetAdapter -Physical -ErrorAction Stop) { Confirm-Profile $adapter }
-::NICPS } catch { exit 2 }
-::NICPS if ($script:failed) { exit 1 }
+::NICPS } catch { $script:failed = $true }
+::NICPS if ($profileFailed -and $script:failed) { exit 3 }
+::NICPS if ($script:failed) { exit 2 }
+::NICPS if ($profileFailed) { exit 1 }
 ::NICPS exit 0
 
 :SET_USB_POWER
