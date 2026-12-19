@@ -5506,7 +5506,6 @@ endlocal & exit /b %errorlevel%
 ::TIMERPS if($mode-eq'runonce'){Start-Sleep -Seconds 4;Get-Process -Name 'SetTimerResolution' -ErrorAction SilentlyContinue|Stop-Process -Force -ErrorAction SilentlyContinue;Start-Sleep -Milliseconds 300}
 ::TIMERPS $cs=@'
 ::TIMERPS using System;
-::TIMERPS using System.Collections.Generic;
 ::TIMERPS using System.Diagnostics;
 ::TIMERPS using System.Globalization;
 ::TIMERPS using System.Runtime.InteropServices;
@@ -5517,9 +5516,8 @@ endlocal & exit /b %errorlevel%
 ::TIMERPS   struct Stats {
 ::TIMERPS     public uint Req, Act;
 ::TIMERPS     public double Mean, Stdev, P95;
-::TIMERPS     public int Cliffs;
-::TIMERPS     public double Score { get { return Mean + 2.5 * Stdev; } }
-::TIMERPS     public bool Stable { get { return Act + 5 >= Req && Cliffs == 0 && Stdev <= 0.012 && P95 <= 0.070; } }
+::TIMERPS     public int Spikes;
+::TIMERPS     public bool Stable { get { return Act + 5 >= Req && Spikes == 0 && Stdev <= 0.012 && P95 <= 0.085; } }
 ::TIMERPS   }
 ::TIMERPS   static Stats Measure(uint res, int samples, Random rng) {
 ::TIMERPS     uint cur = 0;
@@ -5527,14 +5525,14 @@ endlocal & exit /b %errorlevel%
 ::TIMERPS     Thread.Sleep(180);
 ::TIMERPS     double[] d = new double[samples];
 ::TIMERPS     double freq = (double)Stopwatch.Frequency / 1000.0;
-::TIMERPS     int cliffs = 0;
+::TIMERPS     int spikes = 0;
 ::TIMERPS     for (int i = 0; i < samples; i++) {
 ::TIMERPS       long t0 = Stopwatch.GetTimestamp();
 ::TIMERPS       Thread.Sleep(1);
 ::TIMERPS       long t1 = Stopwatch.GetTimestamp();
 ::TIMERPS       double delta = Math.Abs(((t1 - t0) / freq) - 1.0);
 ::TIMERPS       d[i] = delta;
-::TIMERPS       if (delta > 0.20) cliffs++;
+::TIMERPS       if (delta > 0.15) spikes++;
 ::TIMERPS       Thread.Sleep(rng.Next(23, 47));
 ::TIMERPS     }
 ::TIMERPS     Array.Sort(d);
@@ -5546,7 +5544,7 @@ endlocal & exit /b %errorlevel%
 ::TIMERPS     for (int i = 0; i < keep; i++) { double x = d[i] - mean; varSum += x * x; }
 ::TIMERPS     double sd = Math.Sqrt(varSum / keep);
 ::TIMERPS     double p95 = d[Math.Max(0, samples - 2)];
-::TIMERPS     return new Stats { Req = res, Act = cur, Mean = mean, Stdev = sd, P95 = p95, Cliffs = cliffs };
+::TIMERPS     return new Stats { Req = res, Act = cur, Mean = mean, Stdev = sd, P95 = p95, Spikes = spikes };
 ::TIMERPS   }
 ::TIMERPS   public static string Run() {
 ::TIMERPS     ThreadPriority prev = Thread.CurrentThread.Priority;
@@ -5557,29 +5555,32 @@ endlocal & exit /b %errorlevel%
 ::TIMERPS       NtQueryTimerResolution(out minR, out maxR, out curR);
 ::TIMERPS       if (curR <= 5500) return "5275;LOCKED;0";
 ::TIMERPS       uint floorR = (maxR >= 5000 && maxR <= 5500) ? maxR : 5000;
-::TIMERPS       uint[] coarse = new uint[] { 5000, 5040, 5070, 5100, 5150, 5200, 5275, 5350, 5500 };
-::TIMERPS       uint bestC = 5275; double bestScore = 1e9;
+::TIMERPS       uint[] coarse = new uint[] { 5000, 5040, 5070, 5100, 5130, 5160, 5200, 5250, 5300, 5350 };
+::TIMERPS       uint lastCliff = floorR;
+::TIMERPS       uint firstStable = 5275;
+::TIMERPS       bool sawStable = false;
 ::TIMERPS       for (int i = 0; i < coarse.Length; i++) {
 ::TIMERPS         uint r = coarse[i] < floorR ? floorR : coarse[i];
-::TIMERPS         Stats s = Measure(r, 8, rng);
+::TIMERPS         Stats s = Measure(r, 12, rng);
 ::TIMERPS         if (s.Act + 5 < s.Req) return "5275;LOCKED;0";
-::TIMERPS         if (s.Stable && s.Score < bestScore) { bestScore = s.Score; bestC = r; }
+::TIMERPS         if (!s.Stable) { lastCliff = r; sawStable = false; }
+::TIMERPS         else if (!sawStable) { firstStable = r; sawStable = true; }
 ::TIMERPS       }
-::TIMERPS       int start = Math.Max((int)floorR, (int)bestC - 30);
-::TIMERPS       int end = Math.Min(5500, (int)bestC + 40);
-::TIMERPS       var fine = new List<Stats>();
-::TIMERPS       for (int r = start; r <= end; r += 10) fine.Add(Measure((uint)r, 14, rng));
-::TIMERPS       int bestIdx = -1; bestScore = 1e9;
-::TIMERPS       for (int i = 0; i < fine.Count; i++) {
-::TIMERPS         if (fine[i].Stable && fine[i].Score < bestScore) { bestScore = fine[i].Score; bestIdx = i; }
+::TIMERPS       if (!sawStable) return "5275;FALLBACK;0";
+::TIMERPS       uint cliffEdge = lastCliff;
+::TIMERPS       uint fineEnd = Math.Min((uint)5350, firstStable + 20);
+::TIMERPS       for (uint r = lastCliff; r <= fineEnd; r += 10) {
+::TIMERPS         Stats s = Measure(r, 18, rng);
+::TIMERPS         if (s.Act + 5 < s.Req) return "5275;LOCKED;0";
+::TIMERPS         if (!s.Stable) cliffEdge = r;
 ::TIMERPS       }
-::TIMERPS       if (bestIdx < 0) return "5275;FALLBACK;0";
-::TIMERPS       if (bestIdx > 0 && !fine[bestIdx - 1].Stable && bestIdx + 1 < fine.Count && fine[bestIdx + 1].Stable) bestIdx++;
-::TIMERPS       uint cand = fine[bestIdx].Req;
-::TIMERPS       for (int tries = 0; tries < 4 && cand <= 5500; tries++) {
-::TIMERPS         Stats c = Measure(cand, 30, rng);
+::TIMERPS       uint cand = cliffEdge + 150;
+::TIMERPS       if (cand < 5180) cand = 5180;
+::TIMERPS       if (cand > 5350) cand = 5350;
+::TIMERPS       for (int tries = 0; tries < 4 && cand <= 5350; tries++) {
+::TIMERPS         Stats c = Measure(cand, 40, rng);
 ::TIMERPS         if (c.Stable) return string.Format(CultureInfo.InvariantCulture, "{0};{1:F3};{2:F3}", c.Req, c.Mean, c.Stdev);
-::TIMERPS         cand += 10;
+::TIMERPS         cand += 20;
 ::TIMERPS       }
 ::TIMERPS       return "5275;FALLBACK;0";
 ::TIMERPS     } finally {
@@ -5593,7 +5594,7 @@ endlocal & exit /b %errorlevel%
 ::TIMERPS $out=[WinOptTimerCal]::Run()
 ::TIMERPS $parts=$out.Split(';')
 ::TIMERPS $best=$parts[0]
-::TIMERPS if($best -notmatch '^\d{4}$' -or [int]$best -lt 5000 -or [int]$best -gt 5500){$best='5275'}
+::TIMERPS if($best -notmatch '^\d{4}$' -or [int]$best -lt 5180 -or [int]$best -gt 5350){$best='5275'}
 ::TIMERPS if($mode-eq'runonce'){
 ::TIMERPS   try{
 ::TIMERPS     if([IO.File]::Exists($env:STR_EXE)){
