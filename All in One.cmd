@@ -2313,10 +2313,10 @@ for /f "tokens=*" %%i in ('reg query "HKLM\SYSTEM\CurrentControlSet\Services\Net
 )
 if "!PROFIL_USAGE!"=="0" (echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%NetBIOS desactive%COLOR_RESET%) else (echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%NetBIOS rendu au stock Windows%COLOR_RESET%)
 
-REM  5.12 - RssBaseCpu (interrupts NIC decales du core physique 0)
+REM  5.12 - RssBaseCpu (interrupts NIC decales du core 0)
 if "!PROFIL_POWER!"=="0" (
     echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Repartition des interruptions de la carte reseau...%COLOR_RESET%
-    powershell -NoProfile -Command "$ErrorActionPreference='SilentlyContinue';$cpu=@(Get-CimInstance Win32_Processor -Property NumberOfCores,NumberOfLogicalProcessors);$cores=($cpu|Measure-Object NumberOfCores -Sum).Sum;$logical=($cpu|Measure-Object NumberOfLogicalProcessors -Sum).Sum;$base=if($logical -gt $cores -and $logical -ge 4){2}elseif($logical -ge 2){1}else{0};if($base -gt 0){New-Item -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\Ndis\Parameters' -Force|Out-Null;New-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\Ndis\Parameters' -Name RssBaseCpu -PropertyType DWord -Value $base -Force|Out-Null;Get-NetAdapter -Physical|Where-Object{$_.AdminStatus-eq'Up'}|ForEach-Object{if(Get-NetAdapterRss -Name $_.Name){Set-NetAdapterRss -Name $_.Name -BaseProcessorNumber $base -NoRestart}}}" >nul 2>&1
+    powershell -NoProfile -Command "$ErrorActionPreference='SilentlyContinue';$cpu=@(Get-CimInstance Win32_Processor -Property NumberOfCores,NumberOfLogicalProcessors);$cores=($cpu|Measure-Object NumberOfCores -Sum).Sum;$logical=($cpu|Measure-Object NumberOfLogicalProcessors -Sum).Sum;$base=if($logical -gt $cores -and $logical -ge 4){2}elseif($logical -ge 2){1}else{0};if($base -gt 0){if(-not(Test-Path 'HKLM:\SYSTEM\CurrentControlSet\Services\Ndis\Parameters')){New-Item -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\Ndis\Parameters' -Force|Out-Null};New-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\Ndis\Parameters' -Name RssBaseCpu -PropertyType DWord -Value $base -Force|Out-Null;Get-NetAdapter -Physical|Where-Object{$_.AdminStatus-eq'Up'}|ForEach-Object{if(Get-NetAdapterRss -Name $_.Name){Set-NetAdapterRss -Name $_.Name -BaseProcessorNumber $base -NoRestart}}}" >nul 2>&1
     echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Interruptions reseau reglees pour Performance max.%COLOR_RESET%
 ) else (
     echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Restauration de la repartition des interruptions reseau Windows...%COLOR_RESET%
@@ -2538,10 +2538,10 @@ if "!POWER_PLAN_ALREADY_ACTIVE!"=="1" (
 )
 set "POWER_PLAN_ALREADY_ACTIVE="
 
-REM  7.2 - GPU Power Management (ULPS & PowerMizer, filtre par vendeur)
+REM  7.2 - GPU Power Management (ULPS & PowerMizer)
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Reglage de la gestion d'energie du GPU AMD et NVIDIA...%COLOR_RESET%
 for /f "tokens=*" %%K in ('%WINOPT_QUERY_GPU_CLASS%') do (
-  reg query "%%K" /v ProviderName 2>nul | findstr /i "AMD ATI" >nul 2>&1
+  reg query "%%K" /v ProviderName 2>nul | findstr /i /c:"Advanced Micro Devices" /c:"ATI Technologies" >nul 2>&1
   if !errorlevel! EQU 0 (
     reg add "%%K" /v EnableUlps /t REG_DWORD /d 0 /f >nul 2>&1
     reg add "%%K" /v EnableUlps_NA /t REG_DWORD /d 0 /f >nul 2>&1
@@ -2694,7 +2694,7 @@ echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Le lien PCI Express evit
 reg add "HKLM\SYSTEM\CurrentControlSet\Services\pci\Parameters" /v ASPMOptOut /t REG_DWORD /d 1 /f >nul 2>&1
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Reglage PCI Express demande ; latence potentiellement reduite.%COLOR_RESET%
 
-REM  7.13 - Optimisations stockage et disques (StorageD3 + Primary NVMe Idle Timeout)
+REM  7.13 - Optimisations stockage et disques
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Reglage de la gestion d'energie du stockage...%COLOR_RESET%
 reg add "HKLM\SYSTEM\CurrentControlSet\Control\Storage" /v StorageD3InModernStandby /t REG_DWORD /d 0 /f >nul 2>&1
 powercfg /setacvalueindex SCHEME_CURRENT 0012ee47-9041-4b5d-9b77-535fba8b1442 d639518a-e56d-4345-8af2-b9f32fb26109 0 >nul 2>&1
@@ -2708,7 +2708,6 @@ for /f "tokens=*" %%K in ('%WINOPT_QUERY_GPU_CLASS%') do (
 )
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%GPU configure en mode performances maximales%COLOR_RESET%
 
-REM  7.16 - ASPMOptOut (7.12) et PCIe Link State (7.17) gerent l'energie PCIe sans ecrire D3ColdSupported sur Control\Class
 REM  7.17 - Energie PCIe
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Desactivation gestion d'energie PCIe...%COLOR_RESET%
 set "STEP_ERRORS=0"
@@ -2913,7 +2912,7 @@ echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Gestion PCI Express rendue a 
 REM  7.14 - Mise en veille des disques et stockage
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Restauration des parametres de stockage...%COLOR_RESET%
 reg delete "HKLM\SYSTEM\CurrentControlSet\Control\Storage" /v StorageD3InModernStandby /f >nul 2>&1
-call :FOR_STORAGE_CLASS del
+call :FOR_STORAGE_CLASS
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Parametres de stockage restaures%COLOR_RESET%
 
 REM  7.15 - Limites de latence I/O : IoLatencyCap, retire ci-dessus
@@ -5144,11 +5143,7 @@ exit /b
 for %%C in ({4d36e96a-e325-11ce-bfc1-08002be10318} {4d36e97b-e325-11ce-bfc1-08002be10318}) do (
     for /f "tokens=*" %%K in ('reg query "HKLM\SYSTEM\CurrentControlSet\Control\Class\%%C" /f "" /k 2^>nul ^| findstr /r "\\[0-9][0-9][0-9][0-9]$"') do (
         for %%N in (EnableHIPM EnableDIPM EnableHDDParking IoLatencyCap) do (
-            if /i "%~1"=="set" (
-                reg add "%%K" /v %%N /t REG_DWORD /d 0 /f >nul 2>&1
-            ) else (
-                reg delete "%%K" /v %%N /f >nul 2>&1
-            )
+            reg delete "%%K" /v %%N /f >nul 2>&1
         )
     )
 )
