@@ -83,7 +83,7 @@
 
 - `MinRto` belongs to `set supplemental`, not `set global`.
 - Obsolete window-scaling heuristic `wsh` differs from supported `forcews`.
-- `initialRTO` concerns SYN establishment, not established connections: Gaming `1000/2`, Normal `1000/4`. `1000` and `4` follow observed 25H2 client state, not a universal default (Microsoft's older reference still lists 3000). With two SYN retransmissions, Gaming abandons an unanswered connection after about 7 s (1+2+4) instead of 21 s at `3000`.
+- `initialRTO` concerns SYN establishment, not established connections: every profile uses `1000/4`, the observed 25H2 client state, not a universal default (Microsoft's older reference lists 3000). Two retransmissions would abandon a slow server after about 7 s (1+2+4) for no gaming benefit.
 - Stock congestion provider observed `cubic`.
 - Normal+Eco laptops enable TCP pacing `always`; other Normal profiles keep `off`, applied by `:APPLIQUER_PACING_TCP` from network and energy [7] paths. ECN stays disabled and congestion provider stays `cubic`. Local Wi-Fi paired tests (11 rounds): throughput median +4.5 %, 9/11 better; ping median -0.8 ms, 9/11 better; web TTFB mixed (7/11 better overall, but 2/5 better and +5.7 ms mean on the 5 clean-link confirmation rounds).
 - Manual energy [7] Eco forces `PROFIL_USAGE=1` while applying, then restores the caller value, so pacing never inherits a stale or Gaming default.
@@ -113,7 +113,7 @@
 - Never pipe a batch helper to PowerShell `Out-Null`: `cmd` treats it as an unknown program and may terminate the remaining script.
 - `New-ItemProperty -Name` takes one string in PS 5.1; loop over names.
 - `:FOR_STORAGE_CLASS` only removes `EnableHIPM`, `EnableDIPM`, `EnableHDDParking` and `IoLatencyCap` left by earlier versions.
-- Microsoft documents 0-60000 ms for the Primary NVMe idle timeout but not the meaning of `0`; community guides read it as never idle. StorNVMe picks the deepest state within the latency tolerance, observed on Ultimate Performance (VM, build 26300) at 0 ms on AC and 50 ms on DC: on AC that tolerance already rules out idle states, so the timeout should only matter on battery.
+- Leave the Primary NVMe idle timeout to the plan: Microsoft does not document `0`, and Ultimate Performance already has a 0 ms latency tolerance on AC (VM, build 26300), which rules out idle states.
 
 ## Security
 
