@@ -216,7 +216,7 @@ Il ne cible pas les dossiers Documents, Images ou Vidéos actuels, mais vide la 
 
 - **Valorant** ne change qu'avec **[G] → [V]**, jeu fermé : tous les comptes Valorant du profil Windows élevé reçoivent plein écran, qualité minimale et VSync/HDR coupés. Résolution et clés non ciblées sont conservées. La restauration remplace les fichiers entiers par leur première sauvegarde `.winopt-backup`, écrasant les modifications ultérieures.
 - **Gaming** peut lancer NVIDIA Profile Inspector et son profil sur un GPU NVIDIA compatible.
-- **Performance Max** peut installer, lancer et ajouter SetTimerResolution au démarrage avec `--resolution 5275`, soit 0,5275 ms demandée, expérimental. Eco retire ce démarrage.
+- **Performance Max** lance SetTimerResolution et ajoute un raccourci de démarrage. Le calibrage expérimental mesure des réveils de thread et demande de 0,518 à 0,535 ms. En cas d’échec il demande 0,5275 ms. Si le changement de démarrage nécessite un redémarrage ou si le timer est occupé, le raccourci passe par PowerShell à la prochaine connexion et mémorise le résultat. Redémarrez avant cette connexion. Éco retire le raccourci et les fichiers de calibrage. Ces mesures ne prédisent pas la latence en jeu.
 - Le profil O&O ShutUp10 (`Tools/`), GoInterruptPolicy, MeasureSleep et les modèles de `Game Configs/` sont fournis dans le dépôt mais ne sont ni exécutés ni appliqués automatiquement.
 
 </details>

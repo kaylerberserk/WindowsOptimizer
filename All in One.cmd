@@ -1266,8 +1266,7 @@ if defined WINOPT_PS_PIPE (
     if "!PROFIL_POWER!"=="0" (
         set "STR_DIR=%ProgramFiles%\SetTimerResolution"
         set "STR_EXE=%ProgramFiles%\SetTimerResolution\SetTimerResolution.exe"
-        set "STR_STARTUP_LNK=%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\SetTimerResolution.exe - Raccourci.lnk"
-        call :PS_ASYNC STR_ALL AIO_STR_ALL
+        call :PS_ASYNC STR_FILE AIO_STR_FILE
     )
     call :PS_ASYNC TRIM TRIM_VOLUMES
     if !errorlevel! EQU 0 set "AIO_TRIM_IN_PSHOST=1"
@@ -2866,33 +2865,31 @@ reg add "HKLM\SYSTEM\ControlSet001\Control" /v CoalescingTimerInterval /t REG_DW
 reg add "HKLM\SYSTEM\CurrentControlSet\Control\Power" /v EnergyEstimationEnabled /t REG_DWORD /d 0 /f >nul 2>&1
 REM WINOPT_REG_END RBLK_17
 :REG_DONE_RBLK_17
+set "STR_TIMER_ERROR=0"
+set "WINOPT_DTICK_WAS_ON=0"
+powershell -NoProfile -Command "$ErrorActionPreference='Stop';try{$s=([wmiclass]'root\wmi:BcdStore').OpenStore('');if(-not $s.ReturnValue){exit 2};$o=$s.Store.OpenObject('{fa926493-6f1c-4193-a414-58f0b2456d1e}');if(-not $o.ReturnValue){exit 2};$e=$o.Object.EnumerateElements();if(-not $e.ReturnValue){exit 2};if($e.Elements|Where-Object{$_.Type -eq 0x260000a5 -and $_.Boolean}){exit 0};exit 1}catch{exit 2}" >nul 2>&1
+if not errorlevel 1 set "WINOPT_DTICK_WAS_ON=1"
+if errorlevel 2 echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Etat precedent de Dynamic Tick inconnu.%COLOR_RESET%
 call :RESET_BCD_TIMER_OVERRIDES
+set "WINOPT_DTICK_SET=0"
 bcdedit /set disabledynamictick yes >nul 2>&1
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Preset timer Performance max demande.%COLOR_RESET%
-echo %COLOR_WHITE%Dynamic Tick coupe ; autres timers geres par Windows, HPET conserve actif.%COLOR_RESET%
+if errorlevel 1 (
+    set "STR_TIMER_ERROR=1"
+    echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Echec de la configuration de Dynamic Tick dans le BCD.%COLOR_RESET%
+) else (
+    set "WINOPT_DTICK_SET=1"
+    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Desactivation de Dynamic Tick inscrite dans le BCD. Redemarrez pour appliquer un changement.%COLOR_RESET%
+)
 
 REM  7.10 - Installation SetTimerResolution
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Configuration de SetTimerResolution...%COLOR_RESET%
 if "!AIO_BG_JOBS!"=="1" if "!PROFIL_POWER!"=="0" if defined WINOPT_PS_PIPE (
-    call :PS_AWAIT STR_ALL
-    set "STR_ALL_RC=!errorlevel!"
-    if "!STR_ALL_RC!"=="0" (
-        set "STR_TIMER_ERROR=0"
-        echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%SetTimerResolution installe dans %ProgramFiles%\SetTimerResolution%COLOR_RESET%
-        echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Raccourci SetTimerResolution configure au demarrage.%COLOR_RESET%
-        echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Lancement de SetTimerResolution demande avec une resolution de 5275.%COLOR_RESET%
-        echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Cette resolution peut augmenter les reveils du processeur.%COLOR_RESET%
-        echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Le mode Eco permet de la desactiver.%COLOR_RESET%
-        set "STR_ALL_RC="
-        goto :STR_SECTION_DONE
-    )
-    set "STR_ALL_RC="
+    call :PS_AWAIT STR_FILE
 )
 set "STR_DIR=%ProgramFiles%\SetTimerResolution"
 set "STR_OLD_DIR=%ProgramFiles%\OptimizerAllInOne"
 set "STR_EXE=%STR_DIR%\SetTimerResolution.exe"
 set "STR_STARTUP_LNK=%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\SetTimerResolution.exe - Raccourci.lnk"
-set "STR_TIMER_ERROR=0"
 if not exist "%STR_DIR%" mkdir "%STR_DIR%" >nul 2>&1
 if not exist "%STR_EXE%" if exist "%STR_OLD_DIR%\SetTimerResolution.exe" move /Y "%STR_OLD_DIR%\SetTimerResolution.exe" "%STR_EXE%" >nul 2>&1
 if exist "%STR_OLD_DIR%" rmdir "%STR_OLD_DIR%" >nul 2>&1
@@ -2911,13 +2908,40 @@ if exist "%STR_EXE%" (
 if exist "%STR_EXE%" (
     taskkill /F /IM SetTimerResolution.exe >nul 2>&1
     call :REMOVE_STR_AUTOSTART_TASK
-    if defined WINOPT_PS_PIPE (
-        call :PS_CALL STR_LAUNCH
-        set "STR_START_RC=!errorlevel!"
-    ) else (
-        powershell -NoProfile -Command "$ErrorActionPreference='Stop';$rc=0;try{$d=Split-Path -Parent $env:STR_STARTUP_LNK;New-Item -ItemType Directory -Path $d -Force|Out-Null;$w=New-Object -ComObject WScript.Shell;$s=$w.CreateShortcut($env:STR_STARTUP_LNK);$s.TargetPath=$env:STR_EXE;$s.Arguments='--resolution 5275 --no-console';$s.WorkingDirectory=$env:STR_DIR;$s.Description='SetTimerResolution - WindowsOptimizer';$s.Save();$v=$w.CreateShortcut($env:STR_STARTUP_LNK);if(-not(Test-Path -LiteralPath $env:STR_STARTUP_LNK)-or$v.TargetPath-ne$env:STR_EXE-or$v.Arguments-ne'--resolution 5275 --no-console'){$rc=$rc-bor1}}catch{$rc=$rc-bor1};try{Start-Process -FilePath $env:STR_EXE -ArgumentList '--resolution','5275','--no-console' -WorkingDirectory $env:STR_DIR -WindowStyle Hidden -ErrorAction Stop;Start-Sleep -Milliseconds 700;if(-not(Get-Process -Name 'SetTimerResolution' -ErrorAction SilentlyContinue)){$rc=$rc-bor4}}catch{$rc=$rc-bor2};exit $rc" >nul 2>&1
-        set "STR_START_RC=!errorlevel!"
+    call :CLEAR_STR_CALIBRATION
+    set "STR_RES=5275"
+    set "STR_CAL_DELTA=ERROR"
+    set "STR_CAL_STDEV="
+    set "STR_DEFER_TIMER=0"
+    if "!WINOPT_DTICK_SET!"=="1" (
+        if not "!WINOPT_DTICK_WAS_ON!"=="1" (
+            set "STR_DEFER_TIMER=1"
+        ) else if "!AIO_BG_JOBS!"=="1" (
+            set "STR_DEFER_TIMER=1"
+        ) else (
+            echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Calibrage experimental de la resolution timer...%COLOR_RESET%
+            call :CALIBRATE_TIMER_RESOLUTION
+            if /i "!STR_CAL_DELTA!"=="LOCKED" set "STR_DEFER_TIMER=1"
+        )
     )
+    if "!STR_DEFER_TIMER!"=="1" (
+        call :RUN_STR_TIMER_PS install
+        if errorlevel 1 (
+            set "STR_DEFER_TIMER=0"
+            set "STR_TIMER_ERROR=1"
+            echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Calibrage differe non programme. Demarrage standard avec !STR_RES! demande.%COLOR_RESET%
+        ) else (
+            echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Calibrage differe a la prochaine connexion. Redemarrez pour appliquer le BCD.%COLOR_RESET%
+        )
+    ) else if /i "!STR_CAL_DELTA!"=="FALLBACK" (
+        echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Aucun candidat retenu. Valeur de repli !STR_RES! demandee.%COLOR_RESET%
+    ) else if /i "!STR_CAL_DELTA!"=="ERROR" (
+        echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Calibrage indisponible. Valeur de repli !STR_RES! demandee.%COLOR_RESET%
+    ) else (
+        echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Candidat retenu : !STR_RES!, ecart moyen !STR_CAL_DELTA! ms, ecart type !STR_CAL_STDEV! ms.%COLOR_RESET%
+    )
+    call :RUN_STR_TIMER_PS apply
+    set "STR_START_RC=!errorlevel!"
     set /a "STR_LNK_ERR=STR_START_RC & 1", "STR_RUN_ERR=STR_START_RC & 2", "STR_ALIVE_ERR=STR_START_RC & 4"
     if "!STR_LNK_ERR!"=="0" (
         echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Raccourci SetTimerResolution configure au demarrage.%COLOR_RESET%
@@ -2926,7 +2950,7 @@ if exist "%STR_EXE%" (
         echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Raccourci de demarrage non cree.%COLOR_RESET%
     )
     if "!STR_RUN_ERR!"=="0" (
-        echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Lancement de SetTimerResolution demande avec une resolution de 5275.%COLOR_RESET%
+        echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Lancement de SetTimerResolution demande avec une resolution de !STR_RES!.%COLOR_RESET%
         if not "!STR_ALIVE_ERR!"=="0" (
             set "STR_TIMER_ERROR=1"
             echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%SetTimerResolution ne tourne pas apres le lancement.%COLOR_RESET%
@@ -2939,10 +2963,15 @@ if exist "%STR_EXE%" (
     set "STR_LNK_ERR="
     set "STR_RUN_ERR="
     set "STR_ALIVE_ERR="
+    set "STR_DEFER_TIMER="
+    set "STR_RES="
+    set "STR_CAL_DELTA="
+    set "STR_CAL_STDEV="
     echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Cette resolution peut augmenter les reveils du processeur.%COLOR_RESET%
     echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Le mode Eco permet de la desactiver.%COLOR_RESET%
 )
-:STR_SECTION_DONE
+set "WINOPT_DTICK_WAS_ON="
+set "WINOPT_DTICK_SET="
 
 REM  7.11 - Desactivation du PDC et Power Throttling
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Le processeur ne sera plus limite automatiquement.%COLOR_RESET%
@@ -3091,6 +3120,7 @@ echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Timer Coalescing, BCD des tim
 REM  7.5 - SetTimerResolution de la connexion
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Suppression de SetTimerResolution de la connexion...%COLOR_RESET%
 call :REMOVE_STR_AUTOSTART_TASK
+call :CLEAR_STR_CALIBRATION
 taskkill /f /im SetTimerResolution.exe >nul 2>&1
 if exist "%ProgramFiles%\SetTimerResolution\SetTimerResolution.exe" del /f /q "%ProgramFiles%\SetTimerResolution\SetTimerResolution.exe" >nul 2>&1
 if exist "%ProgramFiles%\OptimizerAllInOne\SetTimerResolution.exe" del /f /q "%ProgramFiles%\OptimizerAllInOne\SetTimerResolution.exe" >nul 2>&1
@@ -5746,6 +5776,200 @@ schtasks /delete /tn "%STR_TASK_NAME%" /f >nul 2>&1
 set "STR_TASK_NAME="
 exit /b 0
 
+:CLEAR_STR_CALIBRATION
+setlocal DisableDelayedExpansion
+reg delete "HKCU\Software\Microsoft\Windows\CurrentVersion\RunOnce" /v "WindowsOptimizer_TimerCalibrate" /f >nul 2>&1
+for %%F in (timer_calibrate.ps1 timer_startup.ps1 timer_resolution.txt timer_calibrate.log) do if exist "%LOCALAPPDATA%\WindowsOptimizer\%%F" del /f /q "%LOCALAPPDATA%\WindowsOptimizer\%%F" >nul 2>&1
+endlocal & exit /b 0
+
+:CALIBRATE_TIMER_RESOLUTION
+setlocal DisableDelayedExpansion
+set "CAL_RES=5275"
+set "CAL_DELTA=ERROR"
+set "CAL_STDEV="
+set "WINOPT_TIMER_SOURCE=%~f0"
+set "WINOPT_TIMER_MODE=direct"
+for /f "usebackq tokens=1-3 delims=;" %%A in (`powershell -NoProfile -Command "$ErrorActionPreference='Stop';try{$c=@([IO.File]::ReadAllLines($env:WINOPT_TIMER_SOURCE)|Where-Object{$_.StartsWith('::TIMERPS ')}|ForEach-Object{$_.Substring(10)});if($c.Count-lt 20){exit 7};& ([scriptblock]::Create($c-join[Environment]::NewLine))}catch{exit 7}" 2^>nul`) do (
+    set "CAL_RES=%%A"
+    set "CAL_DELTA=%%B"
+    set "CAL_STDEV=%%C"
+)
+endlocal & set "STR_RES=%CAL_RES%" & set "STR_CAL_DELTA=%CAL_DELTA%" & set "STR_CAL_STDEV=%CAL_STDEV%"
+exit /b 0
+
+:RUN_STR_TIMER_PS
+setlocal DisableDelayedExpansion
+set "WINOPT_TIMER_SOURCE=%~f0"
+set "WINOPT_TIMER_MODE=%~1"
+powershell -NoProfile -Command "$ErrorActionPreference='Stop';try{$c=@([IO.File]::ReadAllLines($env:WINOPT_TIMER_SOURCE)|Where-Object{$_.StartsWith('::TIMERPS ')}|ForEach-Object{$_.Substring(10)});if($c.Count-lt 20){exit 7};& ([scriptblock]::Create($c-join[Environment]::NewLine))}catch{exit 7}" 2>nul
+endlocal & exit /b %errorlevel%
+
+::TIMERPS $ErrorActionPreference='Stop'
+::TIMERPS function Set-TimerShortcut([string]$target,[string]$arguments) {
+::TIMERPS   [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($env:STR_STARTUP_LNK))
+::TIMERPS   $w=New-Object -ComObject WScript.Shell
+::TIMERPS   $s=$w.CreateShortcut($env:STR_STARTUP_LNK)
+::TIMERPS   $s.TargetPath=$target
+::TIMERPS   $s.Arguments=$arguments
+::TIMERPS   $s.WorkingDirectory=$env:STR_DIR
+::TIMERPS   $s.Description='SetTimerResolution - WindowsOptimizer'
+::TIMERPS   $s.Save()
+::TIMERPS   $v=$w.CreateShortcut($env:STR_STARTUP_LNK)
+::TIMERPS   if(-not [IO.File]::Exists($env:STR_STARTUP_LNK) -or $v.TargetPath -ne $target -or $v.Arguments -ne $arguments){throw 'Raccourci non verifie.'}
+::TIMERPS }
+::TIMERPS function Start-Timer([string]$resolution) {
+::TIMERPS   $process=Start-Process -FilePath $env:STR_EXE -ArgumentList '--resolution',$resolution,'--no-console' -WorkingDirectory $env:STR_DIR -WindowStyle Hidden -PassThru
+::TIMERPS   Start-Sleep -Milliseconds 700
+::TIMERPS   if($process.HasExited){return 4}
+::TIMERPS   return 0
+::TIMERPS }
+::TIMERPS $mode=$env:WINOPT_TIMER_MODE
+::TIMERPS if($mode -eq 'apply'){
+::TIMERPS   $rc=0
+::TIMERPS   if($env:STR_DEFER_TIMER -ne '1'){
+::TIMERPS     try{Set-TimerShortcut $env:STR_EXE ('--resolution '+$env:STR_RES+' --no-console')}catch{$rc=1}
+::TIMERPS   }
+::TIMERPS   try{$rc=$rc -bor (Start-Timer $env:STR_RES)}catch{$rc=$rc -bor 2}
+::TIMERPS   exit $rc
+::TIMERPS }
+::TIMERPS if($mode -eq 'install'){
+::TIMERPS   $dir=Join-Path $env:LOCALAPPDATA 'WindowsOptimizer'
+::TIMERPS   [void][IO.Directory]::CreateDirectory($dir)
+::TIMERPS   $p=Join-Path $dir 'timer_startup.ps1'
+::TIMERPS   [IO.File]::Delete((Join-Path $dir 'timer_resolution.txt'))
+::TIMERPS   $hdr=@('$env:WINOPT_TIMER_MODE='+[char]39+'startup'+[char]39)
+::TIMERPS   foreach($name in 'STR_EXE','STR_DIR'){
+::TIMERPS     $data=[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes([Environment]::GetEnvironmentVariable($name)))
+::TIMERPS     $hdr+=('$env:{0}=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String(''{1}''))' -f $name,$data)
+::TIMERPS   }
+::TIMERPS   [IO.File]::WriteAllLines($p,($hdr+$c),[Text.Encoding]::ASCII)
+::TIMERPS   $q=[char]34
+::TIMERPS   Set-TimerShortcut (Join-Path $PSHOME 'powershell.exe') ('-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File '+$q+$p+$q)
+::TIMERPS   exit 0
+::TIMERPS }
+::TIMERPS function Get-TimerCalibration {
+::TIMERPS $cs=@'
+::TIMERPS using System;
+::TIMERPS using System.Diagnostics;
+::TIMERPS using System.Globalization;
+::TIMERPS using System.Runtime.InteropServices;
+::TIMERPS using System.Threading;
+::TIMERPS public class WinOptTimerCal {
+::TIMERPS   [DllImport("ntdll.dll")] static extern int NtQueryTimerResolution(out uint minR, out uint maxR, out uint curR);
+::TIMERPS   [DllImport("ntdll.dll")] static extern int NtSetTimerResolution(uint desR, bool setR, out uint curR);
+::TIMERPS   struct Stats {
+::TIMERPS     public uint Req, Act;
+::TIMERPS     public double Mean, Stdev, P95;
+::TIMERPS     public int Spikes;
+::TIMERPS     public bool Stable { get { return Act + 5 >= Req && Spikes == 0 && Stdev <= 0.012 && P95 <= 0.085; } }
+::TIMERPS   }
+::TIMERPS   static Stats Measure(uint res, int samples, Random rng) {
+::TIMERPS     uint cur = 0;
+::TIMERPS     if (NtSetTimerResolution(res, true, out cur) != 0) throw new InvalidOperationException("NtSetTimerResolution");
+::TIMERPS     try {
+::TIMERPS       Thread.Sleep(180);
+::TIMERPS       double[] d = new double[samples];
+::TIMERPS       double freq = (double)Stopwatch.Frequency / 1000.0;
+::TIMERPS       int spikes = 0;
+::TIMERPS       for (int i = 0; i < samples; i++) {
+::TIMERPS         long t0 = Stopwatch.GetTimestamp();
+::TIMERPS         Thread.Sleep(1);
+::TIMERPS         long t1 = Stopwatch.GetTimestamp();
+::TIMERPS         double delta = Math.Abs(((t1 - t0) / freq) - 1.0);
+::TIMERPS         d[i] = delta;
+::TIMERPS         if (delta > 0.15) spikes++;
+::TIMERPS         Thread.Sleep(rng.Next(23, 47));
+::TIMERPS       }
+::TIMERPS       Array.Sort(d);
+::TIMERPS       int keep = Math.Max(4, samples - 1);
+::TIMERPS       double sum = 0.0;
+::TIMERPS       for (int i = 0; i < keep; i++) sum += d[i];
+::TIMERPS       double mean = sum / keep;
+::TIMERPS       double varSum = 0.0;
+::TIMERPS       for (int i = 0; i < keep; i++) { double x = d[i] - mean; varSum += x * x; }
+::TIMERPS       double sd = Math.Sqrt(varSum / keep);
+::TIMERPS       double p95 = d[(int)Math.Ceiling(0.95 * samples) - 1];
+::TIMERPS       return new Stats { Req = res, Act = cur, Mean = mean, Stdev = sd, P95 = p95, Spikes = spikes };
+::TIMERPS     } finally {
+::TIMERPS       uint released;
+::TIMERPS       if (NtSetTimerResolution(res, false, out released) != 0) throw new InvalidOperationException("NtSetTimerResolution");
+::TIMERPS     }
+::TIMERPS   }
+::TIMERPS   public static string Run() {
+::TIMERPS     ThreadPriority prev = Thread.CurrentThread.Priority;
+::TIMERPS     Random rng = new Random(1337);
+::TIMERPS     uint minR = 0, maxR = 5000, curR = 156250;
+::TIMERPS     try {
+::TIMERPS       Thread.CurrentThread.Priority = ThreadPriority.Highest;
+::TIMERPS       if (NtQueryTimerResolution(out minR, out maxR, out curR) != 0) return "5275;ERROR;0";
+::TIMERPS       if (curR <= 5500) return "5275;LOCKED;0";
+::TIMERPS       uint floorR = (maxR >= 5000 && maxR <= 5500) ? maxR : 5000;
+::TIMERPS       uint[] coarse = new uint[] { 5000, 5040, 5070, 5100, 5130, 5160, 5200, 5250, 5300, 5350 };
+::TIMERPS       uint lastCliff = floorR;
+::TIMERPS       uint firstStable = 5275;
+::TIMERPS       bool sawStable = false;
+::TIMERPS       for (int i = 0; i < coarse.Length; i++) {
+::TIMERPS         uint r = coarse[i] < floorR ? floorR : coarse[i];
+::TIMERPS         Stats s = Measure(r, 12, rng);
+::TIMERPS         if (s.Act + 5 < s.Req) return "5275;LOCKED;0";
+::TIMERPS         if (!s.Stable) { lastCliff = r; sawStable = false; }
+::TIMERPS         else if (!sawStable) { firstStable = r; sawStable = true; }
+::TIMERPS       }
+::TIMERPS       if (!sawStable) return "5275;FALLBACK;0";
+::TIMERPS       uint cliffEdge = lastCliff;
+::TIMERPS       uint fineEnd = Math.Min((uint)5350, firstStable + 20);
+::TIMERPS       for (uint r = lastCliff; r <= fineEnd; r += 10) {
+::TIMERPS         Stats s = Measure(r, 18, rng);
+::TIMERPS         if (s.Act + 5 < s.Req) return "5275;LOCKED;0";
+::TIMERPS         if (!s.Stable) cliffEdge = r;
+::TIMERPS       }
+::TIMERPS       uint cand = cliffEdge + 150;
+::TIMERPS       if (cand < 5180) cand = 5180;
+::TIMERPS       if (cand > 5350) cand = 5350;
+::TIMERPS       for (int tries = 0; tries < 4 && cand <= 5350; tries++) {
+::TIMERPS         Stats c = Measure(cand, 40, rng);
+::TIMERPS         if (c.Stable) return string.Format(CultureInfo.InvariantCulture, "{0};{1:F3};{2:F3}", c.Req, c.Mean, c.Stdev);
+::TIMERPS         cand += 20;
+::TIMERPS       }
+::TIMERPS       return "5275;FALLBACK;0";
+::TIMERPS     } finally {
+::TIMERPS       Thread.CurrentThread.Priority = prev;
+::TIMERPS     }
+::TIMERPS   }
+::TIMERPS }
+::TIMERPS '@
+::TIMERPS   try {
+::TIMERPS     if(-not ('WinOptTimerCal' -as [type])){Add-Type -TypeDefinition $cs -Language CSharp}
+::TIMERPS     $result=[WinOptTimerCal]::Run()
+::TIMERPS     if(Test-TimerResult $result){return $result}
+::TIMERPS   } catch {}
+::TIMERPS   return '5275;ERROR;0'
+::TIMERPS }
+::TIMERPS function Test-TimerResult([string]$result) {
+::TIMERPS   if($result -match '^5275;(LOCKED|FALLBACK|ERROR);0$'){return $true}
+::TIMERPS   return ($result -match '^([0-9]{4});[0-9]+[.][0-9]{3};[0-9]+[.][0-9]{3}$' -and [int]$Matches[1] -ge 5180 -and [int]$Matches[1] -le 5350)
+::TIMERPS }
+::TIMERPS if($mode -eq 'direct'){
+::TIMERPS   [Console]::WriteLine((Get-TimerCalibration))
+::TIMERPS   exit 0
+::TIMERPS }
+::TIMERPS if($mode -ne 'startup'){exit 7}
+::TIMERPS $state=Join-Path $PSScriptRoot 'timer_resolution.txt'
+::TIMERPS $log=Join-Path $PSScriptRoot 'timer_calibrate.log'
+::TIMERPS $result=$null
+::TIMERPS try{$result=[IO.File]::ReadAllText($state).Trim()}catch{}
+::TIMERPS if(-not (Test-TimerResult $result)){
+::TIMERPS   $result=Get-TimerCalibration
+::TIMERPS   try{[IO.File]::WriteAllText($state,$result,[Text.Encoding]::ASCII)}catch{}
+::TIMERPS }
+::TIMERPS if(-not [IO.File]::Exists($PSCommandPath)){exit 0}
+::TIMERPS $best=$result.Split(';')[0]
+::TIMERPS $rc=2
+::TIMERPS try{$rc=Start-Timer $best}finally{
+::TIMERPS   [IO.File]::WriteAllText($log,("Calibrage : {0}{1}Demarrage de SetTimerResolution (0 = actif apres lancement) : {2}" -f $result,[Environment]::NewLine,$rc),[Text.Encoding]::ASCII)
+::TIMERPS }
+::TIMERPS exit $rc
+
 :RUN_EDGE_UNINSTALLER
 pushd "%~1" >nul 2>&1
 if !errorlevel! NEQ 0 (
@@ -6254,7 +6478,6 @@ ver >nul
     echo STR_DIR=!STR_DIR!
     echo STR_EXE=!STR_EXE!
     echo STR_TMP=!STR_TMP!
-    echo STR_STARTUP_LNK=!STR_STARTUP_LNK!
     echo AIO_RUNTIME_PID=!AIO_RUNTIME_PID!
     echo ARG1=!WINOPT_PS_ARG1!
     echo ARG2=!WINOPT_PS_ARG2!
@@ -6808,23 +7031,6 @@ exit /b 0
 ::PSHOST                 return 0
 ::PSHOST             } catch { return 1 }
 ::PSHOST         }
-::PSHOST         'STR_LAUNCH' {
-::PSHOST             $ErrorActionPreference = 'Stop'; $rc = 0
-::PSHOST             try {
-::PSHOST                 $lnk = $v['STR_STARTUP_LNK']; $exe = $v['STR_EXE']; $sdir = $v['STR_DIR']
-::PSHOST                 $d = Split-Path -Parent $lnk; New-Item -ItemType Directory -Path $d -Force | Out-Null
-::PSHOST                 $w = New-Object -ComObject WScript.Shell; $s = $w.CreateShortcut($lnk)
-::PSHOST                 $s.TargetPath = $exe; $s.Arguments = '--resolution 5275 --no-console'; $s.WorkingDirectory = $sdir; $s.Description = 'SetTimerResolution - WindowsOptimizer'; $s.Save()
-::PSHOST                 $chk = $w.CreateShortcut($lnk)
-::PSHOST                 if (-not (Test-Path -LiteralPath $lnk) -or $chk.TargetPath -ne $exe -or $chk.Arguments -ne '--resolution 5275 --no-console') { $rc = $rc -bor 1 }
-::PSHOST             } catch { $rc = $rc -bor 1 }
-::PSHOST             try {
-::PSHOST                 Start-Process -FilePath $v['STR_EXE'] -ArgumentList '--resolution','5275','--no-console' -WorkingDirectory $v['STR_DIR'] -WindowStyle Hidden -ErrorAction Stop
-::PSHOST                 Start-Sleep -Milliseconds 700
-::PSHOST                 if (-not (Get-Process -Name 'SetTimerResolution' -ErrorAction SilentlyContinue)) { $rc = $rc -bor 4 }
-::PSHOST             } catch { $rc = $rc -bor 2 }
-::PSHOST             return $rc
-::PSHOST         }
 ::PSHOST         'DEFENDER_PERF' { return (& $sbDefenderPerf) }
 ::PSHOST         'REG_BLOCK' {
 ::PSHOST             $tag = $v['ARG1']
@@ -7092,10 +7298,10 @@ exit /b 0
 ::PSHOST                 return $nicRc
 ::PSHOST             }).AddArgument($env:WINOPT_SELF_BACKUP_SOURCE).AddArgument($v['PROFIL_POWER']).AddArgument($v['PROFIL_USAGE']).AddArgument($shared)
 ::PSHOST         }
-::PSHOST         'AIO_STR_ALL' {
+::PSHOST         'AIO_STR_FILE' {
 ::PSHOST             $shared.StrDlEvent.Reset()
 ::PSHOST             [void]$ps.AddScript({
-::PSHOST                 param($srcDir, $baseUrl, $sdir, $exe, $lnk, $sh)
+::PSHOST                 param($srcDir, $baseUrl, $sdir, $exe, $sh)
 ::PSHOST                 $ErrorActionPreference = 'Stop'
 ::PSHOST                 try {
 ::PSHOST                     if (-not (Test-Path -LiteralPath $sdir)) { New-Item -ItemType Directory -Path $sdir -Force | Out-Null }
@@ -7120,20 +7326,9 @@ exit /b 0
 ::PSHOST                         if ($o -lt 64 -or $o + 4 -gt $b.Length -or $b[$o] -ne 80 -or $b[$o+1] -ne 69 -or $b[$o+2] -ne 0 -or $b[$o+3] -ne 0) { Remove-Item -LiteralPath $tmp -Force -EA SilentlyContinue; return 1 }
 ::PSHOST                         Move-Item -LiteralPath $tmp -Destination $exe -Force
 ::PSHOST                     }
-::PSHOST                     $sh.StrDlEvent.Set()
-::PSHOST                     Get-Process -Name 'SetTimerResolution' -EA SilentlyContinue | Stop-Process -Force -EA SilentlyContinue
-::PSHOST                     $prevEap = $ErrorActionPreference; $ErrorActionPreference = 'SilentlyContinue'; & schtasks.exe /delete /tn 'WindowsOptimizer SetTimerResolution' /f *> $null; $ErrorActionPreference = $prevEap
-::PSHOST                     $d = Split-Path -Parent $lnk; New-Item -ItemType Directory -Path $d -Force | Out-Null
-::PSHOST                     $w = New-Object -ComObject WScript.Shell; $s = $w.CreateShortcut($lnk)
-::PSHOST                     $s.TargetPath = $exe; $s.Arguments = '--resolution 5275 --no-console'; $s.WorkingDirectory = $sdir; $s.Description = 'SetTimerResolution - WindowsOptimizer'; $s.Save()
-::PSHOST                     $chk = $w.CreateShortcut($lnk)
-::PSHOST                     if (-not (Test-Path -LiteralPath $lnk) -or $chk.TargetPath -ne $exe -or $chk.Arguments -ne '--resolution 5275 --no-console') { return 1 }
-::PSHOST                     Start-Process -FilePath $exe -ArgumentList '--resolution','5275','--no-console' -WorkingDirectory $sdir -WindowStyle Hidden -ErrorAction Stop
-::PSHOST                     Start-Sleep -Milliseconds 700
-::PSHOST                     if (-not (Get-Process -Name 'SetTimerResolution' -EA SilentlyContinue)) { return 1 }
 ::PSHOST                     return 0
 ::PSHOST                 } catch { return 1 } finally { $sh.StrDlEvent.Set() }
-::PSHOST             }).AddArgument($env:WINOPT_SOURCE_DIR).AddArgument($env:WINOPT_RELEASE_BASE_URL).AddArgument($v['STR_DIR']).AddArgument($v['STR_EXE']).AddArgument($v['STR_STARTUP_LNK']).AddArgument($shared)
+::PSHOST             }).AddArgument($env:WINOPT_SOURCE_DIR).AddArgument($env:WINOPT_RELEASE_BASE_URL).AddArgument($v['STR_DIR']).AddArgument($v['STR_EXE']).AddArgument($shared)
 ::PSHOST         }
 ::PSHOST         'TRIM_VOLUMES' {
 ::PSHOST             [void]$ps.AddScript({

@@ -120,6 +120,8 @@
 
 ## Timers/storage calls
 
+- Use one Startup shortcut. Deferred calibration caches the first result, including fallback, until Performance Max is requested again. BCD configuration cannot prove that a reboot occurred. Never recreate the shared RunOnce key.
+
 - Do not activate the disabled 80-byte `TimerCoalescing` override: boot crash `0x1E`/Recovery `0xC0000001` was attributed to the Windows initialization path, with no reliable registry workaround; let Windows manage it.
 - MaxPerf Dynamic Tick tuning is experimental/hardware dependent; Eco removes it and restores legacy-disabled HPET.
 - Create timer destination before transfer; hidden `Start-Process` kept `SetTimerResolution` alive where batch `start` did not.
