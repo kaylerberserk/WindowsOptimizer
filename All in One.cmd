@@ -782,6 +782,13 @@ if !errorlevel! NEQ 0 echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% Restaurati
 pause
 goto :MENU_RECUPERATION
 
+:COUNT_HISTORY
+setlocal DisableDelayedExpansion
+set "WINOPT_HISTORY_SOURCE=%~f0"
+set "WINOPT_HISTORY_COUNT=1"
+powershell -NoProfile -Command "$ErrorActionPreference='Stop';try{$c=@([IO.File]::ReadAllLines($env:WINOPT_HISTORY_SOURCE)|Where-Object{$_.StartsWith('::HISTPS ')}|ForEach-Object{$_.Substring(9)});if($c[-1] -notlike 'Write-Host *Correspondances*'){throw 'Inventaire incomplet'};& ([scriptblock]::Create($c-join[Environment]::NewLine))}catch{Write-Host ('[ERREUR] '+$_.Exception.Message);exit 1}" >nul 2>&1
+endlocal & exit /b %errorlevel%
+
 :RECUPERATION_HISTORIQUE
 echo Une correspondance ne prouve pas que le script a cree la valeur.
 echo Les valeurs HKLM concernent tous les comptes. En cas de doute, conservez-les.
@@ -828,6 +835,7 @@ goto :MENU_RECUPERATION
 ::HISTPS     $key=$base.OpenSubKey($sub)
 ::HISTPS     try{if(-not (Matches $key $name ([int]$data))){continue}}finally{if($key){$key.Dispose()}}
 ::HISTPS     $found++
+::HISTPS     if($env:WINOPT_HISTORY_COUNT){continue}
 ::HISTPS     Write-Host "$path : $name = $data (DWORD)"
 ::HISTPS     if((Read-Host 'Sauvegarder et supprimer cette valeur ? [O/N, Entree = conserver]') -ne 'O'){continue}
 ::HISTPS     $key=$base.OpenSubKey($sub,$true)
@@ -846,6 +854,7 @@ goto :MENU_RECUPERATION
 ::HISTPS         Write-Host "[OK] Valeur supprimee : $name"
 ::HISTPS     }finally{if($key){$key.Dispose()}}
 ::HISTPS }
+::HISTPS if($env:WINOPT_HISTORY_COUNT){exit (100+$found)}
 ::HISTPS Write-Host "Correspondances historiques : $found"
 
 :RECUPERATION_PROTECTIONS
@@ -1469,6 +1478,10 @@ echo.
 
 echo %COLOR_CYAN%===============================================================================%COLOR_RESET%
 echo.
+call :COUNT_HISTORY
+set /a "HISTORY_FOUND=!errorlevel!-100"
+if !HISTORY_FOUND! GTR 0 echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Anciens reglages reconnus : !HISTORY_FOUND!. Examen et sauvegarde : [G] puis [9] puis [H].%COLOR_RESET%
+set "HISTORY_FOUND="
 echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Un redemarrage est recommande pour finaliser les reglages.%COLOR_RESET%
 echo.
 call :AZCHOICE ON "%STYLE_BOLD%%COLOR_YELLOW%Voulez-vous redemarrer maintenant ? [O/N] : %COLOR_RESET%"
@@ -1512,14 +1525,12 @@ echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Horloges platform et synchron
 
 REM  1.1 - Priorites CPU et planification
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Reglage de la reactivite du systeme...%COLOR_RESET%
+for %%V in (CpuPriorityClass IoPriority) do reg delete "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\csrss.exe\PerfOptions" /v "%%V" /f >nul 2>&1
 if "!PROFIL_USAGE!"=="0" (
-    reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\csrss.exe\PerfOptions" /v CpuPriorityClass /t REG_DWORD /d 3 /f >nul 2>&1
-    reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\csrss.exe\PerfOptions" /v IoPriority /t REG_DWORD /d 3 /f >nul 2>&1
     reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\MsMpEng.exe\PerfOptions" /v CpuPriorityClass /t REG_DWORD /d 1 /f >nul 2>&1
     reg add "HKLM\SYSTEM\CurrentControlSet\Control\PriorityControl" /v "Win32PrioritySeparation" /t REG_DWORD /d 38 /f >nul 2>&1
 ) else (
     reg add "HKLM\SYSTEM\CurrentControlSet\Control\PriorityControl" /v "Win32PrioritySeparation" /t REG_DWORD /d 2 /f >nul 2>&1
-    for %%V in (CpuPriorityClass IoPriority) do reg delete "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\csrss.exe\PerfOptions" /v "%%V" /f >nul 2>&1
     reg delete "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\MsMpEng.exe\PerfOptions" /v CpuPriorityClass /f >nul 2>&1
     reg delete "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\MsMpEngCP.exe\PerfOptions" /v CpuPriorityClass /f >nul 2>&1
 )
@@ -1852,7 +1863,6 @@ REM WINOPT_REG_START RBLK_9
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v HideFirstRunExperience /t REG_DWORD /d 1 /f >nul 2>&1
 reg add "HKCU\Software\Policies\Microsoft\Edge" /v QuicAllowed /t REG_DWORD /d 1 /f >nul 2>&1
 reg add "HKCU\Software\Policies\Microsoft\Edge" /v DnsOverHttpsMode /t REG_SZ /d automatic /f >nul 2>&1
-reg add "HKCU\Software\Policies\Microsoft\Edge" /v DnsOverHttpsTemplates /t REG_SZ /d "https://cloudflare-dns.com/dns-query" /f >nul 2>&1
 reg add "HKCU\Software\Policies\Microsoft\Edge" /v HardwareAccelerationModeEnabled /t REG_DWORD /d 1 /f >nul 2>&1
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v DiagnosticData /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v PersonalizationReportingEnabled /t REG_DWORD /d 0 /f >nul 2>&1
@@ -1860,10 +1870,13 @@ reg add "HKCU\Software\Policies\Microsoft\Edge" /v UserFeedbackAllowed /t REG_DW
 
 reg add "HKCU\Software\Policies\Google\Chrome" /v QuicAllowed /t REG_DWORD /d 1 /f >nul 2>&1
 reg add "HKCU\Software\Policies\Google\Chrome" /v DnsOverHttpsMode /t REG_SZ /d automatic /f >nul 2>&1
-reg add "HKCU\Software\Policies\Google\Chrome" /v DnsOverHttpsTemplates /t REG_SZ /d "https://cloudflare-dns.com/dns-query" /f >nul 2>&1
 reg add "HKCU\Software\Policies\Google\Chrome" /v HardwareAccelerationModeEnabled /t REG_DWORD /d 1 /f >nul 2>&1
 REM WINOPT_REG_END RBLK_9
 :REG_DONE_RBLK_9
+for %%B in ("Microsoft\Edge" "Google\Chrome") do (
+    reg query "HKCU\Software\Policies\%%~B" /v DnsOverHttpsTemplates 2>nul | findstr /i /e /c:" https://cloudflare-dns.com/dns-query" >nul 2>&1
+    if !errorlevel! EQU 0 reg delete "HKCU\Software\Policies\%%~B" /v DnsOverHttpsTemplates /f >nul 2>&1
+)
 call :SET_BROWSER_POLICIES setup
 if !errorlevel! EQU 0 (
     echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Optimisation des navigateurs demandee.%COLOR_RESET%
@@ -5462,6 +5475,11 @@ echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Synchronisation de la me
 set "STEP_ERRORS=0"
 set "RAM_GB=0"
 for /f "delims=0123456789" %%X in ("x!HW_RAM!") do if "%%X"=="x" if defined HW_RAM set "RAM_GB=!HW_RAM!"
+set "PAGING_EXECUTIVE=0"
+if "!PROFIL_POWER!"=="0" if !RAM_GB! GTR 8 set "PAGING_EXECUTIVE=1"
+reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management" /v "DisablePagingExecutive" /t REG_DWORD /d !PAGING_EXECUTIVE! /f >nul 2>&1
+if !errorlevel! NEQ 0 set "MEMORY_POWER_ERROR=1"
+set "PAGING_EXECUTIVE="
 if "!AIO_BG_JOBS!"=="1" if defined WINOPT_PS_PIPE (
     call :PS_AWAIT MEM
     goto :MEM_POWER_DONE
@@ -6010,6 +6028,7 @@ endlocal & exit /b %errorlevel%
 ::TIMERPS function Get-TimerCalibration {
 ::TIMERPS $cs=@'
 ::TIMERPS using System;
+::TIMERPS using System.Collections.Generic;
 ::TIMERPS using System.Diagnostics;
 ::TIMERPS using System.Globalization;
 ::TIMERPS using System.Runtime.InteropServices;
@@ -6017,81 +6036,81 @@ endlocal & exit /b %errorlevel%
 ::TIMERPS public class WinOptTimerCal {
 ::TIMERPS   [DllImport("ntdll.dll")] static extern int NtQueryTimerResolution(out uint minR, out uint maxR, out uint curR);
 ::TIMERPS   [DllImport("ntdll.dll")] static extern int NtSetTimerResolution(uint desR, bool setR, out uint curR);
-::TIMERPS   struct Stats {
-::TIMERPS     public uint Req, Act;
-::TIMERPS     public double Mean, Stdev, P95;
-::TIMERPS     public int Spikes;
-::TIMERPS     public bool Stable { get { return Act + 5 >= Req && Spikes == 0 && Stdev <= 0.012 && P95 <= 0.085; } }
+::TIMERPS   class Row {
+::TIMERPS     public int Res, Late, Count;
+::TIMERPS     public double Sum, Squares;
 ::TIMERPS   }
-::TIMERPS   static Stats Measure(uint res, int samples, Random rng) {
-::TIMERPS     uint cur = 0;
-::TIMERPS     if (NtSetTimerResolution(res, true, out cur) != 0) throw new InvalidOperationException("NtSetTimerResolution");
+::TIMERPS   static uint Current() {
+::TIMERPS     uint a, b, c;
+::TIMERPS     if (NtQueryTimerResolution(out a, out b, out c) != 0) throw new InvalidOperationException("NtQueryTimerResolution");
+::TIMERPS     return c;
+::TIMERPS   }
+::TIMERPS   static bool Measure(Row row, int samples) {
+::TIMERPS     uint cur;
+::TIMERPS     if (NtSetTimerResolution((uint)row.Res, true, out cur) != 0) throw new InvalidOperationException("NtSetTimerResolution");
 ::TIMERPS     try {
-::TIMERPS       Thread.Sleep(180);
-::TIMERPS       double[] d = new double[samples];
-::TIMERPS       double freq = (double)Stopwatch.Frequency / 1000.0;
-::TIMERPS       int spikes = 0;
+::TIMERPS       Thread.Sleep(5);
+::TIMERPS       Thread.Sleep(1);
+::TIMERPS       if (Math.Abs((int)Current() - row.Res) > 5) return false;
+::TIMERPS       double limit = 1.0 + 0.000075 * row.Res;
 ::TIMERPS       for (int i = 0; i < samples; i++) {
 ::TIMERPS         long t0 = Stopwatch.GetTimestamp();
 ::TIMERPS         Thread.Sleep(1);
-::TIMERPS         long t1 = Stopwatch.GetTimestamp();
-::TIMERPS         double delta = Math.Abs(((t1 - t0) / freq) - 1.0);
-::TIMERPS         d[i] = delta;
-::TIMERPS         if (delta > 0.15) spikes++;
-::TIMERPS         Thread.Sleep(rng.Next(23, 47));
+::TIMERPS         double ms = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+::TIMERPS         row.Count++;
+::TIMERPS         row.Sum += ms - 1.0;
+::TIMERPS         row.Squares += (ms - 1.0) * (ms - 1.0);
+::TIMERPS         if (ms > limit) row.Late++;
 ::TIMERPS       }
-::TIMERPS       Array.Sort(d);
-::TIMERPS       int keep = Math.Max(4, samples - 1);
-::TIMERPS       double sum = 0.0;
-::TIMERPS       for (int i = 0; i < keep; i++) sum += d[i];
-::TIMERPS       double mean = sum / keep;
-::TIMERPS       double varSum = 0.0;
-::TIMERPS       for (int i = 0; i < keep; i++) { double x = d[i] - mean; varSum += x * x; }
-::TIMERPS       double sd = Math.Sqrt(varSum / keep);
-::TIMERPS       double p95 = d[(int)Math.Ceiling(0.95 * samples) - 1];
-::TIMERPS       return new Stats { Req = res, Act = cur, Mean = mean, Stdev = sd, P95 = p95, Spikes = spikes };
+::TIMERPS       return true;
 ::TIMERPS     } finally {
 ::TIMERPS       uint released;
-::TIMERPS       if (NtSetTimerResolution(res, false, out released) != 0) throw new InvalidOperationException("NtSetTimerResolution");
+::TIMERPS       NtSetTimerResolution((uint)row.Res, false, out released);
 ::TIMERPS     }
+::TIMERPS   }
+::TIMERPS   static bool Sweep(Row[] rows, int rounds, int samples, Random rng) {
+::TIMERPS     for (int n = 0; n < rounds; n++) {
+::TIMERPS       Row[] order = (Row[])rows.Clone();
+::TIMERPS       for (int i = order.Length - 1; i > 0; i--) { int j = rng.Next(i + 1); Row x = order[i]; order[i] = order[j]; order[j] = x; }
+::TIMERPS       foreach (Row row in order) if (!Measure(row, samples)) return false;
+::TIMERPS     }
+::TIMERPS     return true;
+::TIMERPS   }
+::TIMERPS   static int Edge(Row[] rows) {
+::TIMERPS     double baseLate = 0, baseCount = 0;
+::TIMERPS     foreach (Row r in rows) if (r.Res >= 5275) { baseLate += r.Late; baseCount += r.Count; }
+::TIMERPS     if (baseCount == 0 || baseLate / baseCount > 0.5) return -1;
+::TIMERPS     bool previous = false;
+::TIMERPS     for (int i = 0; i < rows.Length && rows[i].Res <= 5275; i++) {
+::TIMERPS       double pooled = (rows[i].Late + baseLate) / (rows[i].Count + baseCount);
+::TIMERPS       double error = Math.Sqrt(Math.Max(1e-9, pooled * (1 - pooled)) * (1.0 / rows[i].Count + 1.0 / baseCount));
+::TIMERPS       bool good = ((double)rows[i].Late / rows[i].Count - baseLate / baseCount) / error <= 2;
+::TIMERPS       if (good && previous) return i - 1;
+::TIMERPS       previous = good;
+::TIMERPS     }
+::TIMERPS     return -1;
 ::TIMERPS   }
 ::TIMERPS   public static string Run() {
 ::TIMERPS     ThreadPriority prev = Thread.CurrentThread.Priority;
 ::TIMERPS     Random rng = new Random(1337);
-::TIMERPS     uint minR = 0, maxR = 5000, curR = 156250;
 ::TIMERPS     try {
 ::TIMERPS       Thread.CurrentThread.Priority = ThreadPriority.Highest;
-::TIMERPS       if (NtQueryTimerResolution(out minR, out maxR, out curR) != 0) return "5275;ERROR;0";
-::TIMERPS       if (curR <= 5500) return "5275;LOCKED;0";
-::TIMERPS       uint floorR = (maxR >= 5000 && maxR <= 5500) ? maxR : 5000;
-::TIMERPS       uint[] coarse = new uint[] { 5000, 5040, 5070, 5100, 5130, 5160, 5200, 5250, 5300, 5350 };
-::TIMERPS       uint lastCliff = floorR;
-::TIMERPS       uint firstStable = 5275;
-::TIMERPS       bool sawStable = false;
-::TIMERPS       for (int i = 0; i < coarse.Length; i++) {
-::TIMERPS         uint r = coarse[i] < floorR ? floorR : coarse[i];
-::TIMERPS         Stats s = Measure(r, 12, rng);
-::TIMERPS         if (s.Act + 5 < s.Req) return "5275;LOCKED;0";
-::TIMERPS         if (!s.Stable) { lastCliff = r; sawStable = false; }
-::TIMERPS         else if (!sawStable) { firstStable = r; sawStable = true; }
-::TIMERPS       }
-::TIMERPS       if (!sawStable) return "5275;FALLBACK;0";
-::TIMERPS       uint cliffEdge = lastCliff;
-::TIMERPS       uint fineEnd = Math.Min((uint)5350, firstStable + 20);
-::TIMERPS       for (uint r = lastCliff; r <= fineEnd; r += 10) {
-::TIMERPS         Stats s = Measure(r, 18, rng);
-::TIMERPS         if (s.Act + 5 < s.Req) return "5275;LOCKED;0";
-::TIMERPS         if (!s.Stable) cliffEdge = r;
-::TIMERPS       }
-::TIMERPS       uint cand = cliffEdge + 150;
-::TIMERPS       if (cand < 5180) cand = 5180;
-::TIMERPS       if (cand > 5350) cand = 5350;
-::TIMERPS       for (int tries = 0; tries < 4 && cand <= 5350; tries++) {
-::TIMERPS         Stats c = Measure(cand, 40, rng);
-::TIMERPS         if (c.Stable) return string.Format(CultureInfo.InvariantCulture, "{0};{1:F3};{2:F3}", c.Req, c.Mean, c.Stdev);
-::TIMERPS         cand += 20;
-::TIMERPS       }
-::TIMERPS       return "5275;FALLBACK;0";
+::TIMERPS       if (Current() <= 5500) return "5275;LOCKED;0";
+::TIMERPS       Row[] rows = new Row[51];
+::TIMERPS       for (int i = 0; i < rows.Length; i++) rows[i] = new Row { Res = 5000 + 10 * i };
+::TIMERPS       if (!Sweep(rows, 4, 25, rng)) return "5275;LOCKED;0";
+::TIMERPS       int edge = Edge(rows);
+::TIMERPS       if (edge < 0) return "5275;FALLBACK;0";
+::TIMERPS       List<Row> near = new List<Row>();
+::TIMERPS       for (int i = Math.Max(0, edge - 1); i <= edge + 9; i++) near.Add(new Row { Res = rows[i].Res });
+::TIMERPS       foreach (int r in new int[] { 5400, 5450, 5500 }) if (r > near[near.Count - 1].Res) near.Add(new Row { Res = r });
+::TIMERPS       Row[] last = near.ToArray();
+::TIMERPS       if (!Sweep(last, 4, 100, rng)) return "5275;LOCKED;0";
+::TIMERPS       edge = Edge(last);
+::TIMERPS       if (edge < 0) return "5275;FALLBACK;0";
+::TIMERPS       Row best = last[Math.Min(edge + 3, last.Length - 1)];
+::TIMERPS       double mean = best.Sum / best.Count;
+::TIMERPS       return string.Format(CultureInfo.InvariantCulture, "{0};{1:F3};{2:F3}", best.Res, mean, Math.Sqrt(Math.Max(0, best.Squares / best.Count - mean * mean)));
 ::TIMERPS     } finally {
 ::TIMERPS       Thread.CurrentThread.Priority = prev;
 ::TIMERPS     }
@@ -6107,7 +6126,7 @@ endlocal & exit /b %errorlevel%
 ::TIMERPS }
 ::TIMERPS function Test-TimerResult([string]$result) {
 ::TIMERPS   if($result -match '^5275;(LOCKED|FALLBACK|ERROR);0$'){return $true}
-::TIMERPS   return ($result -match '^([0-9]{4});[0-9]+[.][0-9]{3};[0-9]+[.][0-9]{3}$' -and [int]$Matches[1] -ge 5180 -and [int]$Matches[1] -le 5350)
+::TIMERPS   return ($result -match '^([0-9]{4});[0-9]+[.][0-9]{3};[0-9]+[.][0-9]{3}$' -and [int]$Matches[1] -ge 5000 -and [int]$Matches[1] -le 5500)
 ::TIMERPS }
 ::TIMERPS if($mode -eq 'direct'){
 ::TIMERPS   [Console]::WriteLine((Get-TimerCalibration))
@@ -6118,7 +6137,7 @@ endlocal & exit /b %errorlevel%
 ::TIMERPS $log=Join-Path $PSScriptRoot 'timer_calibrate.log'
 ::TIMERPS $result=$null
 ::TIMERPS try{$result=[IO.File]::ReadAllText($state).Trim()}catch{}
-::TIMERPS if(-not (Test-TimerResult $result)){
+::TIMERPS if(-not (Test-TimerResult $result) -or $result -like '*LOCKED*'){
 ::TIMERPS   $result=Get-TimerCalibration
 ::TIMERPS   try{[IO.File]::WriteAllText($state,$result,[Text.Encoding]::ASCII)}catch{}
 ::TIMERPS }

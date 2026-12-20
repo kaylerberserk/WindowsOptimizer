@@ -56,11 +56,11 @@
 - `ShowFrequent` affects recent-file display, not indexing.
 - Keep `DiagLog` and `SEMgrSvc` Manual on Normal+Eco laptops (battery E3/SRUM and modern power settings depend on them).
 - Preserve one-time `hosts` backups.
-- Observed historical stock/values: `Win32PrioritySeparation` stock was `2`, Gaming `0x26`; `MsMpEngCP.exe` writes were denied even elevated; MMCSS stock observed Medium/Normal/Priority 2/GPU Priority 8.
+- Observed historical stock/values: `Win32PrioritySeparation` stock was `2`, Gaming `0x26`; `MsMpEngCP.exe` writes were denied even elevated; `MsMpEng.exe` `CpuPriorityClass=1` lowers its base priority from 8 to 4 after a reboot, while `csrss.exe` already runs at 13 without a value (VM, 2026-12-20), so only the former is written; MMCSS stock observed Medium/Normal/Priority 2/GPU Priority 8.
 
 ## Browser policies
 
-- DoH accepts `off`/`automatic`/`secure`; `allow` is ignored. `Automatic` permits plaintext fallback on filtered networks.
+- DoH accepts `off`/`automatic`/`secure`; `allow` is ignored. `Automatic` permits plaintext fallback on filtered networks. Do not force a template: `automatic` alone upgrades the resolver that the user already chose ([Microsoft](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-browser-policies/dnsoverhttpsmode)).
 - `NetworkPredictionOptions=2` disables prediction; `NewTabPagePrerenderEnabled` affects only new tabs.
 - Thread Director `Attributes` controls visibility, not scheduling (`2` visible, stock `1`); Eco hides it.
 - `SCHEDPOLICY` affects hybrid CPUs only; do not confuse Core Parking GUIDs ending `583` (E/class 0) and `584` (P/class 1), or Energy Saver `de830923...` with PCIe ASPM `ee12f906...` in its PCI Express subgroup.
@@ -113,13 +113,15 @@
 - USB changes target the selected plan with one final activation.
 - Leave PCI USB controller `Device Parameters` D3cold settings and any prior CLIXML capture untouched. The retired override could write before saving the baseline and discard it after a failed restore.
 - Leave NVMe NOPPME to the plan and driver. The standardized feature controls whether a drive may exceed the current non-operational power budget for background work. The NVMe latency-tolerance settings remain separate.
-- Leave `DisablePagingExecutive` untouched. The 8 GiB threshold is used for memory compression.
+- MaxPerf writes `DisablePagingExecutive=1` above 8 GiB of RAM; other cases write the stock `0`. On Windows 11 (VM, 2026-12-20) `1` took the pageable kernel and driver counters (`SystemCodeTotalBytes`, `SystemDriverTotalBytes`) to 0 after a reboot. This proves that the value is read, not a gaming gain.
 - Keep hardcoded `SUB_PROCESSOR` where localized aliases fail; optional GPU driver keys may be absent without error.
 - Observed stock (not universally inferred): `VetoPolicy=0`, `Attributes=1` for Thread Director/P/E parking and `2` for PCIe visibility.
 
 ## Timers/storage calls
 
-- Use one Startup shortcut. Deferred calibration caches the first result, including fallback, until Performance Max is requested again. BCD configuration cannot prove that a reboot occurred. Never recreate the shared RunOnce key. During *Tout optimiser*, calibration is always deferred to the next sign-in: background jobs would distort the sampled sleeps.
+- Use one Startup shortcut. Deferred calibration caches the first result, including fallback, until Performance Max is requested again. A `LOCKED` result is measured again at the next sign-in because another process held a finer resolution.
+- Calibration interleaves every value from 0.500 to 0.550 ms in shuffled blocks of consecutive `Sleep(1)` calls, then measures the values near the edge again. The edge is the lowest value whose late-wake rate is not worse than the rate above 0.5275 ms; the request adds 0.003 ms. Do not require zero late wakes: 10 to 20 % is the constant background on the reference PC.
+- With `GlobalTimerResolutionRequests=1` the finest request wins for every process. A game that requests 0.5 ms (seen from `sl.interposer.dll`) overrides SetTimerResolution while it runs. BCD configuration cannot prove that a reboot occurred. Never recreate the shared RunOnce key. During *Tout optimiser*, calibration is always deferred to the next sign-in: background jobs would distort the sampled sleeps.
 
 - Do not activate the disabled 80-byte `TimerCoalescing` override: boot crash `0x1E`/Recovery `0xC0000001` was attributed to the Windows initialization path, with no reliable registry workaround; let Windows manage it.
 - MaxPerf Dynamic Tick tuning is experimental/hardware dependent; Eco removes it and restores legacy-disabled HPET.
