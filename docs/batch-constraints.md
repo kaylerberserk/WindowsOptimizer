@@ -80,8 +80,7 @@
 - Limit the managed latency values to display class keys whose provider matches NVIDIA. Leave the retired `MaxFrameLatency` value untouched.
 - Gaming requests VRR in the existing DirectX profile. Windows applies it to eligible games on supported driver/display combinations.
 - Use `Windows\Temp` when elevated user `TEMP` might be unmapped; environment-based PowerShell copies preserve exclamation marks.
-- NPI CLI import accepts 2.4.x (bundled binary 2.4.0.29) and versions `>=3.0.1.10`; the script rejects 3.x below 3.0.1.10.
-- Restore only imported Base Profile SettingIDs through `ResetValue` (`DRS_RestoreProfileDefaultSetting` + `SaveSettings`), preserving unrelated customizations.
+- Use the bundled 2.4.0.29 DRS service for individual DWORD writes. Skip customized IDs. Treat the three latency IDs as a group. Only migrate On to Ultra with an unchanged receipt from this script. Normal only resets unchanged recorded values from the current profile. A failed receipt write after saving requires manual recovery. Never infer ownership of legacy overrides from the value alone.
 
 ## TCP
 
@@ -211,6 +210,7 @@ Audit of PR #55 (consulted 2026-12-19):
 - [PacketCoalescingFilter](https://learn.microsoft.com/en-us/powershell/module/nettcpip/set-netoffloadglobalsetting#-packetcoalescingfilter), [netsh TCP](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/netsh-interface) and [RFC 3168](https://www.rfc-editor.org/rfc/rfc3168.html).
 - [NVM Express 2.3, §5.2.26.1.10](https://nvmexpress.org/wp-content/uploads/NVM-Express-Base-Specification-Revision-2.3-2025.08.01-Ratified.pdf#page=435), [StorNVMe power management](https://learn.microsoft.com/en-us/windows-hardware/design/component-guidelines/power-management-for-storage-hardware-devices-nvme) and [ArchWiki notes on controller support and background work](https://wiki.archlinux.org/title/Solid_state_drive/NVMe#Non-Operational_Power_State_Permissive_Mode).
 - [Microsoft per-monitor DPI](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-getdpiforwindow) and [DirectX graphics settings](https://devblogs.microsoft.com/directx/navigating-the-redesigned-graphics-settings-page/).
+- [NVIDIA latency guide](https://www.nvidia.com/en-gb/geforce/guides/system-latency-optimization-guide/) and [Inspector settings](https://github.com/Leguama/Nvidia-Profile-Inspector-XML-file/blob/main/CustomSettingNames.xml) (2026-12-20). Base Profile Ultra was observed with DWORD 0x0005F543=2, 0x007BA09E=1 and 0x10835000=1. Readback establishes the global settings only. Reflex can override driver latency control.
 
 Consulted 2026-10-16 and compared with settings; Windows tests establish paths/storage, not RAM/FPS gains or universal policy support.
 
