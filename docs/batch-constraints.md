@@ -39,7 +39,7 @@
 ## Interaction
 
 - `O`/`N`/`M` maps to `1`/`2`/`3`; failed `choice.exe` (`255`, closed input) must never apply settings or loop forever.
-- Visible menus reset interactive state; allow reading errors before runtime screens clear the console.
+- Let choice.exe print its own prompt with /m so input is ready when the menu becomes actionable. Visible menus reset interactive state; allow reading errors before runtime screens clear the console.
 - Indicators distinguish verified `[OK]`, processed `[FAIT]`, section end `[TERMINE]`, skipped `[IGNORE]`, warnings and errors; green processing does not prove state.
 
 ## Safe settings
@@ -71,7 +71,7 @@
 - Stock Prefetcher was `3`, `SfTracingState` `1` (Windows rewrites it at boot; absence is not stock for the latter).
 - NTFS observed `LastAccess=-2147483646`, `8.3=2`, others `0`; stock long paths disabled.
 - Keep Windows TRIM scheduling.
-- *Tout optimiser* runs the manual TRIM in the runtime worker, because it only blocks the console; `WAIT_AIO_RUNTIMES` shows its result. `:TRIM_SSD_VOLUMES` enables delete notifications itself, since the worker may reach it before section 3. The Storage module contains scripts and needs `-ExecutionPolicy Bypass`.
+- *Tout optimiser* starts manual TRIM in the persistent host or the runtime worker. Both background paths enable delete notifications first because they can run before section 3. Standalone execution uses section 3 directly. The Storage module contains scripts and needs `-ExecutionPolicy Bypass`.
 - `::PSHOST ` runs one persistent PowerShell 5.1 host per batch session over a pre-listening named pipe (`set /p`) with a 3-slot `RunspacePool` (`InitialSessionState.CreateDefault()` + `ExecutionPolicy=Bypass`, without passing `$Host`) for parallel *Tout optimiser* jobs (`HOSTS_DEF`, `MEM`, `TRIM`, `RESV`). Pass worker scriptblocks as strings (`[scriptblock]::Create(...)`) so PowerShell 5.1 cmdlets stay bound to the worker runspace; every caller keeps a standalone `powershell.exe` fallback.
 - Native `nvmedisk.sys` support is documented for Server 2025; do not revive undocumented client `FeatureManagement`/`Storport` overrides.
 
@@ -150,6 +150,8 @@
 - Remove provisioned apps before installed packages, use exact package identities, and decide success from final state rather than intermediate errors (legacy Win10 column/package behavior is not a support promise).
 
 ## Cleaning
+
+- Exclude the running batch, its parent directories and live winopt_ps_* directories from both temporary roots. The session needs the request file until it exits.
 
 - Preserve Diagnosis/WER roots and ACLs, Windows Update `DataStore`/`ReportingEvents.log`, active System/Application/Security event logs, recovery `$SysReset`/`$Windows.~BT`/`$Windows.~WS`, ESD/user recovery data, performance caches and Recall snapshots.
 - Old Windows installation deletion requires confirmation.
