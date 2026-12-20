@@ -1,0 +1,10 @@
+{
+  "hkcu\\control panel\\desktop\\logpixels": "Preserve the user’s display scale.",
+  "hkcu\\control panel\\desktop\\win8dpiscaling": "Preserve custom scaling.",
+  "hkcu\\control panel\\mouse\\mousedelay": "The old string has no ownership record.",
+  "hklm\\system\\currentcontrolset\\control\\session manager\\memory management\\disablepagingexecutive": "The original memory policy is unknown.",
+  "hklm\\system\\currentcontrolset\\control\\session manager\\memory management\\largesystemcache": "Windows may already have this value.",
+  "hklm\\system\\currentcontrolset\\control\\session manager\\memory management\\prefetchparameters\\enableboottrace": "Preserve tracing configuration.",
+  "hklm\\system\\currentcontrolset\\control\\session manager\\memory management\\systempages": "Windows may already have this value.",
+  "hklm\\system\\currentcontrolset\\services\\tcpip\\parameters\\sackopts": "Do not reset an existing TCP configuration."
+}

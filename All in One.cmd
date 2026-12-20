@@ -742,8 +742,10 @@ echo     Ce sont des corrections ciblees, pas la restauration de leur etat initi
 echo %COLOR_YELLOW%[3]%COLOR_RESET% %COLOR_GREEN%Protections noyau : restaurer la capture ou la base Windows documentee%COLOR_RESET%
 echo %COLOR_YELLOW%[4]%COLOR_RESET% %COLOR_GREEN%Reactiver Defender et SmartScreen - action distincte de la restauration%COLOR_RESET%
 echo %COLOR_YELLOW%[5]%COLOR_RESET% %COLOR_GREEN%Reactiver UAC - redemarrage requis%COLOR_RESET%
-call :SUBMENU_CHOICE "Gestion Windows" "Recuperation [1-5, M] : " 12345M
-if !errorlevel! EQU 6 goto :MENU_GESTION_WINDOWS
+echo %COLOR_YELLOW%[H]%COLOR_RESET% %COLOR_GREEN%Examiner les anciens reglages du registre%COLOR_RESET%
+call :SUBMENU_CHOICE "Gestion Windows" "Recuperation [1-5, H, M] : " 12345HM
+if !errorlevel! EQU 7 goto :MENU_GESTION_WINDOWS
+if !errorlevel! EQU 6 goto :RECUPERATION_HISTORIQUE
 if !errorlevel! EQU 5 goto :RECUPERATION_UAC
 if !errorlevel! EQU 4 goto :RECUPERATION_DEFENDER
 if !errorlevel! EQU 3 goto :RECUPERATION_PROTECTIONS
@@ -756,6 +758,72 @@ if !errorlevel! EQU 0 echo %COLOR_GREEN%[OK]%COLOR_RESET% Valeurs capturees rest
 if !errorlevel! NEQ 0 echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% Restauration incomplete ou sans capture. Sauvegarde conservee.
 pause
 goto :MENU_RECUPERATION
+
+:RECUPERATION_HISTORIQUE
+echo Une correspondance ne prouve pas que le script a cree la valeur.
+echo Les valeurs HKLM concernent tous les comptes. En cas de doute, conservez-les.
+setlocal DisableDelayedExpansion
+set "WINOPT_HISTORY_SOURCE=%~f0"
+powershell -NoProfile -Command "$ErrorActionPreference='Stop';try{$c=@([IO.File]::ReadAllLines($env:WINOPT_HISTORY_SOURCE)|Where-Object{$_.StartsWith('::HISTPS ')}|ForEach-Object{$_.Substring(9)});if($c[-1] -notlike 'Write-Host *Correspondances*'){throw 'Inventaire incomplet'};& ([scriptblock]::Create($c-join[Environment]::NewLine))}catch{Write-Host ('[ERREUR] '+$_.Exception.Message);exit 1}"
+if errorlevel 1 echo [ERREUR] Examen interrompu. Conservez les sauvegardes deja creees.
+endlocal
+pause
+goto :MENU_RECUPERATION
+
+::HISTPS $ErrorActionPreference='Stop'
+::HISTPS $rows=@(
+::HISTPS 'HKLM\SYSTEM\CurrentControlSet\Control\GraphicsDrivers|MaxFrameLatency|1'
+::HISTPS 'HKLM\SOFTWARE\Microsoft\Windows\Dwm|MaxQueuedFrames|0'
+::HISTPS 'HKCU\Control Panel\Mouse|RawMouseThrottleEnabled|0'
+::HISTPS 'HKLM\SYSTEM\CurrentControlSet\Control\PriorityControl|IRQ0Priority|1'
+::HISTPS 'HKLM\SYSTEM\CurrentControlSet\Control\PriorityControl|IRQ8Priority|1'
+::HISTPS 'HKLM\SYSTEM\CurrentControlSet\Control\PriorityControl|ThreadSchedulingModel|1'
+::HISTPS 'HKLM\SYSTEM\CurrentControlSet\Control\PriorityControl|CriticalPriorityBoost|1'
+::HISTPS 'HKLM\SYSTEM\CurrentControlSet\Control\PriorityControl|ThreadBoostType|2'
+::HISTPS 'HKLM\SYSTEM\CurrentControlSet\Services\stornvme\Parameters\Device|QueueDepth|32'
+::HISTPS 'HKLM\SYSTEM\CurrentControlSet\Services\stornvme\Parameters\Device|DeviceQueueDepth|32'
+::HISTPS 'HKLM\SYSTEM\CurrentControlSet\Services\stornvme\Parameters\Device|IoSubmissionQueueDepth|32'
+::HISTPS 'HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters|TcpAckFrequency|1'
+::HISTPS 'HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters|TCPNoDelay|1'
+::HISTPS 'HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters|TcpDelAckTicks|0'
+::HISTPS 'HKLM\SYSTEM\CurrentControlSet\Services\mouclass\Parameters|MouseTransmitTimeout|0'
+::HISTPS 'HKLM\SYSTEM\CurrentControlSet\Services\mouclass\Parameters|ThreadPriority|31'
+::HISTPS 'HKLM\SYSTEM\CurrentControlSet\Services\hidparse\Parameters|EnableInputDelayOptimization|1'
+::HISTPS 'HKLM\SYSTEM\CurrentControlSet\Services\hidparse\Parameters|EnableBufferedInput|0'
+::HISTPS 'HKLM\SOFTWARE\NVIDIA Corporation\Global\NvSvc\Telemetry|NvTeleSvc|0'
+::HISTPS 'HKLM\SOFTWARE\NVIDIA Corporation\Global\NvSvc\Telemetry|DisplayWatchdog|0'
+::HISTPS )
+::HISTPS function Matches($key,$name,$expected){
+::HISTPS     return ($null -ne $key -and $key.GetValueNames() -contains $name -and $key.GetValueKind($name) -eq 'DWord' -and $key.GetValue($name) -eq $expected)
+::HISTPS }
+::HISTPS $found=0
+::HISTPS foreach($row in $rows){
+::HISTPS     $path,$name,$data=$row.Split('|')
+::HISTPS     $root=if($path.StartsWith('HKCU')){'HKEY_CURRENT_USER'}else{'HKEY_LOCAL_MACHINE'}
+::HISTPS     $sub=$path.Substring(5)
+::HISTPS     $base=if($root -eq 'HKEY_CURRENT_USER'){[Microsoft.Win32.Registry]::CurrentUser}else{[Microsoft.Win32.Registry]::LocalMachine}
+::HISTPS     $key=$base.OpenSubKey($sub)
+::HISTPS     try{if(-not (Matches $key $name ([int]$data))){continue}}finally{if($key){$key.Dispose()}}
+::HISTPS     $found++
+::HISTPS     Write-Host "$path : $name = $data (DWORD)"
+::HISTPS     if((Read-Host 'Sauvegarder et supprimer cette valeur ? [O/N, Entree = conserver]') -ne 'O'){continue}
+::HISTPS     $key=$base.OpenSubKey($sub,$true)
+::HISTPS     try{
+::HISTPS         if(-not (Matches $key $name ([int]$data))){throw "Valeur modifiee : $name"}
+::HISTPS         $dir=Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'WindowsOptimizer\Recuperation'
+::HISTPS         [void][IO.Directory]::CreateDirectory($dir)
+::HISTPS         $file=Join-Path $dir ($name+'-'+[guid]::NewGuid().ToString('N')+'.reg')
+::HISTPS         $body="Windows Registry Editor Version 5.00`r`n`r`n[$root\$sub]`r`n`"$name`"=dword:"+([int]$data).ToString('x8')+"`r`n`r`n"
+::HISTPS         [IO.File]::WriteAllText($file,$body,[Text.Encoding]::Unicode)
+::HISTPS         if([IO.File]::ReadAllText($file) -cne $body){throw 'Sauvegarde illisible'}
+::HISTPS         Write-Host "Sauvegarde : $file"
+::HISTPS         if(-not (Matches $key $name ([int]$data))){throw "Valeur modifiee : $name"}
+::HISTPS         $key.DeleteValue($name)
+::HISTPS         if($key.GetValueNames() -contains $name){throw "Suppression non confirmee : $name"}
+::HISTPS         Write-Host "[OK] Valeur supprimee : $name"
+::HISTPS     }finally{if($key){$key.Dispose()}}
+::HISTPS }
+::HISTPS Write-Host "Correspondances historiques : $found"
 
 :RECUPERATION_PROTECTIONS
 echo Restaure la capture des protections ou applique la base Windows mesuree.
@@ -1762,12 +1830,10 @@ echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Gestion memoire optimisee%COL
 REM  2.2 - Prefetch/SysMain
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Configuration de Prefetch et SuperFetch...%COLOR_RESET%
 if "!PROFIL_USAGE!"=="0" (
-    reg delete "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\PrefetchParameters" /v EnableBoottrace /f >nul 2>&1
     reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\PrefetchParameters" /v SfTracingState /t REG_DWORD /d 0 /f >nul 2>&1
     reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\PrefetchParameters" /v EnableSuperfetch /t REG_DWORD /d 1 /f >nul 2>&1
     reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\PrefetchParameters" /v EnablePrefetcher /t REG_DWORD /d 1 /f >nul 2>&1
 ) else (
-    reg delete "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\PrefetchParameters" /v EnableBoottrace /f >nul 2>&1
     reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\PrefetchParameters" /v SfTracingState /t REG_DWORD /d 1 /f >nul 2>&1
     reg delete "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\PrefetchParameters" /v EnableSuperfetch /f >nul 2>&1
     reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\PrefetchParameters" /v EnablePrefetcher /t REG_DWORD /d 3 /f >nul 2>&1
@@ -1929,12 +1995,10 @@ if !errorlevel! NEQ 0 set /a "STEP_ERRORS+=1"
 if "!PROFIL_USAGE!"=="0" (
     reg add "HKLM\SOFTWARE\NVIDIA Corporation\NvControlPanel2\Client" /v "OptInOrOutPreference" /t REG_DWORD /d 0 /f >nul 2>&1
     reg add "HKLM\SOFTWARE\NVIDIA Corporation\Global\NvSvc\Telemetry" /v "FeatureControl" /t REG_DWORD /d 0 /f >nul 2>&1
-    reg delete "HKLM\SOFTWARE\NVIDIA Corporation\Global\NvSvc\Telemetry" /v "NvTeleSvc" /f >nul 2>&1
-    reg delete "HKLM\SOFTWARE\NVIDIA Corporation\Global\NvSvc\Telemetry" /v "DisplayWatchdog" /f >nul 2>&1
     reg add "HKLM\SOFTWARE\NVIDIA Corporation\Global\NvSvc\Telemetry" /v "NvMessageBus" /t REG_DWORD /d 0 /f >nul 2>&1
 ) else (
     reg delete "HKLM\SOFTWARE\NVIDIA Corporation\NvControlPanel2\Client" /v "OptInOrOutPreference" /f >nul 2>&1
-    for %%V in (FeatureControl NvTeleSvc DisplayWatchdog NvMessageBus) do reg delete "HKLM\SOFTWARE\NVIDIA Corporation\Global\NvSvc\Telemetry" /v "%%V" /f >nul 2>&1
+    for %%V in (FeatureControl NvMessageBus) do reg delete "HKLM\SOFTWARE\NVIDIA Corporation\Global\NvSvc\Telemetry" /v "%%V" /f >nul 2>&1
 )
 if not "!STEP_ERRORS!"=="0" set "GPU_SECTION_ERROR=1"
 call :STEP_RESULT "Interruptions GPU reglees" "" "Reglage MSI GPU applique partiellement"
@@ -1950,31 +2014,22 @@ if "!PROFIL_USAGE!"=="0" (
 )
 if "!PROFIL_USAGE!"=="0" (echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Telemetrie AMD desactivee%COLOR_RESET%) else (echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Overrides AMD retires.%COLOR_RESET%)
 
-REM  4.5 - NVIDIA Low Latency (filtre par vendeur NVIDIA)
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Application des reglages NVIDIA pour reduire la latence...%COLOR_RESET%
-if "!PROFIL_USAGE!"=="0" (
-    for /f "tokens=*" %%K in ('%WINOPT_QUERY_GPU_CLASS%') do (
-        reg delete "%%K" /v MaxFrameLatency /f >nul 2>&1
-        reg query "%%K" /v ProviderName 2>nul | findstr /i "NVIDIA" >nul 2>&1
-        if !errorlevel! EQU 0 (
-            reg add "%%K" /v LOWLATENCY /t REG_DWORD /d 1 /f >nul 2>&1
-            reg add "%%K" /v Node3DLowLatency /t REG_DWORD /d 1 /f >nul 2>&1
-            reg add "%%K" /v D3PCLatency /t REG_DWORD /d 1 /f >nul 2>&1
-            reg add "%%K" /v F1TransitionLatency /t REG_DWORD /d 1 /f >nul 2>&1
+REM  4.5 - NVIDIA Low Latency
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Configuration des reglages de latence NVIDIA...%COLOR_RESET%
+for /f "tokens=*" %%K in ('%WINOPT_QUERY_GPU_CLASS%') do (
+    reg query "%%K" /v ProviderName 2>nul | findstr /i "NVIDIA" >nul 2>&1
+    if !errorlevel! EQU 0 (
+        for %%V in (LOWLATENCY Node3DLowLatency D3PCLatency F1TransitionLatency) do (
+            if "!PROFIL_USAGE!"=="0" (
+                reg add "%%K" /v "%%V" /t REG_DWORD /d 1 /f >nul 2>&1
+                if errorlevel 1 set "GPU_SECTION_ERROR=1"
+            ) else (
+                reg delete "%%K" /v "%%V" /f >nul 2>&1
+            )
         )
     )
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Reglages NVIDIA de faible latence appliques en mode GAMING%COLOR_RESET%
-) else (
-    for /f "tokens=*" %%K in ('%WINOPT_QUERY_GPU_CLASS%') do (
-        reg delete "%%K" /v MaxFrameLatency /f >nul 2>&1
-        reg delete "%%K" /v LOWLATENCY /f >nul 2>&1
-        reg delete "%%K" /v Node3DLowLatency /f >nul 2>&1
-        reg delete "%%K" /v D3PCLatency /f >nul 2>&1
-        reg delete "%%K" /v F1TransitionLatency /f >nul 2>&1
-    )
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Reglages de faible latence retires.%COLOR_RESET%
-    echo %COLOR_WHITE%Veille du GPU reactivee.%COLOR_RESET%
 )
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Reglages de latence demandes aux pilotes NVIDIA detectes.%COLOR_RESET%
 
 REM  4.6 - HAGS Enable
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Activation de la planification GPU acceleree...%COLOR_RESET%
@@ -2134,14 +2189,11 @@ netsh int tcp set global rss=enabled initialrto=1000 nonsackrttresiliency=disabl
 if "!PROFIL_POWER!"=="0" (
     if "!PROFIL_USAGE!"=="0" (
         netsh int tcp set global rsc=disabled >nul 2>&1
-        powershell -NoProfile -Command "Set-NetOffloadGlobalSetting -PacketCoalescingFilter Disabled -ErrorAction SilentlyContinue" >nul 2>&1
     ) else (
         netsh int tcp set global rsc=enabled >nul 2>&1
-        powershell -NoProfile -Command "Set-NetOffloadGlobalSetting -PacketCoalescingFilter Enabled -ErrorAction SilentlyContinue" >nul 2>&1
     )
 ) else (
     netsh int tcp set global rsc=enabled >nul 2>&1
-    powershell -NoProfile -Command "Set-NetOffloadGlobalSetting -PacketCoalescingFilter Enabled -ErrorAction SilentlyContinue" >nul 2>&1
 )
 
 if "!PROFIL_USAGE!"=="0" (
@@ -2161,8 +2213,12 @@ echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Connexion configuree pour red
 
 call :APPLIQUER_PACING_TCP
 netsh int tcp set global ecncapability=disabled >nul 2>&1
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Envoi des donnees ajuste pour limiter les ralentissements.%COLOR_RESET%
-echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Un reglage local reste desactive pour eviter certains bugs.%COLOR_RESET%
+if errorlevel 1 (
+    set "NETWORK_SECTION_ERROR=1"
+    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Desactivation d'ECN pour TCP non appliquee.%COLOR_RESET%
+) else (
+    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%ECN desactive pour TCP.%COLOR_RESET%
+)
 
 REM  5.3 - Parametres TCP registre
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Parametres TCP registre...%COLOR_RESET%
@@ -2177,11 +2233,10 @@ if "!PROFIL_USAGE!"=="0" (
 )
 if "!PROFIL_USAGE!"=="0" (
     reg add "HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters" /v Tcp1323Opts /t REG_DWORD /d 3 /f >nul 2>&1
-    reg delete "HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters" /v SackOpts /f >nul 2>&1
     reg add "HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters" /v EnablePMTUDiscovery /t REG_DWORD /d 1 /f >nul 2>&1
     reg add "HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters" /v TcpMaxDataRetransmissions /t REG_DWORD /d 5 /f >nul 2>&1
 ) else (
-    for %%V in (Tcp1323Opts SackOpts EnablePMTUDiscovery TcpMaxDataRetransmissions) do reg delete "HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters" /v "%%V" /f >nul 2>&1
+    for %%V in (Tcp1323Opts EnablePMTUDiscovery TcpMaxDataRetransmissions) do reg delete "HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters" /v "%%V" /f >nul 2>&1
 )
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Registre TCP configure%COLOR_RESET%
 REM  5.4 - MSI Mode cartes reseau
@@ -2211,7 +2266,7 @@ if "!PROFIL_POWER!"=="1" (
     echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Parametres de connexion rendus aux valeurs Windows pour le profil Eco.%COLOR_RESET%
 ) else if "!PROFIL_USAGE!"=="0" (
     echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Reglage de la connexion pour reduire la latence...%COLOR_RESET%
-    call :SET_NAGLE_PROFILE 1 1 0
+    call :SET_NAGLE_PROFILE 1 0
     echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Connexion reglee pour le profil Gaming.%COLOR_RESET%
 ) else (
     echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Restauration des parametres de connexion aux valeurs Windows...%COLOR_RESET%
@@ -2231,7 +2286,6 @@ if "!PROFIL_POWER!"=="0" (
 ) else (
     echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Reglage de la carte reseau pour le mode Eco...%COLOR_RESET%
 )
-call :SET_RSS_PROFILE !PROFIL_POWER!
 call :SET_NIC_PROFILE !PROFIL_POWER! !PROFIL_USAGE!
 if !errorlevel! NEQ 0 (
     set "NETWORK_SECTION_ERROR=1"
@@ -2320,7 +2374,7 @@ for /f "tokens=*" %%i in ('reg query "HKLM\SYSTEM\CurrentControlSet\Services\Net
 )
 if "!PROFIL_USAGE!"=="0" (echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%NetBIOS desactive%COLOR_RESET%) else (echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%NetBIOS rendu au stock Windows%COLOR_RESET%)
 
-REM  5.12 - RssBaseCpu deja applique avant 5.7 via :SET_RSS_PROFILE (effectif des le redemarrage NIC)
+REM  5.12 - RssBaseCpu (interrupts NIC decales du core 0)
 
 ipconfig /flushdns >nul 2>&1
 nbtstat -R >nul 2>&1
@@ -2379,22 +2433,17 @@ if "!PROFIL_USAGE!"=="0" (
     reg add "HKCU\Control Panel\Mouse" /v "MouseThreshold2" /t REG_SZ /d "0" /f >nul 2>&1
     echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Acceleration souris conservee desactivee pour ce profil Normal.%COLOR_RESET%
 )
-reg delete "HKCU\Control Panel\Mouse" /v "MouseDelay" /f >nul 2>&1
 reg add "HKCU\Control Panel\Mouse" /v "SnapToDefaultButton" /t REG_SZ /d "0" /f >nul 2>&1
 for %%V in (MouseDataQueueSize ThreadPriority) do reg delete "HKLM\SYSTEM\CurrentControlSet\Services\mouhid\Parameters" /v "%%V" /f >nul 2>&1
 for %%V in (KeyboardDataQueueSize ThreadPriority) do reg delete "HKLM\SYSTEM\CurrentControlSet\Services\kbdhid\Parameters" /v "%%V" /f >nul 2>&1
 reg delete "HKLM\SYSTEM\CurrentControlSet\Services\kbdclass\Parameters" /v "ThreadPriority" /f >nul 2>&1
 if "!PROFIL_USAGE!"=="0" (
     reg add "HKLM\SYSTEM\CurrentControlSet\Services\mouclass\Parameters" /v "MouseDataQueueSize" /t REG_DWORD /d 64 /f >nul 2>&1
-    reg delete "HKLM\SYSTEM\CurrentControlSet\Services\mouclass\Parameters" /v "MouseTransmitTimeout" /f >nul 2>&1
     reg add "HKLM\SYSTEM\CurrentControlSet\Services\kbdclass\Parameters" /v "KeyboardDataQueueSize" /t REG_DWORD /d 64 /f >nul 2>&1
-    reg delete "HKLM\SYSTEM\CurrentControlSet\Services\mouclass\Parameters" /v "ThreadPriority" /f >nul 2>&1
 ) else (
     echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Restauration des reglages souris et clavier du profil Normal...%COLOR_RESET%
     reg delete "HKLM\SYSTEM\CurrentControlSet\Services\mouclass\Parameters" /v "MouseDataQueueSize" /f >nul 2>&1
-    reg delete "HKLM\SYSTEM\CurrentControlSet\Services\mouclass\Parameters" /v "MouseTransmitTimeout" /f >nul 2>&1
     reg add "HKLM\SYSTEM\CurrentControlSet\Services\kbdclass\Parameters" /v "KeyboardDataQueueSize" /t REG_DWORD /d 100 /f >nul 2>&1
-    reg delete "HKLM\SYSTEM\CurrentControlSet\Services\mouclass\Parameters" /v "ThreadPriority" /f >nul 2>&1
     echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Reglages souris et clavier demandes aux valeurs Windows.%COLOR_RESET%
 )
 if "!PROFIL_USAGE!"=="0" (
@@ -2409,30 +2458,13 @@ echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Parametres souris et HID opti
 REM  6.2 - Clavier optimise
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Optimisation de la reactivite clavier...%COLOR_RESET%
 if "!PROFIL_USAGE!"=="0" (
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%File clavier reglee sur 64 pour le profil Gaming - compatible 4K/8K Hz.%COLOR_RESET%
+    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%File clavier demandee a 64 entrees pour le profil Gaming.%COLOR_RESET%
 ) else (
-    echo %COLOR_CYAN%[IGNORE]%COLOR_RESET% %COLOR_WHITE%File clavier non modifiee pour le profil Normal.%COLOR_RESET%
+    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%File clavier demandee a 100 entrees pour le profil Normal.%COLOR_RESET%
 )
 
-REM  6.3 - Win8 Scaling adaptatif (applique uniquement si PC fixe deja a 100%% / 96 DPI)
-if "!PROFIL_USAGE!"=="0" (
-    set "CUR_DPI=96"
-    for /f "tokens=3" %%D in ('reg query "HKCU\Control Panel\Desktop\WindowMetrics" /v AppliedDPI 2^>nul ^| findstr /i "AppliedDPI"') do set /a "CUR_DPI=%%D" 2>nul
-    if "!DETECTE_PORTABLE!"=="0" if "!CUR_DPI!"=="96" (
-        echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Reglage de la mise a l'echelle DPI 1:1 - ecran 100%% detecte...%COLOR_RESET%
-        reg add "HKCU\Control Panel\Desktop" /v Win8DpiScaling /t REG_DWORD /d 1 /f >nul 2>&1
-        reg add "HKCU\Control Panel\Desktop" /v LogPixels /t REG_DWORD /d 96 /f >nul 2>&1
-        echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Mise a l'echelle DPI reglee sur 1:1.%COLOR_RESET%
-    ) else (
-        echo %COLOR_CYAN%[INFO]%COLOR_RESET% %COLOR_WHITE%Echelle DPI !CUR_DPI! ou portable detecte : mise a l'echelle utilisateur preservee.%COLOR_RESET%
-    )
-    set "CUR_DPI="
-) else (
-    echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Restauration de la mise a l'echelle DPI Windows...%COLOR_RESET%
-    reg delete "HKCU\Control Panel\Desktop" /v Win8DpiScaling /f >nul 2>&1
-    reg delete "HKCU\Control Panel\Desktop" /v LogPixels /f >nul 2>&1
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Mise a l'echelle DPI demandee aux valeurs Windows.%COLOR_RESET%
-)
+REM  6.3 - Win8 Scaling (Profil GAMING uniquement)
+echo %COLOR_CYAN%[IGNORE]%COLOR_RESET% %COLOR_WHITE%Mise a l'echelle Windows conservee.%COLOR_RESET%
 
 REM  6.4 - MSI Mode Universel (Latence Peripheriques)
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Reglage des interruptions USB...%COLOR_RESET%
@@ -2463,9 +2495,7 @@ if "!PROFIL_USAGE!"=="0" (
 )
 if "!PROFIL_USAGE!"=="0" (echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Raccourcis d'accessibilite desactives%COLOR_RESET%) else (echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Raccourcis d'accessibilite rendus au stock Windows%COLOR_RESET%)
 
-REM  6.6 - Nettoyage anciens overrides hidparse non lus par hidparse.sys
-reg delete "HKLM\SYSTEM\CurrentControlSet\Services\hidparse\Parameters" /v "EnableInputDelayOptimization" /f >nul 2>&1
-reg delete "HKLM\SYSTEM\CurrentControlSet\Services\hidparse\Parameters" /v "EnableBufferedInput" /f >nul 2>&1
+REM  6.6 - HID parse optimise
 
 call :FINISH_ACTION "Reglages peripheriques"
 exit /b !PERIPH_SECTION_ERROR!
@@ -2705,13 +2735,15 @@ echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Reglage PCI Express demande ;
 REM  7.13 - Optimisations stockage et disques
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Reglage de la gestion d'energie du stockage...%COLOR_RESET%
 reg add "HKLM\SYSTEM\CurrentControlSet\Control\Storage" /v StorageD3InModernStandby /t REG_DWORD /d 0 /f >nul 2>&1
-for %%S in (fc95af4d-40e7-4b6d-835a-56d131dbc80e dbc9e238-6de9-49e3-92cd-8c2b4946b472 fc7372b6-ab2d-43ee-8797-15e9841f2cca) do (
+for %%S in (fc95af4d-40e7-4b6d-835a-56d131dbc80e dbc9e238-6de9-49e3-92cd-8c2b4946b472) do (
     powercfg /setacvalueindex SCHEME_CURRENT 0012ee47-9041-4b5d-9b77-535fba8b1442 %%S 0 >nul 2>&1
     powercfg /setdcvalueindex SCHEME_CURRENT 0012ee47-9041-4b5d-9b77-535fba8b1442 %%S 0 >nul 2>&1
 )
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Gestion d'energie du stockage reglee pour les performances.%COLOR_RESET%
 
-REM  7.17 - Energie PCIe (ASPM)
+REM  7.15 - GPU PreferMaxPerf
+
+REM  7.17 - Energie PCIe
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Desactivation gestion d'energie PCIe...%COLOR_RESET%
 set "STEP_ERRORS=0"
 call :SET_POWERCFG_ACDC 501a4d13-42af-4429-9fd1-a8218c268e20 ee12f906-d277-404b-b6da-e5fa1a576df5 0
@@ -2725,15 +2757,12 @@ if not "!AIO_MODE!"=="1" (
     echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Synchronisation du profil reseau avec Performance max...%COLOR_RESET%
     if "!PROFIL_USAGE!"=="0" (
         netsh int tcp set global rsc=disabled >nul 2>&1
-        powershell -NoProfile -Command "Set-NetOffloadGlobalSetting -PacketCoalescingFilter Disabled -ErrorAction SilentlyContinue" >nul 2>&1
-        call :SET_NAGLE_PROFILE 1 1 0
+        call :SET_NAGLE_PROFILE 1 0
     ) else (
         netsh int tcp set global rsc=enabled >nul 2>&1
-        powershell -NoProfile -Command "Set-NetOffloadGlobalSetting -PacketCoalescingFilter Enabled -ErrorAction SilentlyContinue" >nul 2>&1
         call :RESET_NAGLE_PROFILE
     )
     call :APPLIQUER_PACING_TCP
-    call :SET_RSS_PROFILE 0
     call :SET_NIC_PROFILE 0 !PROFIL_USAGE!
     if !errorlevel! NEQ 0 (
         set "NIC_PROFILE_ERROR=1"
@@ -2874,8 +2903,6 @@ for /f "tokens=*" %%K in ('%WINOPT_QUERY_GPU_CLASS%') do (
   reg delete "%%K" /v PerfLevelSrc /f >nul 2>&1
   reg delete "%%K" /v DisableDynamicPstate /f >nul 2>&1
   reg delete "%%K" /v RmDisableRegistryCaching /f >nul 2>&1
-  reg delete "%%K" /v DisableASPM /f >nul 2>&1
-  reg delete "%%K" /v RMForcedMaxPerf /f >nul 2>&1
 )
 
 REM  7.11 - Economies d'energie reseau (NIC)
@@ -2888,9 +2915,7 @@ if errorlevel 1 set "NIC_ECO_PROFILE_ERROR=1"
 powercfg /setactive SCHEME_CURRENT >nul 2>&1
 if errorlevel 1 set "NIC_ECO_PROFILE_ERROR=1"
 if not "!AIO_MODE!"=="1" (
-    call :SET_RSS_PROFILE 1
     netsh int tcp set global rsc=enabled >nul 2>&1
-    powershell -NoProfile -Command "Set-NetOffloadGlobalSetting -PacketCoalescingFilter Enabled -ErrorAction SilentlyContinue" >nul 2>&1
     call :RESET_NAGLE_PROFILE
     call :APPLIQUER_PACING_TCP
     call :SET_NIC_PROFILE 1 1
@@ -2924,11 +2949,7 @@ REM  7.15 - Limites de latence I/O : IoLatencyCap, retire ci-dessus
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Limites de latence I/O restaurees%COLOR_RESET%
 
 REM  7.16 - Gestion d'energie GPU
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Restauration de la gestion d'energie GPU...%COLOR_RESET%
-for /f "tokens=*" %%K in ('%WINOPT_QUERY_GPU_CLASS%') do (
-  reg delete "%%K" /v PreferMaxPerf /f >nul 2>&1
-)
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Gestion d'energie GPU restauree%COLOR_RESET%
+
 REM  7.17 - Gestion d'energie PCI
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Suppression des surcharges d'energie PCI...%COLOR_RESET%
 for /f "tokens=*" %%K in ('%WINOPT_QUERY_PCIE_CLASS%') do (
@@ -3412,8 +3433,6 @@ exit /b !DEFENDER_PERF_ERROR!
 :ANNULER_DEFENDER_PERF
 set "DEFENDER_PERF_UNDONE="
 reg query "HKLM\SOFTWARE\WindowsOptimizer\DefenderPerf" /v Captured >nul 2>&1
-if errorlevel 1 exit /b 0
-sc query WinDefend 2>nul | findstr /c:"RUNNING" >nul 2>&1
 if errorlevel 1 exit /b 0
 call :RESTORE_DEFENDER_PERF_SECTION
 if !errorlevel! NEQ 0 exit /b 1
@@ -5075,12 +5094,6 @@ echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Synchronisation de la me
 set "STEP_ERRORS=0"
 set "RAM_GB=0"
 for /f "delims=0123456789" %%X in ("x!HW_RAM!") do if "%%X"=="x" if defined HW_RAM set "RAM_GB=!HW_RAM!"
-set "DPE_TARGET=0"
-if "!PROFIL_POWER!"=="0" if !RAM_GB! GTR 8 set "DPE_TARGET=1"
-reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management" /v "DisablePagingExecutive" /t REG_DWORD /d !DPE_TARGET! /f >nul 2>&1
-if !errorlevel! NEQ 0 set "MEMORY_POWER_ERROR=1"
-if !errorlevel! NEQ 0 set /a "STEP_ERRORS+=1"
-set "DPE_TARGET="
 powershell -NoProfile -Command "$ErrorActionPreference='Stop';$err=0;$power=$env:PROFIL_POWER;$f=$env:WINOPT_FTH_BACKUP;$ram=0;[void][int]::TryParse($env:RAM_GB,[ref]$ram);try{$base=[Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine,[Microsoft.Win32.RegistryView]::Default);try{if($power-eq'0'){$key=$base.OpenSubKey('SOFTWARE\Microsoft\FTH',$true);if(-not$key){$key=$base.CreateSubKey('SOFTWARE\Microsoft\FTH')};try{if(Test-Path -LiteralPath $f){$present=$key.GetValueNames()-contains'Enabled';if(-not($present-and$key.GetValueKind('Enabled')-eq[Microsoft.Win32.RegistryValueKind]::DWord-and[int]$key.GetValue('Enabled')-eq0)){$err=1}}else{$present=$key.GetValueNames()-contains'Enabled';$state=[ordered]@{Present=$present;Kind='None';Value=$null};if($present){$kind=$key.GetValueKind('Enabled');$state.Kind=[string]$kind;$value=$key.GetValue('Enabled',$null,[Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames);if($kind-eq[Microsoft.Win32.RegistryValueKind]::Binary){$state.Value=[Convert]::ToBase64String([byte[]]$value)}elseif($kind-eq[Microsoft.Win32.RegistryValueKind]::MultiString){$state.Value=@($value)}else{$state.Value=$value}};[IO.File]::WriteAllText($f,($state|ConvertTo-Json -Depth 5),[Text.Encoding]::UTF8);$key.SetValue('Enabled',0,[Microsoft.Win32.RegistryValueKind]::DWord);if($key.GetValueKind('Enabled')-ne[Microsoft.Win32.RegistryValueKind]::DWord-or[int]$key.GetValue('Enabled')-ne0){$err=1}}}finally{if($key){$key.Dispose()}}}else{if(-not(Test-Path -LiteralPath $f)){$key=$base.OpenSubKey('SOFTWARE\Microsoft\FTH',$true);if($key){try{$present=$key.GetValueNames()-contains'Enabled';if(-not($present-and$key.GetValueKind('Enabled')-eq[Microsoft.Win32.RegistryValueKind]::DWord-and[int]$key.GetValue('Enabled')-eq1)){if($present){$key.SetValue('Enabled',1,[Microsoft.Win32.RegistryValueKind]::DWord)}else{$key.DeleteValue('Enabled',$false)};if(($key.GetValueNames()-contains'Enabled')-and($key.GetValueKind('Enabled')-ne[Microsoft.Win32.RegistryValueKind]::DWord-or[int]$key.GetValue('Enabled')-ne1)){$err=1}}}finally{$key.Dispose()}}}else{$state=Get-Content -LiteralPath $f -Raw|ConvertFrom-Json;$key=$base.OpenSubKey('SOFTWARE\Microsoft\FTH',$true);try{$present=$key-and($key.GetValueNames()-contains'Enabled');if($present-and($key.GetValueKind('Enabled')-ne[Microsoft.Win32.RegistryValueKind]::DWord-or[int]$key.GetValue('Enabled')-ne0)){$err=1}else{if($state.Present){if(-not$key){$key=$base.CreateSubKey('SOFTWARE\Microsoft\FTH')};$kind=[Microsoft.Win32.RegistryValueKind]::Parse([Microsoft.Win32.RegistryValueKind],[string]$state.Kind);$value=$state.Value;if($kind-eq[Microsoft.Win32.RegistryValueKind]::Binary){$value=[Convert]::FromBase64String([string]$state.Value)}elseif($kind-eq[Microsoft.Win32.RegistryValueKind]::DWord){$value=[uint32]$state.Value}elseif($kind-eq[Microsoft.Win32.RegistryValueKind]::QWord){$value=[uint64]$state.Value}elseif($kind-eq[Microsoft.Win32.RegistryValueKind]::MultiString){$value=@($state.Value)};$key.SetValue('Enabled',$value,$kind)}elseif($key-and$present){$key.DeleteValue('Enabled',$false)};Remove-Item -LiteralPath $f -Force -ErrorAction Stop}}finally{if($key){$key.Dispose()}}}}}finally{$base.Dispose()}}catch{$err=1};if($ram-le0){try{$ram=[int][math]::Round(((Get-CimInstance Win32_PhysicalMemory -Property Capacity -ErrorAction Stop|Measure-Object Capacity -Sum).Sum)/1GB,0)}catch{$ram=0}};if($ram-le0){$err=1};try{if($power-eq'1'-or$ram-le8){Enable-MMAgent -MemoryCompression -ErrorAction Stop}else{Disable-MMAgent -MemoryCompression -ErrorAction Stop}}catch{$err=1};exit $err" >nul 2>&1
 if !errorlevel! NEQ 0 set "MEMORY_POWER_ERROR=1"
 if !errorlevel! NEQ 0 set /a "STEP_ERRORS+=1"
@@ -5149,21 +5162,12 @@ set "SAGEID="
 echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Pas d'identifiant cleanmgr libre ; etape ignoree, sans ecraser.%COLOR_RESET%
 exit /b 1
 
-:SET_RSS_PROFILE
-if "%~1"=="0" (
-    powershell -NoProfile -Command "$ErrorActionPreference='SilentlyContinue';$cpu=@(Get-CimInstance Win32_Processor -Property NumberOfCores,NumberOfLogicalProcessors);$cores=($cpu|Measure-Object NumberOfCores -Sum).Sum;$logical=($cpu|Measure-Object NumberOfLogicalProcessors -Sum).Sum;$base=if($logical -gt $cores -and $logical -ge 4){2}elseif($logical -ge 2){1}else{0};if($base -gt 0){if(-not(Test-Path 'HKLM:\SYSTEM\CurrentControlSet\Services\Ndis\Parameters')){New-Item -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\Ndis\Parameters' -Force|Out-Null};New-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\Ndis\Parameters' -Name RssBaseCpu -PropertyType DWord -Value $base -Force|Out-Null;Get-NetAdapter -Physical|Where-Object{$_.AdminStatus-eq'Up'}|ForEach-Object{if(Get-NetAdapterRss -Name $_.Name){Set-NetAdapterRss -Name $_.Name -BaseProcessorNumber $base -NoRestart}}}" >nul 2>&1
-) else (
-    reg delete "HKLM\SYSTEM\CurrentControlSet\Services\Ndis\Parameters" /v RssBaseCpu /f >nul 2>&1
-    powershell -NoProfile -Command "$ErrorActionPreference='SilentlyContinue';Get-NetAdapter -Physical|ForEach-Object{if(Get-NetAdapterRss -Name $_.Name){Set-NetAdapterRss -Name $_.Name -BaseProcessorNumber 0 -NoRestart}}" >nul 2>&1
-)
-exit /b 0
-
 :SET_NAGLE_PROFILE
-powershell -NoLogo -NoProfile -Command "$ack=[int]'%~1'; $delAck=[int]'%~3'; foreach($base in 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces','HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters\Interfaces'){ Get-ChildItem $base -ErrorAction SilentlyContinue | ForEach-Object { $p=$_.PSPath; New-ItemProperty -Path $p -Name TcpAckFrequency -PropertyType DWord -Value $ack -Force -ErrorAction SilentlyContinue | Out-Null; Remove-ItemProperty -LiteralPath $p -Name TCPNoDelay -ErrorAction SilentlyContinue; New-ItemProperty -Path $p -Name TcpDelAckTicks -PropertyType DWord -Value $delAck -Force -ErrorAction SilentlyContinue | Out-Null } }" >nul 2>&1
+powershell -NoLogo -NoProfile -Command "$ack=[int]'%~1'; $delAck=[int]'%~2'; foreach($base in 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces','HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters\Interfaces'){ Get-ChildItem $base -ErrorAction SilentlyContinue | ForEach-Object { $p=$_.PSPath; New-ItemProperty -Path $p -Name TcpAckFrequency -PropertyType DWord -Value $ack -Force -ErrorAction SilentlyContinue | Out-Null; New-ItemProperty -Path $p -Name TcpDelAckTicks -PropertyType DWord -Value $delAck -Force -ErrorAction SilentlyContinue | Out-Null } }" >nul 2>&1
 exit /b
 
 :RESET_NAGLE_PROFILE
-powershell -NoLogo -NoProfile -Command "foreach($base in 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces','HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters\Interfaces'){ Get-ChildItem $base -ErrorAction SilentlyContinue | ForEach-Object { Remove-ItemProperty -LiteralPath $_.PSPath -Name TcpAckFrequency,TCPNoDelay,TcpDelAckTicks -ErrorAction SilentlyContinue } }" >nul 2>&1
+powershell -NoLogo -NoProfile -Command "foreach($base in 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces','HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters\Interfaces'){ Get-ChildItem $base -ErrorAction SilentlyContinue | ForEach-Object { Remove-ItemProperty -LiteralPath $_.PSPath -Name TcpAckFrequency,TcpDelAckTicks -ErrorAction SilentlyContinue } }" >nul 2>&1
 exit /b
 
 :FOR_STORAGE_CLASS
@@ -5494,7 +5498,6 @@ if "%~1"=="1" (
     call :SET_POWERCFG_ACDC 2a737441-1930-4402-8d77-b2bebba308a3 48e6b7a6-50f5-4782-a5d4-53bb8f07e226 1
     call :SET_POWERCFG_ACDC 2a737441-1930-4402-8d77-b2bebba308a3 d4e98f31-5ffe-4ce1-be31-1b38b384c009 2
     reg delete "HKLM\SYSTEM\CurrentControlSet\Services\USB" /v DisableSelectiveSuspend /f >nul 2>&1
-    call :SET_USB_D3COLD 1
     if not "!STEP_ERRORS!"=="!USB_ERRORS_BEFORE!" set "USB_POWER_ERROR=1"
     if "%~2"=="1" goto :SET_USB_POWER_END
     powercfg /setactive SCHEME_CURRENT >nul 2>&1
@@ -5504,18 +5507,12 @@ powershell -NoProfile -Command "$ErrorActionPreference='SilentlyContinue'; $usb=
 call :SET_POWERCFG_ACDC 2a737441-1930-4402-8d77-b2bebba308a3 48e6b7a6-50f5-4782-a5d4-53bb8f07e226 0
 call :SET_POWERCFG_ACDC 2a737441-1930-4402-8d77-b2bebba308a3 d4e98f31-5ffe-4ce1-be31-1b38b384c009 0
 reg add "HKLM\SYSTEM\CurrentControlSet\Services\USB" /v DisableSelectiveSuspend /t REG_DWORD /d 1 /f >nul 2>&1
-call :SET_USB_D3COLD 0
 if not "!STEP_ERRORS!"=="!USB_ERRORS_BEFORE!" set "USB_POWER_ERROR=1"
 if "%~2"=="1" goto :SET_USB_POWER_END
 powercfg /setactive SCHEME_CURRENT >nul 2>&1
 :SET_USB_POWER_END
 set "USB_ERRORS_BEFORE="
 exit /b !USB_POWER_ERROR!
-
-:SET_USB_D3COLD
-if "%~1"=="0" if "!DETECTE_PORTABLE!"=="1" exit /b 0
-powershell -NoProfile -Command "$ErrorActionPreference='SilentlyContinue';$eco=('%~1'-eq'1');$dir=Join-Path $env:ProgramData 'WindowsOptimizer';$file=Join-Path $dir 'usb_d3cold_baseline.clixml';$guid='e5b3b5ac-9725-4f78-963f-03dfb1d828c7';$lm=[Microsoft.Win32.Registry]::LocalMachine;if(-not $eco){$devs=@(Get-PnpDevice -Class USB|Where-Object{$_.InstanceId -like 'PCI\*'});$items=if(Test-Path -LiteralPath $file){@(Import-Clixml -LiteralPath $file)}else{@()};$known=@{};foreach($i in $items){$known[[string]$i.Path]=$true};$changed=$false;foreach($d in $devs){$sub='SYSTEM\CurrentControlSet\Enum\'+$d.InstanceId+'\Device Parameters\'+$guid;$k=$null;try{$k=$lm.OpenSubKey($sub,$true);if($null-eq$k-or$k.GetValueNames()-notcontains'D3ColdSupported'){continue};$oldVal=$k.GetValue('D3ColdSupported');$oldKind=[string]$k.GetValueKind('D3ColdSupported');$k.SetValue('D3ColdSupported',0,[Microsoft.Win32.RegistryValueKind]::DWord);if([int]$k.GetValue('D3ColdSupported')-eq 0-and-not$known.ContainsKey($sub)){$items+=[pscustomobject]@{Path=$sub;Kind=$oldKind;Value=$oldVal};$known[$sub]=$true;$changed=$true}}catch{}finally{if($k){$k.Dispose()}}};if($changed){New-Item -ItemType Directory -Path $dir -Force|Out-Null;$items|Export-Clixml -LiteralPath $file -Force}}elseif(Test-Path -LiteralPath $file){$items=@(Import-Clixml -LiteralPath $file);foreach($i in $items){$sub=[string]$i.Path -replace '^HKLM:\\','';$k=$null;try{$k=$lm.OpenSubKey($sub,$true);if($k){$k.SetValue('D3ColdSupported',$i.Value,[Microsoft.Win32.RegistryValueKind]::Parse([Microsoft.Win32.RegistryValueKind],[string]$i.Kind))}}catch{}finally{if($k){$k.Dispose()}}};Remove-Item -LiteralPath $file -Force}" >nul 2>&1
-exit /b 0
 
 :RUN_REMOTE_PS
 set "REMOTE_PS_PROVIDER="

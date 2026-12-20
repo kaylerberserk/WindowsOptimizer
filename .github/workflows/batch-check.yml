@@ -12,6 +12,8 @@ on:
       - '.gitattributes'
       - '.github/workflows/batch-check.yml'
       - '.github/*.py'
+      - '.github/*retired.json'
+      - 'Tools/NVIDIA Inspector/Kaylers_profile.nip'
 
 permissions:
   contents: read
@@ -30,6 +32,12 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+          fetch-depth: 0
+      - name: Check retired settings
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: python3 .github/registry-audit.py --base "$(git merge-base "$BASE_SHA" HEAD)"
       - run: python3 .github/check-batch.py "All in One.cmd"
       - run: python3 -B -m unittest discover -s .github -p 'test_*.py' -v
       - name: Parse launcher.ps1
