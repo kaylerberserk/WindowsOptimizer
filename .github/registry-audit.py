@@ -27,18 +27,19 @@ def exact_string_hit(data, data_low, name):
         if after_ok and before_ok:
             return True
         pos = idx + 2
-    asc = name.lower().encode("ascii")
-    na = len(asc)
-    pos = 0
-    while True:
-        idx = data_low.find(asc, pos)
-        if idx == -1:
-            break
-        after_ok = idx + na < len(data) and data[idx + na] == 0
-        before_ok = idx == 0 or data[idx - 1] not in IDENT_BYTES
-        if after_ok and before_ok:
-            return True
-        pos = idx + 1
+    if name.isascii():
+        asc = name.lower().encode("ascii")
+        na = len(asc)
+        pos = 0
+        while True:
+            idx = data_low.find(asc, pos)
+            if idx == -1:
+                break
+            after_ok = idx + na < len(data) and data[idx + na] == 0
+            before_ok = idx == 0 or data[idx - 1] not in IDENT_BYTES
+            if after_ok and before_ok:
+                return True
+            pos = idx + 1
     return False
 
 
@@ -126,7 +127,7 @@ try{
   }catch{$status='unreadable'}finally{if($key){$key.Dispose()}}
   [pscustomobject]@{path=$item.path;name=$item.name;status=$status;stock=$item.stock;menu=$item.recovery_menu;last=$item.last}
  }
- ConvertTo-Json -InputObject @($report) -Compress
+ ConvertTo-Json -InputObject @($report | Where-Object { $_ }) -Compress
 }finally{foreach($base in $bases.Values){$base.Dispose()}}""".replace("PAYLOAD", encoded))
 
 
@@ -156,7 +157,9 @@ def trace(path, targets, binaries, control_set, sid, literals):
     scans = collections.Counter()
     if literals:
         for record in literals.read_text(encoding="utf-8-sig").splitlines():
-            file, status, names = record.split("|")
+            if not record.strip():
+                continue
+            file, status, names = record.split("|", 2)
             scans[status] += 1
             if status == "ok" and names:
                 for name in names.split(","):
@@ -170,7 +173,7 @@ def trace(path, targets, binaries, control_set, sid, literals):
     print(json.dumps({"queries": queries, "scans": scans, "targets": [
         {"path": key, "queries": [{"process": proc, "result": result, "count": n}
                                   for (proc, result), n in hits[key].items()],
-         "literal_candidates": strings[key.rsplit(chr(92), 1)[1]]}
+         "literal_candidates": sorted(set(strings[key.rsplit(chr(92), 1)[1]]))}
         for key in sorted(targets)]}, ensure_ascii=False, indent=2))
 
 
@@ -207,6 +210,6 @@ if __name__ == "__main__":
     else:
         targets = active | history
         if args.catalogue:
-            for item in json.loads(args.catalogue.read_text())["candidates"]:
+            for item in json.loads(args.catalogue.read_text(encoding="utf-8-sig"))["candidates"]:
                 targets.add((item["path"] + "\\" + item["name"]).casefold())
         trace(args.procmon, targets, args.binary, args.control_set, args.sid, args.literals)
