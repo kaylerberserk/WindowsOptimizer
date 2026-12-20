@@ -1910,7 +1910,16 @@ endlocal & exit /b %NPI_RC%
 ::NPIPS     if($row.ValueType-ne'Dword'-or$targets.ContainsKey($id)){throw 'Type ou ID NVIDIA inattendu'}
 ::NPIPS     $targets[$id]=[uint32]$row.SettingValue
 ::NPIPS }
-::NPIPS if(-not$targets.Count){throw 'Profil NVIDIA vide'}
+::NPIPS $ultra=[uint32[]]@(390467,8102046,277041152)
+::NPIPS if($targets[$ultra[0]]-ne 2-or$targets[$ultra[1]]-ne 1-or$targets[$ultra[2]]-ne 1){throw 'Profil Ultra incomplet. Utilisez le fichier .nip de la meme version.'}
+::NPIPS function Test-LatencyConflict($custom,$receipt){
+::NPIPS     foreach($id in $ultra){
+::NPIPS         if(-not $custom.ContainsKey($id)-or$custom[$id]-eq$targets[$id]){continue}
+::NPIPS         if($id-eq 390467-and$custom[$id]-eq 1-and$receipt.GetValue([string]$id)-eq '1'){continue}
+::NPIPS         return $true
+::NPIPS     }
+::NPIPS     return $false
+::NPIPS }
 ::NPIPS $assembly=[Reflection.Assembly]::LoadFrom($exe)
 ::NPIPS $locator=$assembly.GetType('nspector.Common.DrsServiceLocator',$true)
 ::NPIPS $svc=$locator.GetField('SettingService').GetValue($null)
@@ -1929,7 +1938,7 @@ endlocal & exit /b %NPI_RC%
 ::NPIPS     if($profile-eq[IntPtr]::Zero){throw 'Profil de base absent du pilote'}
 ::NPIPS     $custom=@{}
 ::NPIPS     foreach($setting in $read.Invoke($svc,@($h,$profile))){
-::NPIPS         if($setting.isCurrentPredefined-eq 0-and$setting.settingLocation-eq'NVDRS_CURRENT_PROFILE_LOCATION'){$custom[$setting.settingId]=$setting.currentValue.dwordValue}
+::NPIPS         if($setting.isCurrentPredefined-eq 0-and$setting.settingLocation-eq'NVDRS_CURRENT_PROFILE_LOCATION'){$custom[[uint32]$setting.settingId]=$setting.currentValue.dwordValue}
 ::NPIPS     }
 ::NPIPS     if($env:NPI_MODE-eq'restore'){
 ::NPIPS         foreach($id in $targets.Keys){
@@ -1940,16 +1949,20 @@ endlocal & exit /b %NPI_RC%
 ::NPIPS         }
 ::NPIPS         return
 ::NPIPS     }
+::NPIPS     $keepLatency=Test-LatencyConflict $custom $receipt
+::NPIPS     if($keepLatency){Write-Host '[INFO] Mode faible latence personnalise conserve. Ultra non force.'}
 ::NPIPS     $applied=0
 ::NPIPS     $unsupported=0
 ::NPIPS     foreach($id in ($targets.Keys|Sort-Object)){
-::NPIPS         if($custom.ContainsKey($id)){continue}
+::NPIPS         if($id -in $ultra){
+::NPIPS             if($keepLatency -or ($custom.ContainsKey($id) -and $custom[$id] -eq $targets[$id])){continue}
+::NPIPS         }elseif($custom.ContainsKey($id)){continue}
 ::NPIPS         try{
 ::NPIPS             $null=$store.Invoke($svc,@($h,$profile,$id,$targets[$id]))
 ::NPIPS             $pending[$id]=[string]$targets[$id]
 ::NPIPS             $applied++
 ::NPIPS         } catch {
-::NPIPS             if($_.Exception.GetBaseException().Status-ne'NVAPI_SETTING_NOT_FOUND'){throw}
+::NPIPS             if($id -in $ultra -or $_.Exception.GetBaseException().Status-ne'NVAPI_SETTING_NOT_FOUND'){throw}
 ::NPIPS             $unsupported++
 ::NPIPS         }
 ::NPIPS     }
@@ -1958,12 +1971,36 @@ endlocal & exit /b %NPI_RC%
 ::NPIPS }
 ::NPIPS try{
 ::NPIPS     $null=$session.Invoke($svc,@($apply,$true,$false))
+::NPIPS     $actual=@{}
+::NPIPS     $verify=[Action[IntPtr]]{
+::NPIPS         param([IntPtr]$h)
+::NPIPS         $profile=$handle.Invoke($svc,@($h,'Base Profile'))
+::NPIPS         if($profile-eq[IntPtr]::Zero){throw 'Profil de base introuvable a la relecture'}
+::NPIPS         foreach($setting in $read.Invoke($svc,@($h,$profile))){
+::NPIPS             if($setting.isCurrentPredefined-eq 0-and$setting.settingLocation-eq'NVDRS_CURRENT_PROFILE_LOCATION'){$actual[[uint32]$setting.settingId]=$setting.currentValue.dwordValue}
+::NPIPS         }
+::NPIPS     }
+::NPIPS     $null=$session.Invoke($svc,@($verify,$true,$false))
+::NPIPS     $failed=0
 ::NPIPS     foreach($id in $pending.Keys){
+::NPIPS         if(-not $actual.ContainsKey($id) -or [string]$actual[$id] -ne $pending[$id]){$failed++;continue}
 ::NPIPS         if($env:NPI_MODE-eq'restore'){
 ::NPIPS             $removed=$false
-::NPIPS             $svc.ResetValue('Base Profile',$id,[ref]$removed)
-::NPIPS             $receipt.DeleteValue([string]$id,$false)
+::NPIPS             $null=$svc.ResetValue('Base Profile',$id,[ref]$removed)
 ::NPIPS         }else{$receipt.SetValue([string]$id,$pending[$id],'String')}
+::NPIPS     }
+::NPIPS     if($env:NPI_MODE-eq'restore'-and$pending.Count){
+::NPIPS         $actual.Clear()
+::NPIPS         $null=$session.Invoke($svc,@($verify,$true,$false))
+::NPIPS         foreach($id in $pending.Keys){
+::NPIPS             if($actual.ContainsKey($id)){$failed++}else{$receipt.DeleteValue([string]$id,$false)}
+::NPIPS         }
+::NPIPS     }
+::NPIPS     if($failed){throw "Relecture NVIDIA non conforme pour $failed reglage(s)."}
+::NPIPS     if($env:NPI_MODE-eq'apply'){
+::NPIPS         $different=@($ultra|Where-Object{-not $actual.ContainsKey($_) -or $actual[$_] -ne $targets[$_]})
+::NPIPS         if(-not $different.Count){Write-Host '[OK] Faible latence Ultra verifiee dans le profil global NVIDIA.'}
+::NPIPS         elseif(-not (Test-LatencyConflict $actual $receipt)){throw 'Ultra non confirme par le pilote.'}
 ::NPIPS     }
 ::NPIPS }finally{$receipt.Dispose()}
 

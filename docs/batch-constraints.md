@@ -76,7 +76,7 @@
 
 - `MaxFrameLatency` belongs to each device class key, not `GraphicsDrivers`.
 - Use `Windows\Temp` when elevated user `TEMP` might be unmapped; environment-based PowerShell copies preserve exclamation marks.
-- Use the bundled 2.4.0.29 DRS service for individual DWORD writes. Skip customized IDs. Normal only resets unchanged recorded values from the current profile. A failed receipt write after saving requires manual recovery. Never infer ownership of legacy overrides from the value alone.
+- Use the bundled 2.4.0.29 DRS service for individual DWORD writes. Skip customized IDs. Treat the three latency IDs as a group. Only migrate On to Ultra with an unchanged receipt from this script. Normal only resets unchanged recorded values from the current profile. A failed receipt write after saving requires manual recovery. Never infer ownership of legacy overrides from the value alone.
 
 ## TCP
 
@@ -188,6 +188,8 @@
 - Preserve here-string settings, first backup, encoding detection, read-only attribute and write verification; the separate template is not an extraction source.
 
 ## Sources
+
+- [NVIDIA latency guide](https://www.nvidia.com/en-gb/geforce/guides/system-latency-optimization-guide/) and [Inspector settings](https://github.com/Leguama/Nvidia-Profile-Inspector-XML-file/blob/main/CustomSettingNames.xml) (2026-12-20). Base Profile Ultra was observed with DWORD 0x0005F543=2, 0x007BA09E=1 and 0x10835000=1. Readback establishes the global settings only. Reflex can override driver latency control.
 
 Consulted 2026-10-16 and compared with settings; Windows tests establish paths/storage, not RAM/FPS gains or universal policy support.
 
