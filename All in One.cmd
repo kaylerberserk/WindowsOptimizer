@@ -599,8 +599,10 @@ echo %STYLE_BOLD%%COLOR_BLUE%--- RECUPERATION ET JEUX ---%COLOR_RESET%
 echo %COLOR_YELLOW%[9]%COLOR_RESET% %COLOR_CYAN%Annuler les reglages ou corriger une ancienne optimisation%COLOR_RESET%
 echo %COLOR_YELLOW%[V]%COLOR_RESET% %COLOR_MAGENTA%Profil Valorant : appliquer ou restaurer%COLOR_RESET%
 echo %COLOR_YELLOW%[P]%COLOR_RESET% %COLOR_CYAN%Confidentialite, navigateurs et Widgets : choix avec sauvegarde%COLOR_RESET%
-call :SUBMENU_CHOICE "principal" "Choisissez une option [1-9, V, P, M] : " 123456789VPM
-if !errorlevel! EQU 12 goto :MENU_PRINCIPAL
+echo %COLOR_YELLOW%[E]%COLOR_RESET% %COLOR_CYAN%Recuperer Shopping, Rewards et le nouvel onglet Edge%COLOR_RESET%
+call :SUBMENU_CHOICE "principal" "Choisissez une option [1-9, V, P, E, M] : " 123456789VPEM
+if !errorlevel! EQU 13 goto :MENU_PRINCIPAL
+if !errorlevel! EQU 12 goto :RECUPERATION_EDGE
 if !errorlevel! EQU 11 goto :PARCOURS_RECOMMANDE
 if !errorlevel! EQU 10 goto :MENU_VALORANT
 if !errorlevel! EQU 9 goto :MENU_RECUPERATION
@@ -615,6 +617,16 @@ if !errorlevel! EQU 1  goto :TOGGLE_DEFENDER
 if !errorlevel! GEQ 250 (
     goto :END_SCRIPT
 )
+goto :MENU_GESTION_WINDOWS
+
+:RECUPERATION_EDGE
+echo Restaure les trois preferences Edge sauvegardees si elles sont encore forcees a zero.
+echo Les strategies machine concernent tous les comptes. Une valeur sans sauvegarde est conservee.
+call :ASK_CONFIRM "Restaurer les preferences Edge sauvegardees ? [O/N] : "
+if !errorlevel! NEQ 0 goto :MENU_GESTION_WINDOWS
+call :SAFE_SETTINGS edge
+if errorlevel 1 echo [ERREUR] Recuperation Edge incomplete. Verifiez la sauvegarde.
+pause
 goto :MENU_GESTION_WINDOWS
 
 :DO_INSTALLER_VISUAL_REDIST
@@ -656,6 +668,7 @@ echo Securite, pilotes, reseau et veille preserves. Details dans le README.
 echo.
 echo [1/4] Reduire diagnostics facultatifs, publicites et suggestions Windows ?
 echo Les diagnostics requis peuvent rester actifs selon l'edition Windows.
+echo Shopping, Rewards et le contenu du nouvel onglet Edge sont conserves.
 call :COMMON_YES_NO "%STYLE_BOLD%%COLOR_YELLOW%Confidentialite [O=Appliquer / N=Conserver / M=Annuler] : %COLOR_RESET%" SAFE_PRIVACY
 if !errorlevel! EQU 2 goto :MENU_PRINCIPAL
 call :SCREEN_HEADER " PREFERENCES WINDOWS - ETAPE 2 / 4"
@@ -874,11 +887,11 @@ endlocal & exit /b %errorlevel%
 ::SAFEPS 'privacy|HKCU|Software\Policies\Google\Chrome|MetricsReportingEnabled|0'
 ::SAFEPS 'privacy|HKLM|SOFTWARE\Policies\Microsoft\Windows\Explorer|HideRecommendedPersonalizedSites|1'
 ::SAFEPS 'privacy|HKLM|SOFTWARE\Policies\Microsoft\Edge|ShowRecommendationsEnabled|0'
-::SAFEPS 'privacy|HKLM|SOFTWARE\Policies\Microsoft\Edge|EdgeShoppingAssistantEnabled|0'
-::SAFEPS 'privacy|HKLM|SOFTWARE\Policies\Microsoft\Edge|ShowMicrosoftRewards|0'
+::SAFEPS 'legacyEdge|HKLM|SOFTWARE\Policies\Microsoft\Edge|EdgeShoppingAssistantEnabled|0'
+::SAFEPS 'legacyEdge|HKLM|SOFTWARE\Policies\Microsoft\Edge|ShowMicrosoftRewards|0'
 ::SAFEPS 'privacy|HKLM|SOFTWARE\Policies\Microsoft\Edge|SpotlightExperiencesAndRecommendationsEnabled|0'
 ::SAFEPS 'privacy|HKLM|SOFTWARE\Policies\Microsoft\Edge|DefaultBrowserSettingsCampaignEnabled|0'
-::SAFEPS 'privacy|HKLM|SOFTWARE\Policies\Microsoft\Edge|NewTabPageContentEnabled|0'
+::SAFEPS 'legacyEdge|HKLM|SOFTWARE\Policies\Microsoft\Edge|NewTabPageContentEnabled|0'
 ::SAFEPS 'privacy|HKLM|SOFTWARE\Policies\Microsoft\Edge|ShowAcrobatSubscriptionButton|0'
 ::SAFEPS 'background|HKCU|Software\Policies\Microsoft\Edge|StartupBoostEnabled|0'
 ::SAFEPS 'background|HKCU|Software\Policies\Microsoft\Edge|BackgroundModeEnabled|0'
@@ -891,7 +904,7 @@ endlocal & exit /b %errorlevel%
 ::SAFEPS $defs=@{}
 ::SAFEPS foreach($line in $rows){$x=$line.Split('|');$id=$x[1]+'\'+$x[2]+'\'+$x[3];$defs[$id]=@{Group=$x[0];Hive=$x[1];Path=$x[2];Name=$x[3];Target=$x[4]}}
 ::SAFEPS $action=$env:WINOPT_SAFE_ACTION
-::SAFEPS if($action-notin @('apply','restore')){throw 'Action invalide'}
+::SAFEPS if($action-notin @('apply','restore','edge')){throw 'Action invalide'}
 ::SAFEPS $sid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 ::SAFEPS $machine=(Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Cryptography' -Name MachineGuid).MachineGuid
 ::SAFEPS $dir=$env:WINOPT_BACKUP_DIR
@@ -916,7 +929,7 @@ endlocal & exit /b %errorlevel%
 ::SAFEPS             $seen[$r.Id]=$true
 ::SAFEPS             $records+=$r
 ::SAFEPS         }
-::SAFEPS     } elseif($action-eq'restore'){throw 'Aucune sauvegarde du parcours recommande pour cet utilisateur'}
+::SAFEPS     } elseif($action-ne'apply'){throw 'Aucune sauvegarde du parcours recommande pour cet utilisateur'}
 ::SAFEPS     $bases=@{HKLM=[Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine','Registry64');HKCU=[Microsoft.Win32.RegistryKey]::OpenBaseKey('CurrentUser','Registry64')}
 ::SAFEPS     function Read-Value($d){
 ::SAFEPS         $k=$bases[$d.Hive].OpenSubKey($d.Path,$false)
@@ -946,12 +959,16 @@ endlocal & exit /b %errorlevel%
 ::SAFEPS         if($edition-match'Enterprise|Education'){$minimum=0}
 ::SAFEPS         $work=@($targets|ForEach-Object{$d=$defs[$_];$v=$d.Target;if($v-eq'minimum'){$v=$minimum;$old=Read-Value $d;if($old.Present-and$old.Value-eq 0){$v=0}};[pscustomobject]@{Id=$_;Present=$true;Value=[int]$v}})
 ::SAFEPS         Write-Host ('[INFO] Diagnostics : niveau minimal demande pour '+$edition+' ; pas une garantie de zero collecte.')
+::SAFEPS     } elseif($action-eq'edge'){
+::SAFEPS         $work=@($records|Where-Object{$defs[$_.Id].Group-eq'legacyEdge'})
+::SAFEPS         if(!$work.Count){Write-Host '[IGNORE] Aucun ancien choix Edge sauvegarde';exit 0}
 ::SAFEPS     } else {$work=@($records)}
 ::SAFEPS     $errors=0
 ::SAFEPS     foreach($r in $work){
 ::SAFEPS         $d=$defs[$r.Id];$k=$null
 ::SAFEPS         try {
 ::SAFEPS             $before=Read-Value $d
+::SAFEPS             if($d.Group-eq'legacyEdge'-and(!$before.Present-or$before.Value-ne 0)){Write-Host ('[IGNORE] Choix actuel conserve : '+$d.Name);continue}
 ::SAFEPS             $same=$before.Present-eq$r.Present-and(-not$r.Present-or$before.Value-eq[int]$r.Value)
 ::SAFEPS             if(-not$same){
 ::SAFEPS                 if($r.Present){$k=$bases[$d.Hive].CreateSubKey($d.Path);$k.SetValue($d.Name,[int]$r.Value,[Microsoft.Win32.RegistryValueKind]::DWord)}
@@ -1657,7 +1674,6 @@ echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Reglages de confidentialite a
 REM  1.9 - Navigateurs
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Optimisation navigateurs...%COLOR_RESET%
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v HideFirstRunExperience /t REG_DWORD /d 1 /f >nul 2>&1
-reg add "HKCU\Software\Policies\Microsoft\Edge" /v StartupBoostEnabled /t REG_DWORD /d 1 /f >nul 2>&1
 reg add "HKCU\Software\Policies\Microsoft\Edge" /v QuicAllowed /t REG_DWORD /d 1 /f >nul 2>&1
 reg add "HKCU\Software\Policies\Microsoft\Edge" /v DnsOverHttpsMode /t REG_SZ /d automatic /f >nul 2>&1
 reg add "HKCU\Software\Policies\Microsoft\Edge" /v DnsOverHttpsTemplates /t REG_SZ /d "https://cloudflare-dns.com/dns-query" /f >nul 2>&1
@@ -1665,16 +1681,11 @@ reg add "HKCU\Software\Policies\Microsoft\Edge" /v HardwareAccelerationModeEnabl
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v DiagnosticData /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v PersonalizationReportingEnabled /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKCU\Software\Policies\Microsoft\Edge" /v UserFeedbackAllowed /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKCU\Software\Policies\Microsoft\Edge" /v BackgroundModeEnabled /t REG_DWORD /d 1 /f >nul 2>&1
-reg add "HKCU\Software\Policies\Microsoft\Edge" /v EdgeCollectionsEnabled /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKCU\Software\Policies\Microsoft\Edge" /v NetworkPredictionOptions /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKCU\Software\Policies\Microsoft\Edge" /v NewTabPagePrerenderEnabled /t REG_DWORD /d 1 /f >nul 2>&1
 
 reg add "HKCU\Software\Policies\Google\Chrome" /v QuicAllowed /t REG_DWORD /d 1 /f >nul 2>&1
 reg add "HKCU\Software\Policies\Google\Chrome" /v DnsOverHttpsMode /t REG_SZ /d automatic /f >nul 2>&1
 reg add "HKCU\Software\Policies\Google\Chrome" /v DnsOverHttpsTemplates /t REG_SZ /d "https://cloudflare-dns.com/dns-query" /f >nul 2>&1
 reg add "HKCU\Software\Policies\Google\Chrome" /v HardwareAccelerationModeEnabled /t REG_DWORD /d 1 /f >nul 2>&1
-reg add "HKCU\Software\Policies\Google\Chrome" /v BackgroundModeEnabled /t REG_DWORD /d 1 /f >nul 2>&1
 call :SET_BROWSER_POLICIES setup
 if !errorlevel! EQU 0 (
     echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Optimisation des navigateurs demandee.%COLOR_RESET%
@@ -2800,7 +2811,11 @@ if not "!AIO_MODE!"=="1" (
     call :SET_MEMORY_POWER_PROFILE
     if !errorlevel! NEQ 0 set "ENERGY_SECTION_RC=1"
 )
-call :SET_BROWSER_POLICIES max
+if "!PROFIL_USAGE!!DETECTE_PORTABLE!"=="10" (
+    call :SET_BROWSER_POLICIES max
+) else (
+    call :SET_BROWSER_POLICIES eco
+)
 if !errorlevel! NEQ 0 set "ENERGY_SECTION_RC=1"
 call :FINISH_ACTION "Reglages d'energie Performance max"
 exit /b !ENERGY_SECTION_RC!
@@ -5188,7 +5203,9 @@ endlocal & exit /b %errorlevel%
 ::BROWSERPS     try {$locked=$lock.WaitOne(10000)} catch [Threading.AbandonedMutexException] {$locked=$true}
 ::BROWSERPS     if(!$locked){throw 'Autre modification des strategies en cours'}
 ::BROWSERPS     if($mode-eq'setup'){
-::BROWSERPS         if(!(Test-Policy $chrome 'NetworkPredictionOptions')){Set-Policy $user $chrome 'NetworkPredictionOptions'}
+::BROWSERPS         foreach($path in $edge,$chrome){
+::BROWSERPS             if(!(Test-Policy $path 'NetworkPredictionOptions')){Set-Policy $user $path 'NetworkPredictionOptions'}
+::BROWSERPS         }
 ::BROWSERPS         return
 ::BROWSERPS     }
 ::BROWSERPS     if($mode-notin @('max','eco')){throw 'Profil energie inconnu'}
@@ -5208,8 +5225,12 @@ endlocal & exit /b %errorlevel%
 ::BROWSERPS             }
 ::BROWSERPS             if($blocked){continue}
 ::BROWSERPS             foreach($name in $group.Names){
-::BROWSERPS                 Set-Policy $machine $path $name
 ::BROWSERPS                 Set-Policy $machine $stamp $name
+::BROWSERPS                 try{Set-Policy $machine $path $name}catch{
+::BROWSERPS                     $k=$machine.OpenSubKey($stamp,$true)
+::BROWSERPS                     try{$k.DeleteValue($name,$false)}finally{$k.Dispose()}
+::BROWSERPS                     throw
+::BROWSERPS                 }
 ::BROWSERPS             }
 ::BROWSERPS             continue
 ::BROWSERPS         }
