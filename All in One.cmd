@@ -5228,7 +5228,7 @@ endlocal & exit /b %errorlevel%
 ::BROWSERPS                 Set-Policy $machine $stamp $name
 ::BROWSERPS                 try{Set-Policy $machine $path $name}catch{
 ::BROWSERPS                     $k=$machine.OpenSubKey($stamp,$true)
-::BROWSERPS                     try{$k.DeleteValue($name,$false)}finally{$k.Dispose()}
+::BROWSERPS                     if($k){try{$k.DeleteValue($name,$false)}finally{$k.Dispose()}}
 ::BROWSERPS                     throw
 ::BROWSERPS                 }
 ::BROWSERPS             }
