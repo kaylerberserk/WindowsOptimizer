@@ -72,7 +72,7 @@
 - NTFS observed `LastAccess=-2147483646`, `8.3=2`, others `0`; stock long paths disabled.
 - Keep Windows TRIM scheduling.
 - *Tout optimiser* starts manual TRIM in the persistent host or the runtime worker. Both background paths enable delete notifications first because they can run before section 3. Standalone execution uses section 3 directly. The Storage module contains scripts and needs `-ExecutionPolicy Bypass`.
-- `::PSHOST ` runs one persistent PowerShell 5.1 host per batch session over a pre-listening named pipe (`set /p`) with a 3-slot `RunspacePool` (`InitialSessionState.CreateDefault()` + `ExecutionPolicy=Bypass`, without passing `$Host`) for parallel *Tout optimiser* jobs (`HOSTS_DEF`, `MEM`, `TRIM`, `RESV`). Pass worker scriptblocks as strings (`[scriptblock]::Create(...)`) so PowerShell 5.1 cmdlets stay bound to the worker runspace; every caller keeps a standalone `powershell.exe` fallback.
+- `::PSHOST ` runs one persistent PowerShell 5.1 host per batch session over a pre-listening named pipe (`set /p`) with a 3-slot `RunspacePool` (`InitialSessionState.CreateDefault()` + `ExecutionPolicy=Bypass`, without passing `$Host`) for parallel *Tout optimiser* jobs (`HOSTS_DEF`, `MEM`, `TRIM`, `RESV`, `STR_FILE`, `NIC_CHAIN`). Pass worker scriptblocks as strings (`[scriptblock]::Create(...)`) so PowerShell 5.1 cmdlets stay bound to the worker runspace; every caller keeps a standalone `powershell.exe` fallback. `REG_BLOCK` replays the `reg` lines of the batch itself, but `NETSH_TCP`, `NAGLE_SET`, `NAGLE_RESET` and `AIO_NIC_CHAIN` duplicate their fallback: change both, then compare every scenario with `vmlab suite all`.
 - Native `nvmedisk.sys` support is documented for Server 2025; do not revive undocumented client `FeatureManagement`/`Storport` overrides.
 
 ## NVIDIA
@@ -119,7 +119,7 @@
 
 ## Timers/storage calls
 
-- Use one Startup shortcut. Deferred calibration caches the first result, including fallback, until Performance Max is requested again. BCD configuration cannot prove that a reboot occurred. Never recreate the shared RunOnce key.
+- Use one Startup shortcut. Deferred calibration caches the first result, including fallback, until Performance Max is requested again. BCD configuration cannot prove that a reboot occurred. Never recreate the shared RunOnce key. During *Tout optimiser*, calibration is always deferred to the next sign-in: background jobs would distort the sampled sleeps.
 
 - Do not activate the disabled 80-byte `TimerCoalescing` override: boot crash `0x1E`/Recovery `0xC0000001` was attributed to the Windows initialization path, with no reliable registry workaround; let Windows manage it.
 - MaxPerf Dynamic Tick tuning is experimental/hardware dependent; Eco removes it and restores legacy-disabled HPET.
