@@ -16,7 +16,7 @@ python3 -B -m unittest discover -s .github -p 'test_*.py' -v
 pwsh -NoProfile -Command '$e=$null;[void][Management.Automation.Language.Parser]::ParseFile("launcher.ps1",[ref]$null,[ref]$e);if($e){$e;exit 1}'
 ```
 
-It applies the format contract below to the working copy (same exit codes `44`, `42`, `43`), then exits `1` on a physical line longer than 8191 characters, a duplicate label, a `goto`/`call :` target that does not exist, a dynamic (`%`/`!`) target, or a label that is neither referenced nor reached by fall-through from a line other than an unconditional `goto`/`exit`. `rem`, `::`, `echo` and `set` lines are ignored. It is static: no PowerShell, launcher or Windows execution.
+It applies the format contract below to the working copy (same exit codes `44`, `42`, `43`), then exits `1` on a physical line longer than 8191 characters, a duplicate label, a `goto`/`call :` target that does not exist, a dynamic (`%`/`!`) target, a label that is neither referenced nor reached by fall-through from a line other than an unconditional `goto`/`exit`, an orphan `)`, an unclosed parenthesized block, a label inside a block, or an unescaped `)` in an `echo` or `::` line inside a block. `rem`, `::`, `echo` and `set` lines are ignored for jump checking. It is static: no PowerShell, launcher or Windows execution.
 
 The command below uses external hp-dev lab tooling, not files supplied by a fresh clone. On hp-dev, first read the active host machine index (`~/.agents/MACHINE.md`, topic `machine.d/host-power.md`) to locate the lab, then run from the worktree root:
 
