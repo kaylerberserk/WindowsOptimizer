@@ -77,7 +77,8 @@
 
 ## NVIDIA
 
-- `MaxFrameLatency` belongs to each device class key, not `GraphicsDrivers`.
+- Limit the managed latency values to display class keys whose provider matches NVIDIA. Leave the retired `MaxFrameLatency` value untouched.
+- Gaming requests VRR in the existing DirectX profile. Windows applies it to eligible games on supported driver/display combinations.
 - Use `Windows\Temp` when elevated user `TEMP` might be unmapped; environment-based PowerShell copies preserve exclamation marks.
 - NPI CLI import accepts 2.4.x (bundled binary 2.4.0.29) and versions `>=3.0.1.10`; the script rejects 3.x below 3.0.1.10.
 - Restore only imported Base Profile SettingIDs through `ResetValue` (`DRS_RestoreProfileDefaultSetting` + `SaveSettings`), preserving unrelated customizations.
@@ -88,14 +89,18 @@
 - Obsolete window-scaling heuristic `wsh` differs from supported `forcews`.
 - `initialRTO` concerns SYN establishment, not established connections: every profile uses `1000/4`, the observed 25H2 client state, not a universal default (Microsoft's older reference lists 3000). Two retransmissions would abandon a slow server after about 7 s (1+2+4) for no gaming benefit.
 - Stock congestion provider observed `cubic`.
+- Keep global RSS enabled in the network menu. Preserve per-adapter CPU placement and the old global `RssBaseCpu` value. Logical/core totals cannot identify processor groups, NUMA placement, or driver queue limits. The NetAdapterCx Balanced RSS profile does not accept a base-processor override.
+- Preserve `PacketCoalescingFilter`. It targets selected broadcast and multicast traffic such as ARP and SSDP. The existing TCP RSC settings are separate.
+- The network menu and *Tout optimiser* request `ecncapability=disabled` in both usage profiles and report command failure. This setting applies to TCP congestion signalling. The manual Energy menu does not change it.
 - Normal+Eco laptops enable TCP pacing `always`; other Normal profiles keep `off`, applied by `:APPLIQUER_PACING_TCP` from network and energy [7] paths. ECN stays disabled and congestion provider stays `cubic`. Local Wi-Fi paired tests (11 rounds): throughput median +4.5 %, 9/11 better; ping median -0.8 ms, 9/11 better; web TTFB mixed (7/11 better overall, but 2/5 better and +5.7 ms mean on the 5 clean-link confirmation rounds).
 - Manual energy [7] Eco forces `PROFIL_USAGE=1` while applying, then restores the caller value, so pacing never inherits a stale or Gaming default.
 - `LanmanServer` `Size=1` is the client default; removing `FastSendDatagramThreshold` restores the native 1024-byte fast-path threshold.
-- Nagle apply/restore must cover all interface keys (Tcpip and Tcpip6), including disconnected ones, symmetrically; absent keys restore native behavior. Microsoft documents `TcpAckFrequency` only under `Tcpip`; the Tcpip6 effect is not documented by Microsoft.
+- Apply and remove `TcpAckFrequency` and `TcpDelAckTicks` symmetrically across Tcpip and Tcpip6 interfaces, including disconnected ones. Leave the retired `TCPNoDelay` value untouched. Microsoft documents `TcpAckFrequency` only under `Tcpip`.
 
 ## Input
 
 - Normal+Eco laptops retain Windows pointer behavior; other historical profiles keep 1:1 motion.
+- Gaming requests 64 entries for both class-driver input queues, up from 20. This change carries no polling-rate or latency claim. Preserve `Win8DpiScaling` and `LogPixels` in both usage profiles. A single observed DPI cannot establish the scaling configuration of every display.
 - Observed stock (not portable defaults): acceleration `1/6/10`, `KeyboardDataQueueSize=100`, `MouseDataQueueSize` absent, absolute-pointer values `0`, `StickyKeys=510`, `ToggleKeys=62`, `FilterKeys` and HID overrides absent.
 
 ## Energy
@@ -107,6 +112,9 @@
 - Ultimate Performance `e9a42b02` was hidden/nonactivatable on 25H2 until duplicated to a fixed GUID; keep reuse idempotent.
 - MaxPerf writes `PERFEPP`/`PERFEPP1` `0`, `PERFBOOSTMODE` `2` and `IDLEDISABLE` `0` on AC and DC. EPP only acts with CPPC v2 and autonomous mode enabled; Aggressive boost differs from Enabled only without autonomous mode.
 - USB changes target the selected plan with one final activation.
+- Leave PCI USB controller `Device Parameters` D3cold settings and any prior CLIXML capture untouched. The retired override could write before saving the baseline and discard it after a failed restore.
+- Leave NVMe NOPPME to the plan and driver. The standardized feature controls whether a drive may exceed the current non-operational power budget for background work. The NVMe latency-tolerance settings remain separate.
+- Leave `DisablePagingExecutive` untouched. The 8 GiB threshold is used for memory compression.
 - Keep hardcoded `SUB_PROCESSOR` where localized aliases fail; optional GPU driver keys may be absent without error.
 - Observed stock (not universally inferred): `VetoPolicy=0`, `Attributes=1` for Thread Director/P/E parking and `2` for PCIe visibility.
 
@@ -194,6 +202,13 @@
 - Preserve here-string settings, first backup, encoding detection, read-only attribute and write verification; the separate template is not an extraction source.
 
 ## Sources
+
+Audit of PR #55 (consulted 2026-12-19):
+
+- [Microsoft RSS processor reservation](https://learn.microsoft.com/en-us/windows-hardware/drivers/network/reserving-processors-for-applications), [RSS driver profiles](https://learn.microsoft.com/en-us/windows-hardware/drivers/network/standardized-inf-keywords-for-rss) and [RTL8125 discussion on Blur Busters](https://forums.blurbusters.com/viewtopic.php?p=107012). The community example is tied to a specific adapter and queue configuration.
+- [PacketCoalescingFilter](https://learn.microsoft.com/en-us/powershell/module/nettcpip/set-netoffloadglobalsetting#-packetcoalescingfilter), [netsh TCP](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/netsh-interface) and [RFC 3168](https://www.rfc-editor.org/rfc/rfc3168.html).
+- [NVM Express 2.3, §5.2.26.1.10](https://nvmexpress.org/wp-content/uploads/NVM-Express-Base-Specification-Revision-2.3-2025.08.01-Ratified.pdf#page=435), [StorNVMe power management](https://learn.microsoft.com/en-us/windows-hardware/design/component-guidelines/power-management-for-storage-hardware-devices-nvme) and [ArchWiki notes on controller support and background work](https://wiki.archlinux.org/title/Solid_state_drive/NVMe#Non-Operational_Power_State_Permissive_Mode).
+- [Microsoft per-monitor DPI](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-getdpiforwindow) and [DirectX graphics settings](https://devblogs.microsoft.com/directx/navigating-the-redesigned-graphics-settings-page/).
 
 Consulted 2026-10-16 and compared with settings; Windows tests establish paths/storage, not RAM/FPS gains or universal policy support.
 
