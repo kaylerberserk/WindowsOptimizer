@@ -2412,10 +2412,12 @@ if "!AIO_BG_JOBS!"=="1" if defined WINOPT_PS_PIPE (
     set "WINOPT_NIC_POWER=!PROFIL_POWER!"
     set "WINOPT_NIC_USAGE=!PROFIL_USAGE!"
     call :PS_ASYNC NIC_CHAIN AIO_NIC_CHAIN
+    if errorlevel 1 goto :NIC_PROFILE_SYNC
     set "AIO_NIC_ASYNC=1"
     set "NIC_CONVERGENCE=0"
     goto :NIC_PROFILE_ASYNC_STARTED
 )
+:NIC_PROFILE_SYNC
 call :SET_NIC_PROFILE !PROFIL_POWER! !PROFIL_USAGE!
 if !errorlevel! NEQ 0 (
     set "NETWORK_SECTION_ERROR=1"
@@ -7098,6 +7100,7 @@ exit /b 0
 ::PSHOST                 $env:WINOPT_NIC_POWER = $power
 ::PSHOST                 $env:WINOPT_NIC_USAGE = $usage
 ::PSHOST                 $nicRc = 0
+::PSHOST                 $links = @(Get-NetAdapter -ErrorAction Stop | Where-Object { $_.Status -eq 'Up' -and $_.Virtual -eq $false })
 ::PSHOST                 try {
 ::PSHOST                     $c = @(foreach($line in [IO.File]::ReadAllLines($srcPath)){if($line.StartsWith('::NICPS ')){$line.Substring(8)}})
 ::PSHOST                     if ($c.Count -and $c[-1] -eq 'exit 0') {
@@ -7106,10 +7109,19 @@ exit /b 0
 ::PSHOST                         $nicRc = [int](@($r)[-1])
 ::PSHOST                     } else { $nicRc = 1 }
 ::PSHOST                 } catch { $nicRc = 1 }
-::PSHOST                 if ($usage -eq '0') {
-::PSHOST                     Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' -and $_.Virtual -eq $false } | ForEach-Object { Disable-NetAdapterBinding -Name $_.Name -ComponentID 'ms_lldp','ms_implat' -ErrorAction SilentlyContinue }
-::PSHOST                 } else {
-::PSHOST                     Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' -and $_.Virtual -eq $false } | ForEach-Object { Enable-NetAdapterBinding -Name $_.Name -ComponentID 'ms_lldp' -ErrorAction SilentlyContinue; Disable-NetAdapterBinding -Name $_.Name -ComponentID 'ms_implat' -ErrorAction SilentlyContinue }
+::PSHOST                 foreach ($link in $links) {
+::PSHOST                     $name = [WildcardPattern]::Escape($link.Name)
+::PSHOST                     try {
+::PSHOST                         $bindings = @(Get-NetAdapterBinding -Name $name -ComponentID 'ms_lldp','ms_implat' -ErrorAction Stop)
+::PSHOST                         foreach ($binding in $bindings) {
+::PSHOST                             $enable = $binding.ComponentID -eq 'ms_lldp' -and $usage -ne '0'
+::PSHOST                             if ($binding.Enabled -eq $enable) { continue }
+::PSHOST                             if ($enable) { $binding | Enable-NetAdapterBinding -ErrorAction Stop }
+::PSHOST                             else { $binding | Disable-NetAdapterBinding -ErrorAction Stop }
+::PSHOST                             $after = Get-NetAdapterBinding -Name $name -ComponentID $binding.ComponentID -ErrorAction Stop
+::PSHOST                             if ($after.Enabled -ne $enable) { $nicRc = 1 }
+::PSHOST                         }
+::PSHOST                     } catch { $nicRc = 1 }
 ::PSHOST                 }
 ::PSHOST                 if ($power -eq '0') {
 ::PSHOST                     $cpu = @(Get-CimInstance Win32_Processor -Property NumberOfCores,NumberOfLogicalProcessors)
