@@ -822,7 +822,6 @@ goto :MENU_RECUPERATION
 ::HISTPS 'HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters|TcpAckFrequency|1'
 ::HISTPS 'HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters|TCPNoDelay|1'
 ::HISTPS 'HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters|TcpDelAckTicks|0'
-::HISTPS 'HKLM\SYSTEM\CurrentControlSet\Services\Ndis\Parameters|RssBaseCpu|2'
 ::HISTPS 'HKLM\SYSTEM\CurrentControlSet\Services\mouclass\Parameters|MouseTransmitTimeout|0'
 ::HISTPS 'HKLM\SYSTEM\CurrentControlSet\Services\mouclass\Parameters|ThreadPriority|31'
 ::HISTPS 'HKLM\SYSTEM\CurrentControlSet\Services\hidparse\Parameters|EnableInputDelayOptimization|1'
@@ -6312,6 +6311,21 @@ endlocal & set "WINOPT_PS_PIPE=%WINOPT_PS_PIPE%" & set "NIC_CONVERGENCE=%NIC_CON
 ::NICPS $checksums = '*IPChecksumOffloadIPv4','*TCPChecksumOffloadIPv4','*TCPChecksumOffloadIPv6','*UDPChecksumOffloadIPv4','*UDPChecksumOffloadIPv6'
 ::NICPS $script:changed = $false
 ::NICPS $script:failed = $false
+::NICPS $ndis = 'HKLM:\SYSTEM\CurrentControlSet\Services\Ndis\Parameters'
+::NICPS $rssOwned = $null -ne (Get-ItemProperty -LiteralPath $ndis -ErrorAction SilentlyContinue).RssBaseCpu
+::NICPS $rssBase = $null
+::NICPS if ($eco) {
+::NICPS     if ($rssOwned) { $rssBase = 0; Remove-ItemProperty -LiteralPath $ndis -Name RssBaseCpu -ErrorAction SilentlyContinue }
+::NICPS } else {
+::NICPS     $cpu = @(Get-CimInstance Win32_Processor -Property NumberOfCores,NumberOfLogicalProcessors)
+::NICPS     $cores = ($cpu | Measure-Object NumberOfCores -Sum).Sum
+::NICPS     $logical = ($cpu | Measure-Object NumberOfLogicalProcessors -Sum).Sum
+::NICPS     $rssBase = if ($logical -gt $cores -and $logical -ge 4) { 2 } elseif ($logical -ge 2) { 1 }
+::NICPS     if ($rssBase) {
+::NICPS         if (-not (Test-Path -LiteralPath $ndis)) { New-Item -Path $ndis -Force | Out-Null }
+::NICPS         New-ItemProperty -LiteralPath $ndis -Name RssBaseCpu -PropertyType DWord -Value $rssBase -Force | Out-Null
+::NICPS     }
+::NICPS }
 ::NICPS function Get-ClassKey($adapter) {
 ::NICPS     $id = ([string]$adapter.InterfaceGuid).ToUpper().Trim()
 ::NICPS     if ($id -notmatch '^\{[0-9A-F\-]+\}$') { return }
@@ -6411,6 +6425,10 @@ endlocal & set "WINOPT_PS_PIPE=%WINOPT_PS_PIPE%" & set "NIC_CONVERGENCE=%NIC_CON
 ::NICPS     elseif (-not $gaming) { foreach ($keyword in '*RscIPv6','ITR','TxIntDelay','*InterruptModeration') { Reset-Property $keyword } }
 ::NICPS     if (-not $gaming -and $key) { Remove-ItemProperty -Path $key -Name 'ITR','TxIntDelay' -ErrorAction SilentlyContinue; $script:changed = $true }
 ::NICPS     Switch-Feature Rss Enable
+::NICPS     $rss = Get-NetAdapterRss -Name $name -ErrorAction SilentlyContinue
+::NICPS     if ($null -ne $rssBase -and $rss -and $rss.BaseProcessorNumber -ne $rssBase) {
+::NICPS         try { Set-NetAdapterRss -Name $name -BaseProcessorNumber $rssBase -NoRestart -ErrorAction Stop; $script:changed = $true } catch {}
+::NICPS     }
 ::NICPS     foreach ($feature in 'Rsc','Lso') { Switch-Feature $feature $(if ($gaming) { 'Disable' } else { 'Enable' }) }
 ::NICPS     foreach ($keyword in $checksums) { Set-Property $keyword '3' }
 ::NICPS     if ($eco) { Switch-Feature PowerManagement Enable }
