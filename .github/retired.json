@@ -7,5 +7,6 @@
   "hklm\\system\\currentcontrolset\\control\\session manager\\memory management\\largesystemcache": "Windows may already have this value.",
   "hklm\\system\\currentcontrolset\\control\\session manager\\memory management\\prefetchparameters\\enableboottrace": "Preserve tracing configuration.",
   "hklm\\system\\currentcontrolset\\control\\session manager\\memory management\\systempages": "Windows may already have this value.",
+  "hklm\\system\\currentcontrolset\\services\\ndis\\parameters\\rssbasecpu": "Preserve adapter CPU placement; offered for optional cleanup in HISTPS.",
   "hklm\\system\\currentcontrolset\\services\\tcpip\\parameters\\sackopts": "Do not reset an existing TCP configuration."
 }
