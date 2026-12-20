@@ -1,0 +1,8 @@
+{
+  "hkcu\\software\\policies\\google\\chrome\\backgroundmodeenabled": "Respect browser choices. No automatic change to previous policies without an original backup.",
+  "hkcu\\software\\policies\\microsoft\\edge\\backgroundmodeenabled": "Respect browser choices. No automatic change to previous policies without an original backup.",
+  "hkcu\\software\\policies\\microsoft\\edge\\edgecollectionsenabled": "Respect browser choices. No automatic change to previous policies without an original backup.",
+  "hkcu\\software\\policies\\microsoft\\edge\\networkpredictionoptions": "Moved from unconditional reg add to conditional ::BROWSERPS setup (sets 0 only when no Edge policy already exists).",
+  "hkcu\\software\\policies\\microsoft\\edge\\newtabpageprerenderenabled": "Respect browser choices. No automatic change to previous policies without an original backup.",
+  "hkcu\\software\\policies\\microsoft\\edge\\startupboostenabled": "Respect browser choices. No automatic change to previous policies without an original backup."
+}

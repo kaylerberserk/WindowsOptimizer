@@ -610,8 +610,10 @@ echo %STYLE_BOLD%%COLOR_BLUE%--- RECUPERATION ET JEUX ---%COLOR_RESET%
 echo %COLOR_YELLOW%[9]%COLOR_RESET% %COLOR_CYAN%Annuler les reglages ou corriger une ancienne optimisation%COLOR_RESET%
 echo %COLOR_YELLOW%[V]%COLOR_RESET% %COLOR_MAGENTA%Profil Valorant : appliquer ou restaurer%COLOR_RESET%
 echo %COLOR_YELLOW%[P]%COLOR_RESET% %COLOR_CYAN%Confidentialite, navigateurs et Widgets : choix avec sauvegarde%COLOR_RESET%
-call :SUBMENU_CHOICE "principal" "Choisissez une option [1-9, V, P, M] : " 123456789VPM
-if !errorlevel! EQU 12 goto :MENU_PRINCIPAL
+echo %COLOR_YELLOW%[E]%COLOR_RESET% %COLOR_CYAN%Recuperer Shopping, Rewards et le nouvel onglet Edge%COLOR_RESET%
+call :SUBMENU_CHOICE "principal" "Choisissez une option [1-9, V, P, E, M] : " 123456789VPEM
+if !errorlevel! EQU 13 goto :MENU_PRINCIPAL
+if !errorlevel! EQU 12 goto :RECUPERATION_EDGE
 if !errorlevel! EQU 11 goto :PARCOURS_RECOMMANDE
 if !errorlevel! EQU 10 goto :MENU_VALORANT
 if !errorlevel! EQU 9 goto :MENU_RECUPERATION
@@ -626,6 +628,16 @@ if !errorlevel! EQU 1  goto :TOGGLE_DEFENDER
 if !errorlevel! GEQ 250 (
     goto :END_SCRIPT
 )
+goto :MENU_GESTION_WINDOWS
+
+:RECUPERATION_EDGE
+echo Restaure les trois preferences Edge sauvegardees si elles sont encore forcees a zero.
+echo Les strategies machine concernent tous les comptes. Une valeur sans sauvegarde est conservee.
+call :ASK_CONFIRM "Restaurer les preferences Edge sauvegardees ? [O/N] : "
+if !errorlevel! NEQ 0 goto :MENU_GESTION_WINDOWS
+call :SAFE_SETTINGS edge
+if errorlevel 1 echo [ERREUR] Recuperation Edge incomplete. Verifiez la sauvegarde.
+pause
 goto :MENU_GESTION_WINDOWS
 
 :DO_INSTALLER_VISUAL_REDIST
@@ -667,6 +679,7 @@ echo Securite, pilotes, reseau et veille preserves. Details dans le README.
 echo.
 echo [1/4] Reduire diagnostics facultatifs, publicites et suggestions Windows ?
 echo Les diagnostics requis peuvent rester actifs selon l'edition Windows.
+echo Shopping, Rewards et le contenu du nouvel onglet Edge sont conserves.
 call :COMMON_YES_NO "%STYLE_BOLD%%COLOR_YELLOW%Confidentialite [O=Appliquer / N=Conserver / M=Annuler] : %COLOR_RESET%" SAFE_PRIVACY
 if !errorlevel! EQU 2 goto :MENU_PRINCIPAL
 call :SCREEN_HEADER " PREFERENCES WINDOWS - ETAPE 2 / 4"
@@ -957,11 +970,11 @@ endlocal & exit /b %errorlevel%
 ::SAFEPS 'privacy|HKCU|Software\Policies\Google\Chrome|MetricsReportingEnabled|0'
 ::SAFEPS 'privacy|HKLM|SOFTWARE\Policies\Microsoft\Windows\Explorer|HideRecommendedPersonalizedSites|1'
 ::SAFEPS 'privacy|HKLM|SOFTWARE\Policies\Microsoft\Edge|ShowRecommendationsEnabled|0'
-::SAFEPS 'privacy|HKLM|SOFTWARE\Policies\Microsoft\Edge|EdgeShoppingAssistantEnabled|0'
-::SAFEPS 'privacy|HKLM|SOFTWARE\Policies\Microsoft\Edge|ShowMicrosoftRewards|0'
+::SAFEPS 'legacyEdge|HKLM|SOFTWARE\Policies\Microsoft\Edge|EdgeShoppingAssistantEnabled|0'
+::SAFEPS 'legacyEdge|HKLM|SOFTWARE\Policies\Microsoft\Edge|ShowMicrosoftRewards|0'
 ::SAFEPS 'privacy|HKLM|SOFTWARE\Policies\Microsoft\Edge|SpotlightExperiencesAndRecommendationsEnabled|0'
 ::SAFEPS 'privacy|HKLM|SOFTWARE\Policies\Microsoft\Edge|DefaultBrowserSettingsCampaignEnabled|0'
-::SAFEPS 'privacy|HKLM|SOFTWARE\Policies\Microsoft\Edge|NewTabPageContentEnabled|0'
+::SAFEPS 'legacyEdge|HKLM|SOFTWARE\Policies\Microsoft\Edge|NewTabPageContentEnabled|0'
 ::SAFEPS 'privacy|HKLM|SOFTWARE\Policies\Microsoft\Edge|ShowAcrobatSubscriptionButton|0'
 ::SAFEPS 'background|HKCU|Software\Policies\Microsoft\Edge|StartupBoostEnabled|0'
 ::SAFEPS 'background|HKCU|Software\Policies\Microsoft\Edge|BackgroundModeEnabled|0'
@@ -974,7 +987,7 @@ endlocal & exit /b %errorlevel%
 ::SAFEPS $defs=@{}
 ::SAFEPS foreach($line in $rows){$x=$line.Split('|');$id=$x[1]+'\'+$x[2]+'\'+$x[3];$defs[$id]=@{Group=$x[0];Hive=$x[1];Path=$x[2];Name=$x[3];Target=$x[4]}}
 ::SAFEPS $action=$env:WINOPT_SAFE_ACTION
-::SAFEPS if($action-notin @('apply','restore')){throw 'Action invalide'}
+::SAFEPS if($action-notin @('apply','restore','edge')){throw 'Action invalide'}
 ::SAFEPS $sid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 ::SAFEPS $machine=(Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Cryptography' -Name MachineGuid).MachineGuid
 ::SAFEPS $dir=$env:WINOPT_BACKUP_DIR
@@ -999,7 +1012,7 @@ endlocal & exit /b %errorlevel%
 ::SAFEPS             $seen[$r.Id]=$true
 ::SAFEPS             $records+=$r
 ::SAFEPS         }
-::SAFEPS     } elseif($action-eq'restore'){throw 'Aucune sauvegarde du parcours recommande pour cet utilisateur'}
+::SAFEPS     } elseif($action-ne'apply'){throw 'Aucune sauvegarde du parcours recommande pour cet utilisateur'}
 ::SAFEPS     $bases=@{HKLM=[Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine','Registry64');HKCU=[Microsoft.Win32.RegistryKey]::OpenBaseKey('CurrentUser','Registry64')}
 ::SAFEPS     function Read-Value($d){
 ::SAFEPS         $k=$bases[$d.Hive].OpenSubKey($d.Path,$false)
@@ -1029,12 +1042,16 @@ endlocal & exit /b %errorlevel%
 ::SAFEPS         if($edition-match'Enterprise|Education'){$minimum=0}
 ::SAFEPS         $work=@($targets|ForEach-Object{$d=$defs[$_];$v=$d.Target;if($v-eq'minimum'){$v=$minimum;$old=Read-Value $d;if($old.Present-and$old.Value-eq 0){$v=0}};[pscustomobject]@{Id=$_;Present=$true;Value=[int]$v}})
 ::SAFEPS         Write-Host ('[INFO] Diagnostics : niveau minimal demande pour '+$edition+' ; pas une garantie de zero collecte.')
+::SAFEPS     } elseif($action-eq'edge'){
+::SAFEPS         $work=@($records|Where-Object{$defs[$_.Id].Group-eq'legacyEdge'})
+::SAFEPS         if(!$work.Count){Write-Host '[IGNORE] Aucun ancien choix Edge sauvegarde';exit 0}
 ::SAFEPS     } else {$work=@($records)}
 ::SAFEPS     $errors=0
 ::SAFEPS     foreach($r in $work){
 ::SAFEPS         $d=$defs[$r.Id];$k=$null
 ::SAFEPS         try {
 ::SAFEPS             $before=Read-Value $d
+::SAFEPS             if($d.Group-eq'legacyEdge'-and(!$before.Present-or$before.Value-ne 0)){Write-Host ('[IGNORE] Choix actuel conserve : '+$d.Name);continue}
 ::SAFEPS             $same=$before.Present-eq$r.Present-and(-not$r.Present-or$before.Value-eq[int]$r.Value)
 ::SAFEPS             if(-not$same){
 ::SAFEPS                 if($r.Present){$k=$bases[$d.Hive].CreateSubKey($d.Path);$k.SetValue($d.Name,[int]$r.Value,[Microsoft.Win32.RegistryValueKind]::DWord)}
@@ -1833,7 +1850,6 @@ if defined WINOPT_PS_PIPE (
 )
 REM WINOPT_REG_START RBLK_9
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v HideFirstRunExperience /t REG_DWORD /d 1 /f >nul 2>&1
-reg add "HKCU\Software\Policies\Microsoft\Edge" /v StartupBoostEnabled /t REG_DWORD /d 1 /f >nul 2>&1
 reg add "HKCU\Software\Policies\Microsoft\Edge" /v QuicAllowed /t REG_DWORD /d 1 /f >nul 2>&1
 reg add "HKCU\Software\Policies\Microsoft\Edge" /v DnsOverHttpsMode /t REG_SZ /d automatic /f >nul 2>&1
 reg add "HKCU\Software\Policies\Microsoft\Edge" /v DnsOverHttpsTemplates /t REG_SZ /d "https://cloudflare-dns.com/dns-query" /f >nul 2>&1
@@ -1841,19 +1857,19 @@ reg add "HKCU\Software\Policies\Microsoft\Edge" /v HardwareAccelerationModeEnabl
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v DiagnosticData /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v PersonalizationReportingEnabled /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKCU\Software\Policies\Microsoft\Edge" /v UserFeedbackAllowed /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKCU\Software\Policies\Microsoft\Edge" /v BackgroundModeEnabled /t REG_DWORD /d 1 /f >nul 2>&1
-reg add "HKCU\Software\Policies\Microsoft\Edge" /v EdgeCollectionsEnabled /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKCU\Software\Policies\Microsoft\Edge" /v NetworkPredictionOptions /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKCU\Software\Policies\Microsoft\Edge" /v NewTabPagePrerenderEnabled /t REG_DWORD /d 1 /f >nul 2>&1
 
 reg add "HKCU\Software\Policies\Google\Chrome" /v QuicAllowed /t REG_DWORD /d 1 /f >nul 2>&1
 reg add "HKCU\Software\Policies\Google\Chrome" /v DnsOverHttpsMode /t REG_SZ /d automatic /f >nul 2>&1
 reg add "HKCU\Software\Policies\Google\Chrome" /v DnsOverHttpsTemplates /t REG_SZ /d "https://cloudflare-dns.com/dns-query" /f >nul 2>&1
 reg add "HKCU\Software\Policies\Google\Chrome" /v HardwareAccelerationModeEnabled /t REG_DWORD /d 1 /f >nul 2>&1
-reg add "HKCU\Software\Policies\Google\Chrome" /v BackgroundModeEnabled /t REG_DWORD /d 1 /f >nul 2>&1
 REM WINOPT_REG_END RBLK_9
 :REG_DONE_RBLK_9
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Navigateurs optimises%COLOR_RESET%
+call :SET_BROWSER_POLICIES setup
+if !errorlevel! EQU 0 (
+    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Optimisation des navigateurs demandee.%COLOR_RESET%
+) else (
+    echo %COLOR_YELLOW%[ATTENTION]%COLOR_RESET% %COLOR_WHITE%Strategies des navigateurs appliquees partiellement.%COLOR_RESET%
+)
 
 REM  1.10 - Desactivation du stockage reserve
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Desactivation du stockage reserve Windows...%COLOR_RESET%
@@ -2090,12 +2106,124 @@ exit /b 0
 :NETTOYER_NPI
 del /f /q "!NPI_DIR!\*.*" >nul 2>&1
 rmdir "!NPI_DIR!" >nul 2>&1
-set "NPI_EXE_SRC="
-set "NPI_PROFILE_SRC="
 set "NPI_DIR="
-set "NPI_VALID="
-set "NPI_CLI_SUPPORTED="
 exit /b 0
+
+:APPLIQUER_PROFIL_NPI
+setlocal
+set "NPI_MODE=%~1"
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Examen du profil de base NVIDIA...%COLOR_RESET%
+call :PREPARER_NPI ""
+powershell -NoProfile -Command "$ErrorActionPreference='Stop';try{$c=@([IO.File]::ReadAllLines($env:WINOPT_SELF_BACKUP_SOURCE)|Where-Object{$_.StartsWith('::NPIPS ')}|ForEach-Object{$_.Substring(8)});& ([scriptblock]::Create($c-join[Environment]::NewLine))}catch{Write-Host ('[ERREUR] NVIDIA : '+$_.Exception.GetBaseException().Message);exit 1}"
+set "NPI_RC=!errorlevel!"
+call :NETTOYER_NPI
+endlocal & exit /b %NPI_RC%
+
+::NPIPS $exe=Join-Path $env:NPI_DIR 'nvidiaProfileInspector.exe'
+::NPIPS $nip=Join-Path $env:NPI_DIR 'Kaylers_profile.nip'
+::NPIPS if ([version](Get-Item -LiteralPath $exe).VersionInfo.FileVersion -ne [version]'2.4.0.29'){throw 'Version ciblee de NVIDIA Profile Inspector : 2.4.0.29'}
+::NPIPS [xml]$xml=Get-Content -LiteralPath $nip -Raw
+::NPIPS $profiles=@($xml.SelectNodes('/ArrayOfProfile/Profile'))
+::NPIPS if($profiles.Count-ne 1-or$profiles[0].ProfileName-ne'Base Profile'){throw 'Profil de base introuvable'}
+::NPIPS $targets=@{}
+::NPIPS foreach($row in $profiles[0].SelectNodes('Settings/ProfileSetting')){
+::NPIPS     $id=[uint32]$row.SettingID
+::NPIPS     if($row.ValueType-ne'Dword'-or$targets.ContainsKey($id)){throw 'Type ou ID NVIDIA inattendu'}
+::NPIPS     $targets[$id]=[uint32]$row.SettingValue
+::NPIPS }
+::NPIPS $ultra=[uint32[]]@(390467,8102046,277041152)
+::NPIPS if($targets[$ultra[0]]-ne 2-or$targets[$ultra[1]]-ne 1-or$targets[$ultra[2]]-ne 1){throw 'Profil Ultra incomplet. Utilisez le fichier .nip de la meme version.'}
+::NPIPS function Test-LatencyConflict($custom,$receipt){
+::NPIPS     foreach($id in $ultra){
+::NPIPS         if(-not $custom.ContainsKey($id)-or$custom[$id]-eq$targets[$id]){continue}
+::NPIPS         if($id-eq 390467-and$custom[$id]-eq 1-and$receipt.GetValue([string]$id)-eq '1'){continue}
+::NPIPS         return $true
+::NPIPS     }
+::NPIPS     return $false
+::NPIPS }
+::NPIPS $assembly=[Reflection.Assembly]::LoadFrom($exe)
+::NPIPS $locator=$assembly.GetType('nspector.Common.DrsServiceLocator',$true)
+::NPIPS $svc=$locator.GetField('SettingService').GetValue($null)
+::NPIPS $base=$svc.GetType().BaseType
+::NPIPS $flags=[Reflection.BindingFlags]'Instance,NonPublic'
+::NPIPS $session=$base.GetMethod('DrsSession',$flags,$null,[type[]]@([Action[IntPtr]],[bool],[bool]),$null)
+::NPIPS $handle=$base.GetMethod('GetProfileHandle',$flags)
+::NPIPS $read=$base.GetMethod('GetProfileSettings',$flags)
+::NPIPS $store=$base.GetMethod('StoreDwordValue',$flags)
+::NPIPS $save=$base.GetMethod('SaveSettings',$flags)
+::NPIPS $receipt=[Microsoft.Win32.Registry]::LocalMachine.CreateSubKey('SOFTWARE\WindowsOptimizer\NvidiaBase')
+::NPIPS $pending=@{}
+::NPIPS $apply=[Action[IntPtr]]{
+::NPIPS     param([IntPtr]$h)
+::NPIPS     $profile=$handle.Invoke($svc,@($h,'Base Profile'))
+::NPIPS     if($profile-eq[IntPtr]::Zero){throw 'Profil de base absent du pilote'}
+::NPIPS     $custom=@{}
+::NPIPS     foreach($setting in $read.Invoke($svc,@($h,$profile))){
+::NPIPS         if($setting.isCurrentPredefined-eq 0-and$setting.settingLocation-eq'NVDRS_CURRENT_PROFILE_LOCATION'){$custom[[uint32]$setting.settingId]=$setting.currentValue.dwordValue}
+::NPIPS     }
+::NPIPS     if($env:NPI_MODE-eq'restore'){
+::NPIPS         foreach($id in $targets.Keys){
+::NPIPS             $saved=$receipt.GetValue([string]$id)
+::NPIPS             if($null-eq$saved){continue}
+::NPIPS             if($custom.ContainsKey($id)-and[string]$custom[$id]-eq$saved){$pending[$id]=$saved}
+::NPIPS             else{$receipt.DeleteValue([string]$id,$false)}
+::NPIPS         }
+::NPIPS         return
+::NPIPS     }
+::NPIPS     $keepLatency=Test-LatencyConflict $custom $receipt
+::NPIPS     if($keepLatency){Write-Host '[INFO] Mode faible latence personnalise conserve. Ultra non force.'}
+::NPIPS     $applied=0
+::NPIPS     $unsupported=0
+::NPIPS     foreach($id in ($targets.Keys|Sort-Object)){
+::NPIPS         if($id -in $ultra){
+::NPIPS             if($keepLatency -or ($custom.ContainsKey($id) -and $custom[$id] -eq $targets[$id])){continue}
+::NPIPS         }elseif($custom.ContainsKey($id)){continue}
+::NPIPS         try{
+::NPIPS             $null=$store.Invoke($svc,@($h,$profile,$id,$targets[$id]))
+::NPIPS             $pending[$id]=[string]$targets[$id]
+::NPIPS             $applied++
+::NPIPS         } catch {
+::NPIPS             if($id -in $ultra -or $_.Exception.GetBaseException().Status-ne'NVAPI_SETTING_NOT_FOUND'){throw}
+::NPIPS             $unsupported++
+::NPIPS         }
+::NPIPS     }
+::NPIPS     if($applied){$null=$save.Invoke($svc,@($h))}
+::NPIPS     Write-Host ('[FAIT] NVIDIA : {0} reglages enregistres, {1} personnalisations conservees, {2} reglages indisponibles.' -f $applied,($targets.Count-$applied-$unsupported),$unsupported)
+::NPIPS }
+::NPIPS try{
+::NPIPS     $null=$session.Invoke($svc,@($apply,$true,$false))
+::NPIPS     $actual=@{}
+::NPIPS     $verify=[Action[IntPtr]]{
+::NPIPS         param([IntPtr]$h)
+::NPIPS         $profile=$handle.Invoke($svc,@($h,'Base Profile'))
+::NPIPS         if($profile-eq[IntPtr]::Zero){throw 'Profil de base introuvable a la relecture'}
+::NPIPS         foreach($setting in $read.Invoke($svc,@($h,$profile))){
+::NPIPS             if($setting.isCurrentPredefined-eq 0-and$setting.settingLocation-eq'NVDRS_CURRENT_PROFILE_LOCATION'){$actual[[uint32]$setting.settingId]=$setting.currentValue.dwordValue}
+::NPIPS         }
+::NPIPS     }
+::NPIPS     $null=$session.Invoke($svc,@($verify,$true,$false))
+::NPIPS     $failed=0
+::NPIPS     foreach($id in $pending.Keys){
+::NPIPS         if(-not $actual.ContainsKey($id) -or [string]$actual[$id] -ne $pending[$id]){$failed++;continue}
+::NPIPS         if($env:NPI_MODE-eq'restore'){
+::NPIPS             $removed=$false
+::NPIPS             $null=$svc.ResetValue('Base Profile',$id,[ref]$removed)
+::NPIPS         }else{$receipt.SetValue([string]$id,$pending[$id],'String')}
+::NPIPS     }
+::NPIPS     if($env:NPI_MODE-eq'restore'-and$pending.Count){
+::NPIPS         $actual.Clear()
+::NPIPS         $null=$session.Invoke($svc,@($verify,$true,$false))
+::NPIPS         foreach($id in $pending.Keys){
+::NPIPS             if($actual.ContainsKey($id)){$failed++}else{$receipt.DeleteValue([string]$id,$false)}
+::NPIPS         }
+::NPIPS     }
+::NPIPS     if($failed){throw "Relecture NVIDIA non conforme pour $failed reglage(s)."}
+::NPIPS     if($env:NPI_MODE-eq'apply'){
+::NPIPS         $different=@($ultra|Where-Object{-not $actual.ContainsKey($_) -or $actual[$_] -ne $targets[$_]})
+::NPIPS         if(-not $different.Count){Write-Host '[OK] Faible latence Ultra verifiee dans le profil global NVIDIA.'}
+::NPIPS         elseif(-not (Test-LatencyConflict $actual $receipt)){throw 'Ultra non confirme par le pilote.'}
+::NPIPS     }
+::NPIPS }finally{$receipt.Dispose()}
 
 :OPTIMISATIONS_GPU
 cls
@@ -2220,79 +2348,16 @@ if "!PROFIL_USAGE!"=="0" (
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Reglage des priorites demande au pilote GPU.%COLOR_RESET%
 
 REM  4.8 - NVIDIA Profile Inspector
-if "!HAS_NVIDIA!"=="1" (
-    if "!PROFIL_USAGE!"=="0" (
-        echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Preparation du profil GPU NVIDIA...%COLOR_RESET%
-        echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Preparation de NVIDIA Profile Inspector et du profil...%COLOR_RESET%
-        call :PREPARER_NPI ""
-
-        set "NPI_VALID=1"
-        if exist "!NPI_DIR!\nvidiaProfileInspector.exe" (
-            for %%A in ("!NPI_DIR!\nvidiaProfileInspector.exe") do if %%~zA LSS 10000 set "NPI_VALID=0"
-        ) else (
-            set "NPI_VALID=0"
-        )
-
-        if exist "!NPI_DIR!\Kaylers_profile.nip" (
-            for %%A in ("!NPI_DIR!\Kaylers_profile.nip") do if %%~zA LSS 100 set "NPI_VALID=0"
-        ) else (
-            set "NPI_VALID=0"
-        )
-
-        set "NPI_CLI_SUPPORTED=0"
-        if "!NPI_VALID!"=="1" (
-            powershell -NoProfile -Command "try { $v=[version](Get-Item -LiteralPath (Join-Path $env:NPI_DIR 'nvidiaProfileInspector.exe')).VersionInfo.FileVersion; if($v.Major -eq 3 -and $v -lt [version]'3.0.1.10'){exit 1}; exit 0 } catch { exit 1 }" >nul 2>&1
-            if !errorlevel! EQU 0 set "NPI_CLI_SUPPORTED=1"
-        )
-
-        if "!NPI_VALID!"=="1" (
-            if "!NPI_CLI_SUPPORTED!"=="1" (
-                echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Application du profil NVIDIA optimise...%COLOR_RESET%
-                start /wait "" "!NPI_DIR!\nvidiaProfileInspector.exe" -silentImport "!NPI_DIR!\Kaylers_profile.nip" >nul 2>&1
-                if !errorlevel! EQU 0 (
-                    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Profil NVIDIA Profile Inspector applique avec succes%COLOR_RESET%
-                ) else (
-                    set "GPU_SECTION_ERROR=1"
-                    echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Profil NVIDIA non importe. Les autres reglages GPU restent appliques.%COLOR_RESET%
-                )
-            ) else (
-                set "GPU_SECTION_ERROR=1"
-                echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%NVIDIA Profile Inspector incompatible.%COLOR_RESET%
-                echo %COLOR_WHITE%L'import silencieux du profil est ignore.%COLOR_RESET%
-                echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Utilisez NVIDIA Profile Inspector 2.4.x, 3.0.1.10 ou plus recent.%COLOR_RESET%
-            )
-        ) else (
-            set "GPU_SECTION_ERROR=1"
-            echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Profil NVIDIA ignore : Fichiers absents ou invalides.%COLOR_RESET%
-        )
-
-        call :NETTOYER_NPI
-    ) else (
-        echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Preparation de la restauration du profil GPU...%COLOR_RESET%
-        call :PREPARER_NPI "restore_"
-        set "NPI_EXE_SRC=!NPI_DIR!\nvidiaProfileInspector.exe"
-        set "NPI_PROFILE_SRC=!NPI_DIR!\Kaylers_profile.nip"
-        set "NPI_VALID=1"
-        if not exist "!NPI_EXE_SRC!" set "NPI_VALID=0"
-        if not exist "!NPI_PROFILE_SRC!" set "NPI_VALID=0"
-        if exist "!NPI_EXE_SRC!" for %%A in ("!NPI_EXE_SRC!") do if %%~zA LSS 10000 set "NPI_VALID=0"
-        if exist "!NPI_PROFILE_SRC!" for %%A in ("!NPI_PROFILE_SRC!") do if %%~zA LSS 100 set "NPI_VALID=0"
-        if "!NPI_VALID!"=="1" (
-            powershell -NoProfile -ExecutionPolicy Bypass -Command "try { $a=[Reflection.Assembly]::LoadFrom($env:NPI_EXE_SRC); $t=$a.GetType('nspector.Common.DrsServiceLocator'); $svc=$t.GetField('SettingService',[Reflection.BindingFlags]'Public,NonPublic,Static').GetValue($null); [xml]$x=Get-Content -LiteralPath $env:NPI_PROFILE_SRC -Raw; $ids=@($x.SelectNodes('/ArrayOfProfile/Profile/Settings/ProfileSetting/SettingID') | ForEach-Object {[uint32]$_.InnerText} | Sort-Object -Unique); if(-not $svc -or $ids.Count -eq 0){exit 2}; foreach($id in $ids){$removed=$false; $svc.ResetValue('Base Profile',$id,[ref]$removed)}; exit 0 } catch { exit 1 }" >nul 2>&1
-            if !errorlevel! EQU 0 (
-                echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Reglages NVIDIA restaures aux valeurs du pilote%COLOR_RESET%
-            ) else (
-                set "GPU_SECTION_ERROR=1"
-                echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Reglages NVIDIA GAMING non restaures. Les autres reglages continuent.%COLOR_RESET%
-            )
-        ) else (
-            set "GPU_SECTION_ERROR=1"
-            echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Restauration NVIDIA ignoree : outil ou profil absent/invalide.%COLOR_RESET%
-        )
-        call :NETTOYER_NPI
-    )
-) else (
+if not "!HAS_NVIDIA!"=="1" (
     echo %COLOR_CYAN%[IGNORE]%COLOR_RESET% %COLOR_WHITE%NVIDIA Profile Inspector ignore. Aucun GPU NVIDIA detecte.%COLOR_RESET%
+) else if "!PROFIL_USAGE!!PROFIL_POWER!"=="00" (
+    call :APPLIQUER_PROFIL_NPI apply
+    if !errorlevel! NEQ 0 set "GPU_SECTION_ERROR=1"
+) else if "!PROFIL_USAGE!"=="1" (
+    call :APPLIQUER_PROFIL_NPI restore
+    if !errorlevel! NEQ 0 set "GPU_SECTION_ERROR=1"
+) else (
+    echo %COLOR_CYAN%[IGNORE]%COLOR_RESET% %COLOR_WHITE%Profil de base NVIDIA conserve. Voir la recuperation ciblee dans le README.%COLOR_RESET%
 )
 
 call :FINISH_ACTION "Reglages GPU"
@@ -3041,6 +3106,12 @@ if not "!AIO_MODE!"=="1" (
     call :SET_MEMORY_POWER_PROFILE
     if !errorlevel! NEQ 0 set "ENERGY_SECTION_RC=1"
 )
+if "!PROFIL_USAGE!!DETECTE_PORTABLE!"=="10" (
+    call :SET_BROWSER_POLICIES max
+) else (
+    call :SET_BROWSER_POLICIES eco
+)
+if !errorlevel! NEQ 0 set "ENERGY_SECTION_RC=1"
 call :FINISH_ACTION "Reglages d'energie Performance max"
 exit /b !ENERGY_SECTION_RC!
 
@@ -3247,6 +3318,8 @@ if not "!AIO_MODE!"=="1" (
     call :SET_MEMORY_POWER_PROFILE
     if !errorlevel! NEQ 0 set "ENERGY_SECTION_RC=1"
 )
+call :SET_BROWSER_POLICIES eco
+if !errorlevel! NEQ 0 set "ENERGY_SECTION_RC=1"
 call :FINISH_ACTION "Reglages d'energie Eco"
 exit /b !ENERGY_SECTION_RC!
 
@@ -5426,6 +5499,93 @@ if not "%~4"=="" echo %COLOR_WHITE%%~4%COLOR_RESET%
 set "STEP_ERRORS=0"
 set "STEP_TAG="
 exit /b 0
+
+:SET_BROWSER_POLICIES
+setlocal
+set "WINOPT_BROWSER_MODE=%~1"
+powershell -NoProfile -Command "$ErrorActionPreference='Stop';try{$c=@([IO.File]::ReadAllLines($env:WINOPT_SELF_BACKUP_SOURCE)|Where-Object{$_.StartsWith('::BROWSERPS ')}|ForEach-Object{$_.Substring(12)});& ([scriptblock]::Create($c-join[Environment]::NewLine))}catch{Write-Host ('[ERREUR] Strategies des navigateurs : '+$_.Exception.Message);exit 1}"
+endlocal & exit /b %errorlevel%
+
+::BROWSERPS $mode=$env:WINOPT_BROWSER_MODE
+::BROWSERPS $machine=[Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine','Registry64')
+::BROWSERPS $user=[Microsoft.Win32.RegistryKey]::OpenBaseKey('CurrentUser','Registry64')
+::BROWSERPS function Read-Policy($hive,$path,$name){
+::BROWSERPS     $key=$hive.OpenSubKey($path)
+::BROWSERPS     if(!$key){return}
+::BROWSERPS     try {
+::BROWSERPS         if($key.GetValueNames()-contains$name){
+::BROWSERPS             return @{Kind=$key.GetValueKind($name);Data=$key.GetValue($name,$null,'DoNotExpandEnvironmentNames')}
+::BROWSERPS         }
+::BROWSERPS     } finally {$key.Dispose()}
+::BROWSERPS }
+::BROWSERPS function Test-Policy($path,$name){
+::BROWSERPS     foreach($hive in @($machine,$user)){
+::BROWSERPS         if((Read-Policy $hive $path $name)-or(Read-Policy $hive ($path+'\Recommended') $name)){return $true}
+::BROWSERPS     }
+::BROWSERPS     return $false
+::BROWSERPS }
+::BROWSERPS function Set-Policy($hive,$path,$name){
+::BROWSERPS     $key=$hive.CreateSubKey($path)
+::BROWSERPS     try {$key.SetValue($name,0,'DWord')} finally {$key.Dispose()}
+::BROWSERPS }
+::BROWSERPS $edge='SOFTWARE\Policies\Microsoft\Edge'
+::BROWSERPS $chrome='SOFTWARE\Policies\Google\Chrome'
+::BROWSERPS $receipt='SOFTWARE\WindowsOptimizer\BrowserEnergy'
+::BROWSERPS $lock=[Threading.Mutex]::new($false,'Global\WindowsOptimizer.BrowserPolicies')
+::BROWSERPS $locked=$false
+::BROWSERPS try {
+::BROWSERPS     try {$locked=$lock.WaitOne(10000)} catch [Threading.AbandonedMutexException] {$locked=$true}
+::BROWSERPS     if(!$locked){throw 'Autre modification des strategies en cours'}
+::BROWSERPS     if($mode-eq'setup'){
+::BROWSERPS         foreach($path in $edge,$chrome){
+::BROWSERPS             if(!(Test-Policy $path 'NetworkPredictionOptions')){Set-Policy $user $path 'NetworkPredictionOptions'}
+::BROWSERPS         }
+::BROWSERPS         return
+::BROWSERPS     }
+::BROWSERPS     if($mode-notin @('max','eco')){throw 'Profil energie inconnu'}
+::BROWSERPS     $groups=@(
+::BROWSERPS         @{Browser='Edge';Path=$edge;Names=@('SleepingTabsEnabled')},
+::BROWSERPS         @{Browser='Edge';Path=$edge;Names=@('EfficiencyModeEnabled','BatterySaverModeAvailability');Related=@('EfficiencyMode','EfficiencyModeOnPowerEnabled')},
+::BROWSERPS         @{Browser='Chrome';Path=$chrome;Names=@('HighEfficiencyModeEnabled')},
+::BROWSERPS         @{Browser='Chrome';Path=$chrome;Names=@('BatterySaverModeAvailability')}
+::BROWSERPS     )
+::BROWSERPS     foreach($group in $groups){
+::BROWSERPS         $path=$group.Path
+::BROWSERPS         $stamp=$receipt+'\'+$group.Browser
+::BROWSERPS         if($mode-eq'max'){
+::BROWSERPS             $blocked=$false
+::BROWSERPS             foreach($name in ($group.Names+$group.Related)){
+::BROWSERPS                 if($name-and(Test-Policy $path $name)){$blocked=$true;break}
+::BROWSERPS             }
+::BROWSERPS             if($blocked){continue}
+::BROWSERPS             foreach($name in $group.Names){
+::BROWSERPS                 Set-Policy $machine $stamp $name
+::BROWSERPS                 try{Set-Policy $machine $path $name}catch{
+::BROWSERPS                     $k=$machine.OpenSubKey($stamp,$true)
+::BROWSERPS                     if($k){try{$k.DeleteValue($name,$false)}finally{$k.Dispose()}}
+::BROWSERPS                     throw
+::BROWSERPS                 }
+::BROWSERPS             }
+::BROWSERPS             continue
+::BROWSERPS         }
+::BROWSERPS         foreach($name in $group.Names){
+::BROWSERPS             $owned=Read-Policy $machine $stamp $name
+::BROWSERPS             if(!$owned-or$owned.Kind-ne'DWord'-or$owned.Data-ne 0){continue}
+::BROWSERPS             $value=Read-Policy $machine $path $name
+::BROWSERPS             if($value-and$value.Kind-eq'DWord'-and$value.Data-eq 0){
+::BROWSERPS                 $key=$machine.OpenSubKey($path,$true)
+::BROWSERPS                 if($key){try {$key.DeleteValue($name,$false)} finally {$key.Dispose()}}
+::BROWSERPS             }
+::BROWSERPS             $key=$machine.OpenSubKey($stamp,$true)
+::BROWSERPS             if($key){try {$key.DeleteValue($name,$false)} finally {$key.Dispose()}}
+::BROWSERPS         }
+::BROWSERPS     }
+::BROWSERPS } finally {
+::BROWSERPS     if($locked){$lock.ReleaseMutex()}
+::BROWSERPS     $lock.Dispose()
+::BROWSERPS     $machine.Dispose()
+::BROWSERPS     $user.Dispose()
+::BROWSERPS }
 
 :SET_UI_ANIMATIONS
 powershell -NoProfile -Command "$s=Add-Type -PassThru -Name U -Namespace W -MemberDefinition '[DllImport(\"user32.dll\")] public static extern bool SystemParametersInfo(uint a,uint b,IntPtr c,uint d);'; $f=0; foreach($a in 0x1003,0x1005,0x1007,0x1013,0x1015,0x1017,0x1043){ if(-not $s::SystemParametersInfo($a,0,[IntPtr]%~1,3)){$f=1} }; exit $f" >nul 2>&1
