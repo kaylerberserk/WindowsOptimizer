@@ -6,13 +6,17 @@ set "WINOPT_SELF=%~f0"
 set "WINOPT_SELF_BACKUP_SOURCE=%~f0"
 
 set "WINOPT_PS_MISSING=0"
-where powershell >nul 2>&1
-if errorlevel 1 set "WINOPT_PS_MISSING=1"
+set "WINOPT_PS_EXE=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
+if not exist "%WINOPT_PS_EXE%" (
+    set "WINOPT_PS_EXE=powershell.exe"
+    where powershell.exe >nul 2>&1
+    if errorlevel 1 set "WINOPT_PS_MISSING=1"
+)
 if "%WINOPT_PS_MISSING%"=="1" echo [ERREUR] PowerShell est introuvable. Le script ne peut pas continuer.
 if "%WINOPT_PS_MISSING%"=="1" pause
 if "%WINOPT_PS_MISSING%"=="1" exit /b 1
 
-powershell -NoProfile -Command "try{$s=[Text.Encoding]::GetEncoding(28591).GetString([IO.File]::ReadAllBytes($env:WINOPT_SELF));if($s-match'[\x00\x80-\xFF]'){exit 44};if($s-match'(?<!\r)\n|\r(?!\n)'){exit 42};exit 0}catch{exit 43}" >nul 2>&1
+"%WINOPT_PS_EXE%" -NoProfile -Command "try{$s=[Text.Encoding]::GetEncoding(28591).GetString([IO.File]::ReadAllBytes($env:WINOPT_SELF));if($s-match'[\x00\x80-\xFF]'){exit 44};if($s-match'(?<!\r)\n|\r(?!\n)'){exit 42};exit 0}catch{exit 43}" >nul 2>&1
 set "WINOPT_FORMAT_RC=%errorlevel%"
 if "%WINOPT_FORMAT_RC%"=="43" echo [ERREUR] Impossible de lire ou verifier le format du script.
 if "%WINOPT_FORMAT_RC%"=="43" pause
@@ -124,7 +128,7 @@ call :PROGRESS_BAR %LOAD_STEP% %LOAD_TOTAL% "Verification de PowerShell"
 
 set /a "LOAD_STEP+=1"
 call :PROGRESS_BAR %LOAD_STEP% %LOAD_TOTAL% "Verification de la connexion Internet"
-call :REFRESH_INTERNET_STATUS
+if defined WINOPT_PS_PIPE (set "HAS_INTERNET=pending") else call :REFRESH_INTERNET_STATUS
 
 set /a "LOAD_STEP+=1"
 call :PROGRESS_BAR %LOAD_STEP% %LOAD_TOTAL% "Analyse des composants systeme"
@@ -168,11 +172,9 @@ set /a "PFILL=PCALC*20/100" 2>nul
 if !PFILL! GTR 20 set PFILL=20
 if !PFILL! LSS 0 set PFILL=0
 
-set "PBAR="
-for /l %%i in (1,1,20) do (
-    if %%i LEQ !PFILL! set "PBAR=!PBAR!#"
-    if %%i GTR !PFILL! set "PBAR=!PBAR!."
-)
+set "PBAR=####################...................."
+set /a "PSTART=20-PFILL"
+set "PBAR=!PBAR:~%PSTART%,20!"
 
 <nul set /p ="!ESC![2K!ESC![1G!COLOR_CYAN![!PBAR!] !COLOR_YELLOW!!PCALC!%% !COLOR_CYAN!!PCURRENT!/!PTOTAL! !COLOR_WHITE!!PDESC!!COLOR_RESET!"
 endlocal
@@ -281,8 +283,7 @@ echo %COLOR_YELLOW%[M]%COLOR_RESET% %COLOR_CYAN%Retour au menu precedent%COLOR_R
 echo.
 echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Les reglages GPU, entrees et reseau suivent ce choix.%COLOR_RESET%
 echo.
-<nul set /p ="%STYLE_BOLD%%COLOR_YELLOW%Choisissez votre usage [1=Gaming / 2=Normal / M=Retour] : %COLOR_RESET%"
-call :AZCHOICE 12M
+call :AZCHOICE 12M "%STYLE_BOLD%%COLOR_YELLOW%Choisissez votre usage [1=Gaming / 2=Normal / M=Retour] : %COLOR_RESET%"
 if !errorlevel! LSS 1 (
     set "PROFILE_PROMPT="
     exit /b 1
@@ -320,8 +321,7 @@ echo.
 echo %COLOR_WHITE%Eco utilise le plan Equilibre, aussi adapte a un PC fixe.%COLOR_RESET%
 echo %COLOR_WHITE%Performance max modifie l'energie et les pilotes ; gain non garanti.%COLOR_RESET%
 echo.
-<nul set /p ="%STYLE_BOLD%%COLOR_YELLOW%Choisissez l'energie [1=Eco / 2=Performance max / M=Retour] : %COLOR_RESET%"
-call :AZCHOICE 12M
+call :AZCHOICE 12M "%STYLE_BOLD%%COLOR_YELLOW%Choisissez l'energie [1=Eco / 2=Performance max / M=Retour] : %COLOR_RESET%"
 if !errorlevel! LSS 1 (
     set "PROFILE_PROMPT="
     exit /b 1
@@ -346,8 +346,7 @@ if /i not "!PROFILE_PROMPT!"=="POWER" if "!IS_GAMING_ECO!"=="1" (
     echo %COLOR_WHITE%    Les optimisations de latence restent actives et reduiront l'autonomie.%COLOR_RESET%
     echo %COLOR_WHITE%    Si l'autonomie est prioritaire, preferez NORMAL + ECO.%COLOR_RESET%
     echo.
-    <nul set /p ="%STYLE_BOLD%%COLOR_YELLOW%Continuer quand meme ? [O/N] : %COLOR_RESET%"
-    call :AZCHOICE ON
+    call :AZCHOICE ON "%STYLE_BOLD%%COLOR_YELLOW%Continuer quand meme ? [O/N] : %COLOR_RESET%"
     if !errorlevel! NEQ 1 (
         set "PROFILE_PROMPT="
         exit /b 1
@@ -371,19 +370,6 @@ if !errorlevel! EQU 0 (
     if !errorlevel! EQU 0 set "HAS_INTERNET=1"
     exit /b
 )
-if defined WINOPT_STARTUP_NET_PENDING (
-    set "WINOPT_STARTUP_NET_PENDING="
-    if defined WINOPT_PS_PIPE (
-        call :PS_AWAIT NET_INIT
-        if !errorlevel! EQU 0 set "HAS_INTERNET=1"
-        exit /b
-    )
-)
-if defined WINOPT_PS_PIPE (
-    call :PS_CALL CHECK_INTERNET
-    if !errorlevel! EQU 0 set "HAS_INTERNET=1"
-    exit /b
-)
 ping -n 1 -w 1000 1.1.1.1 2>nul | findstr /c:"TTL=" >nul
 if !errorlevel! EQU 0 (
     set "HAS_INTERNET=1"
@@ -397,8 +383,7 @@ exit /b
 if "!AIO_MODE!"=="1" exit /b 0
 if "!SKIP_PAUSE!"=="1" exit /b 0
 echo.
-<nul set /p ="%STYLE_BOLD%%COLOR_YELLOW%Voulez-vous redemarrer maintenant ? [O/N] : %COLOR_RESET%"
-call :AZCHOICE ON
+call :AZCHOICE ON "%STYLE_BOLD%%COLOR_YELLOW%Voulez-vous redemarrer maintenant ? [O/N] : %COLOR_RESET%"
 if !errorlevel! NEQ 1 exit /b 0
 shutdown /r /t 10 /c "Redemarrage demande par WindowsOptimizer"
 if !errorlevel! EQU 0 (
@@ -421,8 +406,7 @@ call :PROMPT_MANUAL_REBOOT
 exit /b
 
 :ASK_CONFIRM
-<nul set /p ="%~1"
-call :AZCHOICE ON
+call :AZCHOICE ON "%~1"
 if !errorlevel! NEQ 1 exit /b 1
 exit /b 0
 
@@ -434,8 +418,7 @@ exit /b 0
 
 :COMMON_YES_NO
 set "%~2=0"
-<nul set /p ="%~1"
-call :AZCHOICE ONM
+call :AZCHOICE ONM "%~1"
 set "COMMON_CHOICE=!errorlevel!"
 if "!COMMON_CHOICE!"=="3" (
     set "COMMON_CHOICE="
@@ -479,12 +462,12 @@ echo %COLOR_YELLOW%[M]%COLOR_RESET% %COLOR_CYAN%Retour au menu %~1%COLOR_RESET%
 echo.
 echo %COLOR_CYAN%===============================================================================%COLOR_RESET%
 echo.
-<nul set /p ="%STYLE_BOLD%%COLOR_YELLOW%%~2%COLOR_RESET%"
-call :AZCHOICE %~3
+call :AZCHOICE %~3 "%STYLE_BOLD%%COLOR_YELLOW%%~2%COLOR_RESET%"
 exit /b !errorlevel!
 
 :AZCHOICE
-choice /c %~1 /n
+choice /c %~1 /n /m "%~2"
+if not errorlevel 1 exit 255
 if errorlevel 250 (
     echo.
     echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Saisie clavier indisponible : arret du script.%COLOR_RESET%
@@ -505,7 +488,11 @@ if "%DETECTE_PORTABLE%"=="1" (
 ) else (
     echo %STYLE_BOLD%%COLOR_WHITE%RAM     : %COLOR_CYAN%%HW_RAM% Go - PC fixe%COLOR_RESET%
 )
-if "%HAS_INTERNET%"=="1" (
+if defined WINOPT_PS_PIPE if exist "!WINOPT_PS_DIR!\online" set "HAS_INTERNET=1"
+if defined WINOPT_PS_PIPE if exist "!WINOPT_PS_DIR!\offline" set "HAS_INTERNET=0"
+if "%HAS_INTERNET%"=="pending" (
+    echo %STYLE_BOLD%%COLOR_WHITE%Internet: %COLOR_CYAN%Verification en cours%COLOR_RESET%
+) else if "%HAS_INTERNET%"=="1" (
     echo %STYLE_BOLD%%COLOR_WHITE%Internet: %COLOR_GREEN%Connecte%COLOR_RESET%
 ) else (
     echo %STYLE_BOLD%%COLOR_WHITE%Internet: %COLOR_YELLOW%Hors ligne ou connexion filtree%COLOR_RESET%
@@ -530,8 +517,7 @@ echo %COLOR_YELLOW%[W]%COLOR_RESET% %COLOR_MAGENTA%Activation Windows et Office 
 echo %COLOR_YELLOW%[T]%COLOR_RESET% %COLOR_MAGENTA%WinUtil, utilitaire Windows de Chris Titus Tech%COLOR_RESET%
 echo %COLOR_YELLOW%[Q]%COLOR_RESET% %STYLE_BOLD%%COLOR_RED%Quitter le script%COLOR_RESET%
 echo.
-<nul set /p ="%STYLE_BOLD%%COLOR_YELLOW%Choisissez une option [1-8, O, N, R, G, W, T, Q] : %COLOR_RESET%"
-call :AZCHOICE 12345678ONRGWTQ
+call :AZCHOICE 12345678ONRGWTQ "%STYLE_BOLD%%COLOR_YELLOW%Choisissez une option [1-8, O, N, R, G, W, T, Q] : %COLOR_RESET%"
 
 if !errorlevel! EQU 15 goto :END_SCRIPT
 if !errorlevel! EQU 14 goto :OUTIL_CHRIS_TITUS
@@ -725,8 +711,7 @@ echo Compte personnel cible - celui de l'administrateur si l'UAC en utilise un :
 whoami
 echo Des sauvegardes de plusieurs comptes peuvent se contredire.
 echo.
-<nul set /p ="%COLOR_YELLOW%[O]%COLOR_RESET% %COLOR_GREEN%Appliquer%COLOR_RESET% / %COLOR_YELLOW%[P]%COLOR_RESET% %COLOR_CYAN%Personnaliser%COLOR_RESET% / %COLOR_YELLOW%[N]%COLOR_RESET% Annuler / %COLOR_YELLOW%[M]%COLOR_RESET% Retour : "
-call :AZCHOICE OPNM
+call :AZCHOICE OPNM "%COLOR_YELLOW%[O]%COLOR_RESET% %COLOR_GREEN%Appliquer%COLOR_RESET% / %COLOR_YELLOW%[P]%COLOR_RESET% %COLOR_CYAN%Personnaliser%COLOR_RESET% / %COLOR_YELLOW%[N]%COLOR_RESET% Annuler / %COLOR_YELLOW%[M]%COLOR_RESET% Retour : "
 if !errorlevel! EQU 2 goto :PERSONNALISER_RECOMMANDE
 if !errorlevel! NEQ 1 goto :MENU_PRINCIPAL
 set "WINOPT_SAFE_GROUPS="
@@ -879,7 +864,7 @@ endlocal & exit /b %errorlevel%
 setlocal DisableDelayedExpansion
 set "WINOPT_SAFE_ACTION=%~1"
 set "WINOPT_SAFE_SOURCE=%~f0"
-powershell -NoProfile -Command "$ErrorActionPreference='Stop';try{$c=@([IO.File]::ReadAllLines($env:WINOPT_SAFE_SOURCE)|Where-Object{$_.StartsWith('::SAFEPS ')}|ForEach-Object{$_.Substring(9)});if($c.Count-lt 50){throw 'Helper incomplet'};& ([scriptblock]::Create($c-join[Environment]::NewLine))}catch{Write-Host ('[ERREUR] '+$_.Exception.Message);exit 1}"
+powershell -NoProfile -Command "$ErrorActionPreference='Stop';try{$c=@(foreach($line in [IO.File]::ReadAllLines($env:WINOPT_SAFE_SOURCE)){if($line.StartsWith('::SAFEPS ')){$line.Substring(9)}});if($c.Count-lt 50){throw 'Helper incomplet'};& ([scriptblock]::Create($c-join[Environment]::NewLine))}catch{Write-Host ('[ERREUR] '+$_.Exception.Message);exit 1}"
 endlocal & exit /b %errorlevel%
 
 ::SAFEPS $ErrorActionPreference='Stop'
@@ -1181,8 +1166,7 @@ echo %COLOR_CYAN% [R] REVOIR%COLOR_RESET%  - Recommencer les cinq questions
 echo %COLOR_YELLOW% [M] ANNULER%COLOR_RESET% - Retourner au menu principal
 echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
 echo.
-<nul set /p ="%STYLE_BOLD%%COLOR_YELLOW% Votre choix [O/R/M] : %COLOR_RESET%"
-call :AZCHOICE ORM
+call :AZCHOICE ORM "%STYLE_BOLD%%COLOR_YELLOW% Votre choix [O/R/M] : %COLOR_RESET%"
 if !errorlevel! EQU 3 goto :MENU_PRINCIPAL
 if !errorlevel! EQU 2 goto :TOUT_OPTIMISER_QUESTIONS
 if !errorlevel! NEQ 1 goto :MENU_PRINCIPAL
@@ -1206,7 +1190,6 @@ set "AIO_POWER_PRESELECTED=1"
 set "AIO_TRIM_IN_PSHOST="
 set "AIO_BG_JOBS=0"
 if defined WINOPT_PS_PIPE (
-    set "AIO_TRIM_IN_PSHOST=1"
     set "RAM_GB=0"
     for /f "delims=0123456789" %%X in ("x!HW_RAM!") do if "%%X"=="x" if defined HW_RAM set "RAM_GB=!HW_RAM!"
     set "HOSTS=%SystemRoot%\System32\drivers\etc\hosts"
@@ -1219,6 +1202,7 @@ if defined WINOPT_PS_PIPE (
         call :PS_ASYNC STR_ALL AIO_STR_ALL
     )
     call :PS_ASYNC TRIM TRIM_VOLUMES
+    if !errorlevel! EQU 0 set "AIO_TRIM_IN_PSHOST=1"
     call :PS_ASYNC RESV RESV_STORAGE
     set "AIO_BG_JOBS=1"
 )
@@ -1403,8 +1387,7 @@ echo %COLOR_CYAN%===============================================================
 echo.
 echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Un redemarrage est recommande pour finaliser les reglages.%COLOR_RESET%
 echo.
-<nul set /p ="%STYLE_BOLD%%COLOR_YELLOW%Voulez-vous redemarrer maintenant ? [O/N] : %COLOR_RESET%"
-call :AZCHOICE ON
+call :AZCHOICE ON "%STYLE_BOLD%%COLOR_YELLOW%Voulez-vous redemarrer maintenant ? [O/N] : %COLOR_RESET%"
 if !errorlevel! EQU 1 (
     shutdown /r /t 3 /c "Redemarrage demande par WindowsOptimizer"
     if !errorlevel! EQU 0 (
@@ -1998,9 +1981,11 @@ call :FINISH_ACTION "Reglages disques"
 exit /b 0
 
 :TRIM_SSD_VOLUMES
-fsutil behavior set disabledeletenotify 0 >nul 2>&1
-fsutil behavior set disabledeletenotify refs 0 >nul 2>&1
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$c=@([IO.File]::ReadAllLines($env:WINOPT_SELF_BACKUP_SOURCE)|Where-Object{$_.StartsWith('::TRIMPS ')}|ForEach-Object{$_.Substring(9)});if($c[-1] -ne 'exit 0'){exit 1};& ([scriptblock]::Create($c-join[Environment]::NewLine))" >nul 2>&1
+if "%~1"=="worker" (
+    fsutil behavior set disabledeletenotify 0 >nul 2>&1
+    fsutil behavior set disabledeletenotify refs 0 >nul 2>&1
+)
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$c=@(foreach($line in [IO.File]::ReadAllLines($env:WINOPT_SELF_BACKUP_SOURCE)){if($line.StartsWith('::TRIMPS ')){$line.Substring(9)}});if($c[-1] -ne 'exit 0'){exit 1};& ([scriptblock]::Create($c-join[Environment]::NewLine))" >nul 2>&1
 exit /b !errorlevel!
 
 :SHOW_TRIM_RESULT
@@ -3447,8 +3432,7 @@ echo.
 echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
 echo.
 echo %STYLE_BOLD%%COLOR_YELLOW%Appliquer malgre la protection reduite ?%COLOR_RESET%
-<nul set /p ="%STYLE_BOLD%%COLOR_YELLOW%Votre choix [O=Appliquer / N=Annuler] : %COLOR_RESET%"
-call :AZCHOICE ON
+call :AZCHOICE ON "%STYLE_BOLD%%COLOR_YELLOW%Votre choix [O=Appliquer / N=Annuler] : %COLOR_RESET%"
 if !errorlevel! NEQ 1 goto :TOGGLE_PROTECTIONS_NOYAU
 
 set "SKIP_PAUSE_TMP=!SKIP_PAUSE!"
@@ -4283,8 +4267,7 @@ echo %COLOR_RED%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%OneDrive et son dossie
 echo %COLOR_RED%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Les fichiers locaux non synchronises peuvent etre perdus.%COLOR_RESET%
 echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Sauvegardez vos fichiers importants avant de continuer.%COLOR_RESET%
 echo.
-<nul set /p ="%STYLE_BOLD%%COLOR_YELLOW%Desinstaller completement OneDrive ? [O=Desinstaller / N=Annuler] : %COLOR_RESET%"
-call :AZCHOICE ON
+call :AZCHOICE ON "%STYLE_BOLD%%COLOR_YELLOW%Desinstaller completement OneDrive ? [O=Desinstaller / N=Annuler] : %COLOR_RESET%"
 if !errorlevel! NEQ 1 goto :MENU_GESTION_WINDOWS
 
 call :SCREEN_HEADER " EXECUTION DESINSTALLATION COMPLETE DE ONEDRIVE"
@@ -4410,8 +4393,7 @@ echo %COLOR_RED%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Recherche, Widgets, Me
 echo %COLOR_WHITE%peuvent avoir besoin de Microsoft Edge.%COLOR_RESET%
 echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Windows Update peut reinstaller Edge.%COLOR_RESET%
 echo.
-<nul set /p ="%STYLE_BOLD%%COLOR_YELLOW%Desinstaller completement Microsoft Edge ? [O=Desinstaller / N=Annuler] : %COLOR_RESET%"
-call :AZCHOICE ON
+call :AZCHOICE ON "%STYLE_BOLD%%COLOR_YELLOW%Desinstaller completement Microsoft Edge ? [O=Desinstaller / N=Annuler] : %COLOR_RESET%"
 if !errorlevel! NEQ 1 goto :MENU_GESTION_WINDOWS
 echo.
 echo %COLOR_CYAN%===============================================================================%COLOR_RESET%
@@ -4433,8 +4415,7 @@ echo %COLOR_WHITE%- Mots de passe sauvegardes%COLOR_RESET%
 echo %COLOR_WHITE%- Extensions et themes%COLOR_RESET%
 echo %COLOR_WHITE%- Parametres et preferences%COLOR_RESET%
 echo.
-<nul set /p ="%STYLE_BOLD%%COLOR_YELLOW%[O] OUI : Supprimer les donnees Edge   [N] NON : Conserver les donnees : %COLOR_RESET%"
-call :AZCHOICE ON
+call :AZCHOICE ON "%STYLE_BOLD%%COLOR_YELLOW%[O] OUI : Supprimer les donnees Edge   [N] NON : Conserver les donnees : %COLOR_RESET%"
 if !errorlevel! NEQ 1 (
     set "SUPPR_DATA=0"
     echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Donnees Edge conservees pour une reinstallation.%COLOR_RESET%
@@ -4643,8 +4624,7 @@ echo %COLOR_RED%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Fichiers temporaires, 
 echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Documents, Images, Videos et donnees de recuperation sont conserves.%COLOR_RESET%
 echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Windows.old fera l'objet d'une confirmation separee.%COLOR_RESET%
 echo.
-<nul set /p ="%COLOR_YELLOW%Lancer ce nettoyage maintenant ? [O=Lancer / N=Annuler] : %COLOR_RESET%"
-call :AZCHOICE ON
+call :AZCHOICE ON "%COLOR_YELLOW%Lancer ce nettoyage maintenant ? [O=Lancer / N=Annuler] : %COLOR_RESET%"
 if !errorlevel! NEQ 1 goto :MENU_PRINCIPAL
 
 call :SCREEN_HEADER " NETTOYAGE AVANCE WINDOWS"
@@ -4654,11 +4634,10 @@ set /a "CLEAN_STEP=0"
 set /a "CLEAN_WARNINGS=0"
 
 call :CLEAN_PROGRESS "Fichiers temporaires utilisateur"
-powershell -NoProfile -Command "$ErrorActionPreference='SilentlyContinue';$self=[IO.Path]::GetFullPath($env:WINOPT_SELF_BACKUP_SOURCE);Get-ChildItem -LiteralPath $env:TEMP -Force|Where-Object{$p=[IO.Path]::GetFullPath($_.FullName);$p-ne$self-and-not $self.StartsWith($p+'\',[StringComparison]::OrdinalIgnoreCase)}|Remove-Item -Recurse -Force -ErrorAction SilentlyContinue;exit 0" >nul 2>&1
+call :CLEAN_TEMP "%TEMP%"
 
 call :CLEAN_PROGRESS "Fichiers temporaires Windows"
-del /s /q /f "%SystemRoot%\Temp\*.*" >nul 2>&1
-for /d %%d in ("%SystemRoot%\Temp\*") do rd /s /q "%%d" >nul 2>&1
+if /i not "%TEMP%"=="%SystemRoot%\Temp" call :CLEAN_TEMP "%SystemRoot%\Temp"
 if exist "%SystemRoot%\Servicing\LC\*.tmp" del /s /q /f "%SystemRoot%\Servicing\LC\*.tmp" >nul 2>&1
 
 call :CLEAN_PROGRESS "Logs systeme"
@@ -4876,7 +4855,14 @@ set "CLEAN_WARNINGS="
 goto :MENU_PRINCIPAL
 
 
+:CLEAN_TEMP
+set "WINOPT_CLEAN_ROOT=%~1"
+powershell -NoProfile -Command "$ErrorActionPreference='SilentlyContinue';$keep=@($env:WINOPT_SELF_BACKUP_SOURCE,$env:WINOPT_PS_DIR)|Where-Object{$_}|ForEach-Object{[IO.Path]::GetFullPath($_)};Get-ChildItem -LiteralPath $env:WINOPT_CLEAN_ROOT -Force|Where-Object{$p=$_.FullName;$_.Name -notlike 'winopt_ps_*' -and -not ($keep|Where-Object{$_ -eq $p -or $_.StartsWith($p+'\',[StringComparison]::OrdinalIgnoreCase)})}|Remove-Item -Recurse -Force -ErrorAction SilentlyContinue" >nul 2>&1
+set "WINOPT_CLEAN_ROOT="
+exit /b
+
 :START_AIO_RUNTIMES
+set "AIO_RUNTIME_JOB="
 set "AIO_RUNTIME_LOG="
 set "AIO_RUNTIME_PID="
 if defined WINOPT_PS_PIPE (
@@ -4941,7 +4927,7 @@ set "AIO_RUNTIME_RESULT="
 exit /b 1
 
 :AIO_RUNTIME_FALLBACK_DONE
-if exist "%AIO_RUNTIME_JOB%\" rd /s /q "%AIO_RUNTIME_JOB%" >nul 2>&1
+if defined AIO_RUNTIME_JOB if exist "%AIO_RUNTIME_JOB%\" rd /s /q "%AIO_RUNTIME_JOB%" >nul 2>&1
 set "AIO_RUNTIME_JOB="
 set "AIO_RUNTIME_SCRIPT="
 if "!AIO_RUNTIME_FALLBACK_RC!"=="0" (
@@ -4957,7 +4943,7 @@ set "SKIP_PAUSE=1"
 call :INSTALLER_VISUAL_REDIST
 set "AIO_RUNTIME_RESULT=!errorlevel!"
 if not "!AIO_TRIM_IN_PSHOST!"=="1" (
-    call :TRIM_SSD_VOLUMES
+    call :TRIM_SSD_VOLUMES worker
     >"%AIO_RUNTIME_JOB%\trim.txt" echo !errorlevel!
 )
 >"%AIO_RUNTIME_JOB%\result.txt" echo !AIO_RUNTIME_RESULT!
@@ -4983,7 +4969,6 @@ if "%VCINSTALLED_COUNT%"=="2" (
     set "VC2015X86="
     set "VC2015X64="
     set "VCINSTALLED_COUNT="
-    if "!SKIP_PAUSE!"=="0" ping -n 3 127.0.0.1 >nul
     goto :INSTALLER_DIRECTX_SECTION
 )
 
@@ -5030,7 +5015,6 @@ if "%VCINSTALL%:%VC_SECTION_RESULT%"=="2:0" (
     set "VC_SECTION_RESULT=1"
     echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Verification : %VCINSTALL%/2 presentes ; installation non validee.%COLOR_RESET%
 )
-if "!SKIP_PAUSE!"=="0" ping -n 4 127.0.0.1 >nul
 
 if exist "%VCREDIST_DIR%" rd /s /q "%VCREDIST_DIR%" >nul 2>&1
 set "VC_STEP="
@@ -5045,7 +5029,6 @@ set "VC_EXIT="
 goto :INSTALLER_DIRECTX_SECTION
 
 :INSTALLER_DIRECTX_SECTION
-cls
 echo.
 echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
 echo %STYLE_BOLD%%COLOR_WHITE% INSTALLATION DE DIRECTX RUNTIME JUNE 2010%COLOR_RESET%
@@ -5203,8 +5186,7 @@ echo %COLOR_WHITE%Mixed Reality, Feedback et Forfaits mobiles.%COLOR_RESET%
 echo %COLOR_GREEN%[CONSERVES]%COLOR_RESET% %COLOR_WHITE%Courrier, Meteo, Musique, Video,%COLOR_RESET%
 echo %COLOR_WHITE%Calculatrice, Store, Photos et Notes.%COLOR_RESET%
 echo.
-<nul set /p ="%COLOR_YELLOW%Desinstaller cette liste d'applications ? [O=Desinstaller / N=Annuler] : %COLOR_RESET%"
-call :AZCHOICE ON
+call :AZCHOICE ON "%COLOR_YELLOW%Desinstaller cette liste d'applications ? [O=Desinstaller / N=Annuler] : %COLOR_RESET%"
 if !errorlevel! NEQ 1 goto :SUPPRIMER_BLOATWARES
 
 call :SCREEN_HEADER " EXECUTION - SUPPRESSION DES APPLICATIONS PREINSTALLEES"
@@ -5253,7 +5235,6 @@ echo %COLOR_GREEN%[TERMINE]%COLOR_RESET% %COLOR_WHITE%Merci d'avoir utilise le s
 echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Si un reglage le demande, redemarrez pour le prendre en compte.%COLOR_RESET%
 echo.
 echo %COLOR_CYAN%===============================================================================%COLOR_RESET%
-ping -n 4 127.0.0.1 >nul
 exit /b 0
 
 
@@ -5314,7 +5295,7 @@ exit /b 0
 :RESTORE_SECURITY_REGISTRY
 setlocal DisableDelayedExpansion
 set "WINOPT_SECURITY_SOURCE=%~f0"
-powershell -NoProfile -Command "$ErrorActionPreference='Stop';try{$c=@([IO.File]::ReadAllLines($env:WINOPT_SECURITY_SOURCE)|Where-Object{$_.StartsWith('::SECREGPS ')}|ForEach-Object{$_.Substring(11)});if($c.Count-lt 30){throw 'Helper incomplet'};& ([scriptblock]::Create($c-join[Environment]::NewLine))}catch{Write-Host ('[ERREUR] '+$_.Exception.Message);exit 1}"
+powershell -NoProfile -Command "$ErrorActionPreference='Stop';try{$c=@(foreach($line in [IO.File]::ReadAllLines($env:WINOPT_SECURITY_SOURCE)){if($line.StartsWith('::SECREGPS ')){$line.Substring(11)}});if($c.Count-lt 30){throw 'Helper incomplet'};& ([scriptblock]::Create($c-join[Environment]::NewLine))}catch{Write-Host ('[ERREUR] '+$_.Exception.Message);exit 1}"
 endlocal & exit /b %errorlevel%
 
 ::SECREGPS $ErrorActionPreference='Stop'
@@ -5830,7 +5811,7 @@ if defined WINOPT_PS_PIPE (
     call :PS_CALL NIC_PROFILE
     goto :SET_NIC_PROFILE_DONE
 )
-powershell -NoProfile -Command "$c=@([IO.File]::ReadAllLines($env:WINOPT_SELF_BACKUP_SOURCE)|Where-Object{$_.StartsWith('::NICPS ')}|ForEach-Object{$_.Substring(8)});if($c[-1] -ne 'exit 0'){exit 1};& ([scriptblock]::Create($c-join[Environment]::NewLine))" >nul 2>&1
+powershell -NoProfile -Command "$c=@(foreach($line in [IO.File]::ReadAllLines($env:WINOPT_SELF_BACKUP_SOURCE)){if($line.StartsWith('::NICPS ')){$line.Substring(8)}});if($c[-1] -ne 'exit 0'){exit 1};& ([scriptblock]::Create($c-join[Environment]::NewLine))" >nul 2>&1
 :SET_NIC_PROFILE_DONE
 set "NIC_RESULT=!errorlevel!"
 set "NIC_CONVERGENCE=0"
@@ -6217,14 +6198,13 @@ set "WINOPT_PS_PIPE="
 set "WINOPT_PS_DIR="
 set "WINOPT_PS_ID="
 set "WINOPT_STARTUP_BACKUP_RC="
-set "WINOPT_STARTUP_NET_PENDING="
 set "WINOPT_STARTUP_HW_FILE="
 if not defined WINOPT_SELF_BACKUP_SOURCE exit /b 1
 set "WINOPT_PS_ID=%RANDOM%_%RANDOM%_%RANDOM%"
 set "WINOPT_PS_DIR=%TEMP%\winopt_ps_%WINOPT_PS_ID%"
 mkdir "%WINOPT_PS_DIR%" >nul 2>&1
-if not exist "%WINOPT_PS_DIR%" exit /b 1
-start "" /b powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "$c=@([IO.File]::ReadAllLines($env:WINOPT_SELF_BACKUP_SOURCE)|Where-Object{$_.StartsWith('::PSHOST ')}|ForEach-Object{$_.Substring(9)});if($c[-1] -ne '#PSHOST_END'){exit 1};& ([scriptblock]::Create($c-join[Environment]::NewLine))" <nul >nul 2>&1
+if errorlevel 1 exit /b 1
+start "" /b "%WINOPT_PS_EXE%" -NoProfile -ExecutionPolicy Bypass -Command "$c=@(foreach($line in [IO.File]::ReadAllLines($env:WINOPT_SELF_BACKUP_SOURCE)){if($line.StartsWith('::PSHOST ')){$line.Substring(9)}});if($c[-1] -ne '#PSHOST_END'){exit 1};& ([scriptblock]::Create($c-join[Environment]::NewLine))" <nul >nul 2>&1
 set "WINOPT_PS_WAIT=0"
 :PS_START_WAIT
 if exist "%WINOPT_PS_DIR%\ready" goto :PS_START_READY
@@ -6245,38 +6225,27 @@ set "WINOPT_PS_PIPE=\\.\pipe\winopt_ps_%WINOPT_PS_ID%"
 if exist "%WINOPT_PS_DIR%\startup.txt" (
     for /f "usebackq tokens=1* delims==" %%a in ("%WINOPT_PS_DIR%\startup.txt") do (
         if /i "%%a"=="BACKUP_RC" set "WINOPT_STARTUP_BACKUP_RC=%%b"
-        set "WINOPT_STARTUP_NET_PENDING=1"
     )
 )
 if exist "%WINOPT_PS_DIR%\hw.txt" set "WINOPT_STARTUP_HW_FILE=%WINOPT_PS_DIR%\hw.txt"
 exit /b 0
 
 :PS_CALL
-if not defined WINOPT_PS_PIPE exit /b 1
-call :PS_WRITE_REQ EXEC "%~1" ""
-set "WINOPT_PS_RC="
-<%WINOPT_PS_PIPE% set /p WINOPT_PS_RC= 2>nul
-if not defined WINOPT_PS_RC set "WINOPT_PS_RC=1"
-if /i "%~2"=="SHOW" if exist "%WINOPT_PS_DIR%\out.txt" type "%WINOPT_PS_DIR%\out.txt"
-exit /b !WINOPT_PS_RC!
+call :PS_REQUEST EXEC "%~1" "" "%~2"
+exit /b !errorlevel!
 
 :PS_ASYNC
-if not defined WINOPT_PS_PIPE exit /b 1
-call :PS_WRITE_REQ ASYNC "%~2" "%~1"
-set "WINOPT_PS_RC="
-<%WINOPT_PS_PIPE% set /p WINOPT_PS_RC= 2>nul
-if not defined WINOPT_PS_RC set "WINOPT_PS_RC=1"
-exit /b !WINOPT_PS_RC!
+call :PS_REQUEST ASYNC "%~2" "%~1"
+exit /b !errorlevel!
 
 :PS_AWAIT
-if not defined WINOPT_PS_PIPE exit /b 1
-call :PS_WRITE_REQ AWAIT "" "%~1"
-set "WINOPT_PS_RC="
-<%WINOPT_PS_PIPE% set /p WINOPT_PS_RC= 2>nul
-if not defined WINOPT_PS_RC set "WINOPT_PS_RC=1"
-exit /b !WINOPT_PS_RC!
+call :PS_REQUEST AWAIT "" "%~1"
+exit /b !errorlevel!
 
-:PS_WRITE_REQ
+:PS_REQUEST
+if not defined WINOPT_PS_PIPE exit /b 1
+set "WINOPT_PS_RC="
+ver >nul
 (
     echo OP=%~1
     echo ACTION=%~2
@@ -6305,14 +6274,19 @@ exit /b !WINOPT_PS_RC!
     echo ARG1=!WINOPT_PS_ARG1!
     echo ARG2=!WINOPT_PS_ARG2!
     echo ARG3=!WINOPT_PS_ARG3!
-) >"%WINOPT_PS_DIR%\req.txt"
-exit /b 0
+) >"%WINOPT_PS_DIR%\req.txt" || goto :PS_DISCONNECTED
+<%WINOPT_PS_PIPE% set /p WINOPT_PS_RC= 2>nul
+if not defined WINOPT_PS_RC goto :PS_DISCONNECTED
+if /i "%~4"=="SHOW" if exist "%WINOPT_PS_DIR%\out.txt" type "%WINOPT_PS_DIR%\out.txt"
+exit /b !WINOPT_PS_RC!
+
+:PS_DISCONNECTED
+set "WINOPT_PS_PIPE="
+exit /b 1
 
 :PS_STOP
 if not defined WINOPT_PS_PIPE exit /b 0
-call :PS_WRITE_REQ QUIT "" ""
-set "WINOPT_PS_RC="
-<%WINOPT_PS_PIPE% set /p WINOPT_PS_RC= 2>nul
+call :PS_REQUEST QUIT "" ""
 set "WINOPT_PS_PIPE="
 set "WINOPT_PS_RC="
 if defined WINOPT_PS_DIR rd /s /q "%WINOPT_PS_DIR%" >nul 2>&1
@@ -6336,7 +6310,7 @@ exit /b 0
 ::PSHOST [void]$pool.SetMaxRunspaces(3)
 ::PSHOST $pool.Open()
 ::PSHOST $jobs = @{}
-::PSHOST $shared = [hashtable]::Synchronized(@{ HostsDone = $false; HostsRc = 1; HostsEvent = (New-Object Threading.ManualResetEventSlim($false)); StrDlEvent = (New-Object Threading.ManualResetEventSlim($true)) })
+::PSHOST $shared = [hashtable]::Synchronized(@{ HostsRc = 1; HostsEvent = (New-Object Threading.ManualResetEventSlim($false)); StrDlEvent = (New-Object Threading.ManualResetEventSlim($true)) })
 ::PSHOST $script:nicCompiled = $null
 ::PSHOST $script:batchLines = [IO.File]::ReadAllLines($env:WINOPT_SELF_BACKUP_SOURCE)
 ::PSHOST 
@@ -6348,7 +6322,9 @@ exit /b 0
 ::PSHOST         $ppid = (Get-CimInstance Win32_Process -Filter "ProcessId=$myPid" -ErrorAction Stop).ParentProcessId
 ::PSHOST         if ($ppid -gt 0) {
 ::PSHOST             $parent = [Diagnostics.Process]::GetProcessById([int]$ppid)
-::PSHOST             $parent.WaitForExit()
+::PSHOST             while (-not $parent.WaitForExit(1000)) {
+::PSHOST                 if (-not [IO.Directory]::Exists($workDir)) { return }
+::PSHOST             }
 ::PSHOST             Remove-Item -LiteralPath $workDir -Recurse -Force -ErrorAction SilentlyContinue
 ::PSHOST             [Environment]::Exit(0)
 ::PSHOST         }
@@ -6393,7 +6369,7 @@ exit /b 0
 ::PSHOST     }
 ::PSHOST     $res += 'NVIDIA:' + $nv
 ::PSHOST     $res = @($res | ForEach-Object { $_ -replace [string][char]0x2019, [string][char]39 })
-::PSHOST     [IO.File]::WriteAllLines($targetPath, $res, [Text.Encoding]::GetEncoding(850))
+::PSHOST     [IO.File]::WriteAllLines($targetPath, $res, [Console]::OutputEncoding)
 ::PSHOST     return 0
 ::PSHOST }
 ::PSHOST 
@@ -6417,15 +6393,20 @@ exit /b 0
 ::PSHOST 
 ::PSHOST $jNet = [powershell]::Create(); $jNet.RunspacePool = $pool
 ::PSHOST [void]$jNet.AddScript({
+::PSHOST     $status = 'offline'
 ::PSHOST     try {
 ::PSHOST         $req = [Net.HttpWebRequest]::Create('http://www.msftconnecttest.com/connecttest.txt')
 ::PSHOST         $req.Timeout = 2000; $req.ReadWriteTimeout = 2000
 ::PSHOST         $resp = $req.GetResponse()
 ::PSHOST         $sr = New-Object IO.StreamReader($resp.GetResponseStream())
 ::PSHOST         $txt = $sr.ReadToEnd(); $sr.Dispose(); $resp.Close()
-::PSHOST         if ($txt -match 'Microsoft') { return 0 }
+::PSHOST         if ($txt -match 'Microsoft') { $status = 'online' }
 ::PSHOST     } catch {}
-::PSHOST     return 1
+::PSHOST     if ($status -eq 'offline') {
+::PSHOST         $ping = New-Object Net.NetworkInformation.Ping
+::PSHOST         try { if ($ping.Send('1.1.1.1', 1000).Status -eq 'Success') { $status = 'online' } } catch {} finally { $ping.Dispose() }
+::PSHOST     }
+::PSHOST     [IO.File]::WriteAllText([IO.Path]::Combine($env:WINOPT_PS_DIR, $status), '')
 ::PSHOST })
 ::PSHOST $jobs['NET_INIT'] = @{ PS = $jNet; Handle = $jNet.BeginInvoke() }
 ::PSHOST 
@@ -6578,19 +6559,9 @@ exit /b 0
 ::PSHOST }
 ::PSHOST 
 ::PSHOST function Invoke-Action([string]$action, [hashtable]$v) {
-::PSHOST     if (Test-Path -LiteralPath $outFile) { Remove-Item -LiteralPath $outFile -Force -ErrorAction SilentlyContinue }
+::PSHOST     if ([IO.File]::Exists($outFile)) { [IO.File]::Delete($outFile) }
 ::PSHOST     switch ($action) {
 ::PSHOST         'DETECT_HARDWARE' { return (Invoke-DetectHardware $v['ARG1']) }
-::PSHOST         'CHECK_INTERNET' {
-::PSHOST             try {
-::PSHOST                 $req = [Net.HttpWebRequest]::Create('http://www.msftconnecttest.com/connecttest.txt')
-::PSHOST                 $req.Timeout = 2500; $req.ReadWriteTimeout = 2500
-::PSHOST                 $resp = $req.GetResponse(); $sr = New-Object IO.StreamReader($resp.GetResponseStream())
-::PSHOST                 $txt = $sr.ReadToEnd(); $sr.Dispose(); $resp.Close()
-::PSHOST                 if ($txt -match 'Microsoft') { return 0 }
-::PSHOST             } catch {}
-::PSHOST             return 1
-::PSHOST         }
 ::PSHOST         'TASKS' {
 ::PSHOST             $lines = New-Object Collections.Generic.List[string]
 ::PSHOST             try {
@@ -6629,7 +6600,7 @@ exit /b 0
 ::PSHOST         }
 ::PSHOST         'HOSTS_BLOCK' { return (& $sbHosts $v['HOSTS'] $env:WINOPT_BACKUP_DIR) }
 ::PSHOST         'AWAIT_HOSTS' {
-::PSHOST             $shared.HostsEvent.Wait()
+::PSHOST             if (-not $jobs.ContainsKey('HOSTS_DEF') -or -not $shared.HostsEvent.Wait(60000)) { return 1 }
 ::PSHOST             return [int]$shared.HostsRc
 ::PSHOST         }
 ::PSHOST         'SERVICES' {
@@ -6806,7 +6777,7 @@ exit /b 0
 ::PSHOST             $env:WINOPT_NIC_POWER = $v['WINOPT_NIC_POWER']
 ::PSHOST             $env:WINOPT_NIC_USAGE = $v['WINOPT_NIC_USAGE']
 ::PSHOST             if (-not $script:nicCompiled) {
-::PSHOST                 $c = @([IO.File]::ReadAllLines($env:WINOPT_SELF_BACKUP_SOURCE) | Where-Object { $_.StartsWith('::NICPS ') } | ForEach-Object { $_.Substring(8) })
+::PSHOST                 $c = @(foreach($line in [IO.File]::ReadAllLines($env:WINOPT_SELF_BACKUP_SOURCE)){if($line.StartsWith('::NICPS ')){$line.Substring(8)}})
 ::PSHOST                 if ($c[-1] -ne 'exit 0') { return 1 }
 ::PSHOST                 $src = ($c -join [Environment]::NewLine) -replace '(?m)\bexit\s+(\d+)\b', 'return $1'
 ::PSHOST                 $script:nicCompiled = [scriptblock]::Create($src)
@@ -7036,7 +7007,7 @@ exit /b 0
 ::PSHOST             $usage = $v['PROFIL_USAGE']; $power = $v['PROFIL_POWER']; $ecoLap = $v['IS_NORMAL_ECO_LAPTOP']
 ::PSHOST             $rsc = if ($power -eq '0' -and $usage -eq '0') { 'disabled' } else { 'enabled' }
 ::PSHOST             $cc = if ($usage -eq '0') { 'bbr2' } else { 'cubic' }
-::PSHOST             $pacing = if ($ecoLap -eq '1') { 'always' } else { 'off' }
+::PSHOST             $pacing = if ($usage -eq '0' -or $ecoLap -eq '1') { 'always' } else { 'off' }
 ::PSHOST             $ecn = if ($usage -eq '0') { 'enabled' } else { 'disabled' }
 ::PSHOST             $nf = Join-Path $dir 'netsh_tcp.txt'
 ::PSHOST             $cmds = @(
@@ -7054,7 +7025,7 @@ exit /b 0
 ::PSHOST             )
 ::PSHOST             [IO.File]::WriteAllLines($nf, $cmds, [Text.Encoding]::ASCII)
 ::PSHOST             & netsh.exe -f $nf *> $null
-::PSHOST             return 0
+::PSHOST             return $LASTEXITCODE
 ::PSHOST         }
 ::PSHOST         'POWERCFG_ACDC' {
 ::PSHOST             if (-not ('WinOptNative' -as [type])) { return 1 }
@@ -7123,12 +7094,12 @@ exit /b 0
 ::PSHOST             [void]$ps.AddScript({
 ::PSHOST                 param($srcPath, $power, $usage, $sh)
 ::PSHOST                 $ErrorActionPreference = 'SilentlyContinue'
-::PSHOST                 $sh.StrDlEvent.Wait()
+::PSHOST                 if (-not $sh.StrDlEvent.Wait(180000)) { return 1 }
 ::PSHOST                 $env:WINOPT_NIC_POWER = $power
 ::PSHOST                 $env:WINOPT_NIC_USAGE = $usage
 ::PSHOST                 $nicRc = 0
 ::PSHOST                 try {
-::PSHOST                     $c = @([IO.File]::ReadAllLines($srcPath) | Where-Object { $_.StartsWith('::NICPS ') } | ForEach-Object { $_.Substring(8) })
+::PSHOST                     $c = @(foreach($line in [IO.File]::ReadAllLines($srcPath)){if($line.StartsWith('::NICPS ')){$line.Substring(8)}})
 ::PSHOST                     if ($c.Count -and $c[-1] -eq 'exit 0') {
 ::PSHOST                         $src = ($c -join [Environment]::NewLine) -replace '(?m)\bexit\s+(\d+)\b', 'return $1'
 ::PSHOST                         $r = & ([scriptblock]::Create($src))
@@ -7207,7 +7178,7 @@ exit /b 0
 ::PSHOST                 param($srcPath)
 ::PSHOST                 & fsutil behavior set disabledeletenotify 0 *> $null
 ::PSHOST                 & fsutil behavior set disabledeletenotify refs 0 *> $null
-::PSHOST                 $c = @([IO.File]::ReadAllLines($srcPath) | Where-Object { $_.StartsWith('::TRIMPS ') } | ForEach-Object { $_.Substring(9) })
+::PSHOST                 $c = @(foreach($line in [IO.File]::ReadAllLines($srcPath)){if($line.StartsWith('::TRIMPS ')){$line.Substring(9)}})
 ::PSHOST                 if (-not $c.Count -or $c[-1] -ne 'exit 0') { return 1 }
 ::PSHOST                 $src = ($c -join [Environment]::NewLine) -replace '(?m)\bexit\s+(\d+)\b', 'return $1'
 ::PSHOST                 $rc = & ([scriptblock]::Create($src))
@@ -7254,12 +7225,12 @@ exit /b 0
 ::PSHOST             }).AddArgument($v['ARG1']).AddArgument($v['ARG2'])
 ::PSHOST         }
 ::PSHOST         'AIO_HOSTS_AND_DEF' {
-::PSHOST             $shared.HostsEvent.Reset(); $shared.HostsDone = $false; $shared.HostsRc = 1
+::PSHOST             $shared.HostsEvent.Reset(); $shared.HostsRc = 1
 ::PSHOST             $runDef = ($v['PROFIL_POWER'] -eq '0' -and $v['DESACTIVER_DEFENDER'] -ne '1')
 ::PSHOST             [void]$ps.AddScript({
 ::PSHOST                 param($sbHStr, $sbDStr, $h, $bdir, $runDef, $sh)
-::PSHOST                 $hrc = & ([scriptblock]::Create($sbHStr)) $h $bdir
-::PSHOST                 $sh.HostsRc = $hrc; $sh.HostsDone = $true; $sh.HostsEvent.Set()
+::PSHOST                 try { $sh.HostsRc = & ([scriptblock]::Create($sbHStr)) $h $bdir }
+::PSHOST                 finally { $sh.HostsEvent.Set() }
 ::PSHOST                 if ($runDef) { return (& ([scriptblock]::Create($sbDStr))) }
 ::PSHOST                 return 0
 ::PSHOST             }).AddArgument($sbHosts.ToString()).AddArgument($sbDefenderPerf.ToString()).AddArgument($v['HOSTS']).AddArgument($env:WINOPT_BACKUP_DIR).AddArgument($runDef).AddArgument($shared)
@@ -7283,8 +7254,8 @@ exit /b 0
 ::PSHOST     $cur.WaitForConnection()
 ::PSHOST     $next = New-Object IO.Pipes.NamedPipeServerStream($pipeName, [IO.Pipes.PipeDirection]::Out, 4)
 ::PSHOST     $v = @{}
-::PSHOST     if (Test-Path -LiteralPath $reqFile) {
-::PSHOST         foreach ($line in [IO.File]::ReadAllLines($reqFile)) {
+::PSHOST     if ([IO.File]::Exists($reqFile)) {
+::PSHOST         foreach ($line in [IO.File]::ReadAllLines($reqFile, [Console]::OutputEncoding)) {
 ::PSHOST             $eq = $line.IndexOf('=')
 ::PSHOST             if ($eq -gt 0) { $v[$line.Substring(0, $eq)] = $line.Substring($eq + 1) }
 ::PSHOST         }
