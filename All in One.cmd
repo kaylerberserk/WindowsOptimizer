@@ -1212,6 +1212,12 @@ if defined WINOPT_PS_PIPE (
     set "HOSTS=%SystemRoot%\System32\drivers\etc\hosts"
     call :PS_ASYNC HOSTS_DEF AIO_HOSTS_AND_DEF
     call :PS_ASYNC MEM MEM_PROFILE
+    if "!PROFIL_POWER!"=="0" (
+        set "STR_DIR=%ProgramFiles%\SetTimerResolution"
+        set "STR_EXE=%ProgramFiles%\SetTimerResolution\SetTimerResolution.exe"
+        set "STR_STARTUP_LNK=%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\SetTimerResolution.exe - Raccourci.lnk"
+        call :PS_ASYNC STR_ALL AIO_STR_ALL
+    )
     call :PS_ASYNC TRIM TRIM_VOLUMES
     call :PS_ASYNC RESV RESV_STORAGE
     set "AIO_BG_JOBS=1"
@@ -1268,12 +1274,17 @@ if "!DESACTIVER_UAC!"=="1" (
   call :DESACTIVER_UAC_SECTION
 )
 if "!AIO_BG_JOBS!"=="1" if defined WINOPT_PS_PIPE (
+    if "!AIO_NIC_ASYNC!"=="1" (
+        call :PS_AWAIT NIC_CHAIN
+        if !errorlevel! NEQ 0 set "AIO_NETWORK_RC=1"
+    )
     call :PS_AWAIT RESV
     if "!AIO_TRIM_IN_PSHOST!"=="1" (
         call :PS_AWAIT TRIM
         call :SHOW_TRIM_RESULT !errorlevel!
     )
 )
+set "AIO_NIC_ASYNC="
 set "AIO_TRIM_IN_PSHOST="
 call :AFFICHER_RESUME_OPTIMISATION
 set "AIO_MODE=0"
@@ -1488,6 +1499,12 @@ reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced\Taskba
 
 REM  1.4 - Telemetrie et vie privee
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Desactivation de la telemetrie et des publicites...%COLOR_RESET%
+if defined WINOPT_PS_PIPE (
+    set "WINOPT_PS_ARG1=RBLK_4"
+    call :PS_CALL REG_BLOCK
+    if !errorlevel! EQU 0 goto :REG_DONE_RBLK_4
+)
+REM WINOPT_REG_START RBLK_4
 reg add "HKCU\Software\Microsoft\InputPersonalization" /v "RestrictImplicitInkCollection" /t REG_DWORD /d 1 /f >nul 2>&1
 reg add "HKCU\Software\Microsoft\InputPersonalization" /v "RestrictImplicitTextCollection" /t REG_DWORD /d 1 /f >nul 2>&1
 reg add "HKCU\Software\Microsoft\InputPersonalization\TrainedDataStore" /v HarvestContacts /t REG_DWORD /d 0 /f >nul 2>&1
@@ -1505,10 +1522,18 @@ reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer" /v "Max Cached
 reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer" /v DisableThumbsDBOnNetworkFolders /t REG_DWORD /d 1 /f >nul 2>&1
 
 reg add "HKCU\Control Panel\Desktop" /v JPEGImportQuality /t REG_DWORD /d 100 /f >nul 2>&1
+REM WINOPT_REG_END RBLK_4
+:REG_DONE_RBLK_4
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Interface et confidentialite de base optimisees%COLOR_RESET%
 
 REM  1.5 - Telemetrie systeme et vie privee approfondie
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Desactivation de la telemetrie et des traceurs...%COLOR_RESET%
+if defined WINOPT_PS_PIPE (
+    set "WINOPT_PS_ARG1=RBLK_5"
+    call :PS_CALL REG_BLOCK
+    if !errorlevel! EQU 0 goto :REG_DONE_RBLK_5
+)
+REM WINOPT_REG_START RBLK_5
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\DataCollection" /v "AllowTelemetry" /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\DataCollection" /v "MaxTelemetryAllowed" /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\DataCollection" /v "AllowSluggishnessTelemetry" /t REG_DWORD /d 0 /f >nul 2>&1
@@ -1540,8 +1565,16 @@ reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\Windows Search" /v "AllowCorta
 reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v "ShowCortanaButton" /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\Search" /v "BingSearchEnabled" /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\Search" /v "CortanaConsent" /t REG_DWORD /d 0 /f >nul 2>&1
+REM WINOPT_REG_END RBLK_5
+:REG_DONE_RBLK_5
 reg query "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Appx\AppxAllUserStore" /s /k /f "Microsoft.549981C3F5F10" 2>nul | findstr /l /i "549981C3F5F10" | findstr /v /l /i "\\Config\\ \\Deprovisioned\\ \\Deleted\\ \\EndOfLife\\" >nul
 if !errorlevel! EQU 0 powershell -NoProfile -Command "$ErrorActionPreference='SilentlyContinue'; Get-AppxPackage -AllUsers Microsoft.549981C3F5F10 -ErrorAction SilentlyContinue | Remove-AppxPackage -AllUsers -ErrorAction SilentlyContinue; Get-AppxProvisionedPackage -Online -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -eq 'Microsoft.549981C3F5F10' } | Remove-AppxProvisionedPackage -Online -ErrorAction SilentlyContinue" >nul 2>&1
+if defined WINOPT_PS_PIPE (
+    set "WINOPT_PS_ARG1=RBLK_6"
+    call :PS_CALL REG_BLOCK
+    if !errorlevel! EQU 0 goto :REG_DONE_RBLK_6
+)
+REM WINOPT_REG_START RBLK_6
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\Windows Search" /v "ConnectedSearchUseWeb" /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\Windows Search" /v "AllowCloudSearch" /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\Windows Search" /v "AllowSearchToUseLocation" /t REG_DWORD /d 0 /f >nul 2>&1
@@ -1553,6 +1586,8 @@ reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\SearchSettings" /v "IsDy
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\System" /v "EnableActivityFeed" /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\System" /v "PublishUserActivities" /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\System" /v "UploadUserActivities" /t REG_DWORD /d 0 /f >nul 2>&1
+REM WINOPT_REG_END RBLK_6
+:REG_DONE_RBLK_6
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Reduction des diagnostics et suggestions demandee - selon l'edition%COLOR_RESET%
 
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Desactivation des taches planifiees de telemetrie...%COLOR_RESET%
@@ -1674,12 +1709,20 @@ set "SERVICE_CONFIG_FAILED="
 
 REM  1.7 - Optimisations demarrage et systeme
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Optimisations systeme diverses...%COLOR_RESET%
+if defined WINOPT_PS_PIPE (
+    set "WINOPT_PS_ARG1=RBLK_7"
+    call :PS_CALL REG_BLOCK
+    if !errorlevel! EQU 0 goto :REG_DONE_RBLK_7
+)
+REM WINOPT_REG_START RBLK_7
 reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Serialize" /v "StartupDelayInMSec" /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Serialize" /v "WaitForIdleState" /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\AppCompat" /v "DisableInventory" /t REG_DWORD /d 1 /f >nul 2>&1
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\AppCompat" /v "DisableUAR" /t REG_DWORD /d 1 /f >nul 2>&1
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\AppCompat" /v "AITEnable" /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Configuration Manager" /v EnablePeriodicBackup /t REG_DWORD /d 1 /f >nul 2>&1
+REM WINOPT_REG_END RBLK_7
+:REG_DONE_RBLK_7
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Optimisations demarrage et stockage terminees%COLOR_RESET%
 
 REM  1.8 - Utilitaires et Bloatwares (Automatique)
@@ -1715,16 +1758,30 @@ echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Application des reglages
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\DataCollection" /v AllowDeviceNameInTelemetry /t REG_DWORD /d 0 /f >nul 2>&1
 
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Application des reglages de confidentialite avances...%COLOR_RESET%
+if defined WINOPT_PS_PIPE (
+    set "WINOPT_PS_ARG1=RBLK_8"
+    call :PS_CALL REG_BLOCK
+    if !errorlevel! EQU 0 goto :REG_DONE_RBLK_8
+)
+REM WINOPT_REG_START RBLK_8
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\DataCollection" /v DisableDeviceDiagnosticData /t REG_DWORD /d 1 /f >nul 2>&1
 reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Diagnostics\DiagTrack" /v UploadPermission /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\Handwriting" /v Enabled /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\TabletPC" /v PreventHandwritingDataSharing /t REG_DWORD /d 1 /f >nul 2>&1
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\PerfTrack" /v Disabled /t REG_DWORD /d 1 /f >nul 2>&1
 reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Diagnostics\PerfTrack" /v Enabled /t REG_DWORD /d 0 /f >nul 2>&1
+REM WINOPT_REG_END RBLK_8
+:REG_DONE_RBLK_8
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Reglages de confidentialite avances appliques%COLOR_RESET%
 
 REM  1.9 - Navigateurs
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Optimisation navigateurs...%COLOR_RESET%
+if defined WINOPT_PS_PIPE (
+    set "WINOPT_PS_ARG1=RBLK_9"
+    call :PS_CALL REG_BLOCK
+    if !errorlevel! EQU 0 goto :REG_DONE_RBLK_9
+)
+REM WINOPT_REG_START RBLK_9
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v HideFirstRunExperience /t REG_DWORD /d 1 /f >nul 2>&1
 reg add "HKCU\Software\Policies\Microsoft\Edge" /v StartupBoostEnabled /t REG_DWORD /d 1 /f >nul 2>&1
 reg add "HKCU\Software\Policies\Microsoft\Edge" /v QuicAllowed /t REG_DWORD /d 1 /f >nul 2>&1
@@ -1744,6 +1801,8 @@ reg add "HKCU\Software\Policies\Google\Chrome" /v DnsOverHttpsMode /t REG_SZ /d 
 reg add "HKCU\Software\Policies\Google\Chrome" /v DnsOverHttpsTemplates /t REG_SZ /d "https://cloudflare-dns.com/dns-query" /f >nul 2>&1
 reg add "HKCU\Software\Policies\Google\Chrome" /v HardwareAccelerationModeEnabled /t REG_DWORD /d 1 /f >nul 2>&1
 reg add "HKCU\Software\Policies\Google\Chrome" /v BackgroundModeEnabled /t REG_DWORD /d 1 /f >nul 2>&1
+REM WINOPT_REG_END RBLK_9
+:REG_DONE_RBLK_9
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Navigateurs optimises%COLOR_RESET%
 
 REM  1.10 - Desactivation du stockage reserve
@@ -1914,12 +1973,20 @@ call :SHOW_TRIM_RESULT !errorlevel!
 
 REM  3.4 - Pile NVMe prise en charge par Windows
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Nettoyage des forcages NVMe experimentaux...%COLOR_RESET%
+if defined WINOPT_PS_PIPE (
+    set "WINOPT_PS_ARG1=RBLK_12"
+    call :PS_CALL REG_BLOCK
+    if !errorlevel! EQU 0 goto :REG_DONE_RBLK_12
+)
+REM WINOPT_REG_START RBLK_12
 reg delete "HKLM\SYSTEM\CurrentControlSet\Policies\Microsoft\FeatureManagement\Overrides" /v 1853569164 /f >nul 2>&1
 reg delete "HKLM\SYSTEM\CurrentControlSet\Policies\Microsoft\FeatureManagement\Overrides" /v 156965516 /f >nul 2>&1
 reg delete "HKLM\SYSTEM\CurrentControlSet\Policies\Microsoft\FeatureManagement\Overrides" /v 735209102 /f >nul 2>&1
 reg delete "HKLM\SYSTEM\CurrentControlSet\Policies\Microsoft\FeatureManagement\Overrides" /v 1176759950 /f >nul 2>&1
 reg delete "HKLM\SYSTEM\CurrentControlSet\Services\storport\Parameters" /v "IoRingEnabled" /f >nul 2>&1
 reg delete "HKLM\SYSTEM\CurrentControlSet\Services\stornvme\Parameters" /v "MaxOutstandingIORequests" /f >nul 2>&1
+REM WINOPT_REG_END RBLK_12
+:REG_DONE_RBLK_12
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Pile NVMe laissee au pilote pris en charge par Windows%COLOR_RESET%
 
 REM  3.5 - Defragmentation automatique geree par Windows (TRIM automatique)
@@ -2007,6 +2074,12 @@ echo.
 
 REM  4.1 - GameDVR desactive - Game Mode ON
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Desactivation de l'enregistrement automatique de gameplay...%COLOR_RESET%
+if defined WINOPT_PS_PIPE (
+    set "WINOPT_PS_ARG1=RBLK_13"
+    call :PS_CALL REG_BLOCK
+    if !errorlevel! EQU 0 goto :REG_DONE_RBLK_13
+)
+REM WINOPT_REG_START RBLK_13
 reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\GameDVR" /v "AppCaptureEnabled" /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\GameDVR" /v "AudioCaptureEnabled" /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\GameDVR" /v "CursorCaptureEnabled" /t REG_DWORD /d 0 /f >nul 2>&1
@@ -2022,6 +2095,8 @@ reg add "HKCU\System\GameConfigStore" /v GameDVR_FSEBehavior /t REG_DWORD /d 0 /
 reg add "HKCU\System\GameConfigStore" /v GameDVR_FSEBehaviorMode /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKCU\System\GameConfigStore" /v GameDVR_HonorUserFSEBehaviorMode /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\GameDVR" /v "AllowGameDVR" /t REG_DWORD /d 0 /f >nul 2>&1
+REM WINOPT_REG_END RBLK_13
+:REG_DONE_RBLK_13
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%GameDVR desactive. Le mode Jeu reste actif pour les performances%COLOR_RESET%
 
 REM  4.2 - Preferences DirectX (profil-aware : Gaming=latence, Normal=confort visuel)
@@ -2237,6 +2312,10 @@ echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Priorite reseau configuree se
 
 REM  5.2 - Pile TCP/IP Win11
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Reglage de la connexion pour reduire les delais...%COLOR_RESET%
+if defined WINOPT_PS_PIPE (
+    call :PS_CALL NETSH_TCP
+    if !errorlevel! EQU 0 goto :NETSH_TCP_DONE
+)
 netsh int tcp set global autotuninglevel=normal >nul 2>&1
 
 netsh int tcp set heuristics forcews=enabled >nul 2>&1
@@ -2265,14 +2344,14 @@ if "!PROFIL_USAGE!"=="0" (
     netsh int tcp set supplemental template=datacentercustom congestionprovider=cubic >nul 2>&1
     netsh int tcp set supplemental template=compat congestionprovider=cubic >nul 2>&1
 )
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Connexion configuree pour reduire les delais.%COLOR_RESET%
-
 call :APPLIQUER_PACING_TCP
 if "!PROFIL_USAGE!"=="0" (
     netsh int tcp set global ecncapability=enabled >nul 2>&1
 ) else (
     netsh int tcp set global ecncapability=disabled >nul 2>&1
 )
+:NETSH_TCP_DONE
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Connexion configuree pour reduire les delais.%COLOR_RESET%
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Envoi des donnees ajuste pour limiter les ralentissements.%COLOR_RESET%
 echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Un reglage local reste desactive pour eviter certains bugs.%COLOR_RESET%
 
@@ -2343,6 +2422,15 @@ if "!PROFIL_POWER!"=="0" (
 ) else (
     echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Reglage de la carte reseau pour le mode Eco...%COLOR_RESET%
 )
+set "AIO_NIC_ASYNC=0"
+if "!AIO_BG_JOBS!"=="1" if defined WINOPT_PS_PIPE (
+    set "WINOPT_NIC_POWER=!PROFIL_POWER!"
+    set "WINOPT_NIC_USAGE=!PROFIL_USAGE!"
+    call :PS_ASYNC NIC_CHAIN AIO_NIC_CHAIN
+    set "AIO_NIC_ASYNC=1"
+    set "NIC_CONVERGENCE=0"
+    goto :NIC_PROFILE_ASYNC_STARTED
+)
 call :SET_NIC_PROFILE !PROFIL_POWER! !PROFIL_USAGE!
 if !errorlevel! NEQ 0 (
     set "NETWORK_SECTION_ERROR=1"
@@ -2360,6 +2448,7 @@ if "!NIC_CONVERGENCE!"=="1" (
     set "NETWORK_SECTION_ERROR=1"
     echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%La convergence des cartes reseau reste partielle.%COLOR_RESET%
 )
+:NIC_PROFILE_ASYNC_STARTED
 REM  5.8 - Gestion energie USB (impacte adaptateurs Wi-Fi USB, clavier, souris)
 set "USB_POWER_DEFERRED=0"
 if "!AIO_MODE!"=="1" set "USB_POWER_DEFERRED=1"
@@ -2412,7 +2501,9 @@ if "!PROFIL_USAGE!"=="0" (
 
 REM  5.10 - Nettoyage des protocoles reseau
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Configuration des composants reseau...%COLOR_RESET%
-if defined WINOPT_PS_PIPE (
+if "!AIO_NIC_ASYNC!"=="1" (
+    rem NIC_BINDINGS runs in AIO_NIC_CHAIN after NICPS
+) else if defined WINOPT_PS_PIPE (
     call :PS_CALL NIC_BINDINGS
 ) else if "!PROFIL_USAGE!"=="0" (
     powershell -NoProfile -Command "Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' -and $_.Virtual -eq $false } | ForEach-Object { Disable-NetAdapterBinding -Name $_.Name -ComponentID 'ms_lldp','ms_implat' -ErrorAction SilentlyContinue }" >nul 2>&1
@@ -2435,7 +2526,9 @@ if "!PROFIL_USAGE!"=="0" (echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Net
 REM  5.12 - RssBaseCpu (interrupts NIC decales du core 0)
 if "!PROFIL_POWER!"=="0" (
     echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Repartition des interruptions de la carte reseau...%COLOR_RESET%
-    if defined WINOPT_PS_PIPE (
+    if "!AIO_NIC_ASYNC!"=="1" (
+        rem NIC_RSS_PERF runs in AIO_NIC_CHAIN
+    ) else if defined WINOPT_PS_PIPE (
         call :PS_CALL NIC_RSS_PERF
     ) else (
         powershell -NoProfile -Command "$ErrorActionPreference='SilentlyContinue';$cpu=@(Get-CimInstance Win32_Processor -Property NumberOfCores,NumberOfLogicalProcessors);$cores=($cpu|Measure-Object NumberOfCores -Sum).Sum;$logical=($cpu|Measure-Object NumberOfLogicalProcessors -Sum).Sum;$base=if($logical -gt $cores -and $logical -ge 4){2}elseif($logical -ge 2){1}else{0};if($base -gt 0){if(-not(Test-Path 'HKLM:\SYSTEM\CurrentControlSet\Services\Ndis\Parameters')){New-Item -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\Ndis\Parameters' -Force|Out-Null};New-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\Ndis\Parameters' -Name RssBaseCpu -PropertyType DWord -Value $base -Force|Out-Null;Get-NetAdapter -Physical|Where-Object{$_.AdminStatus-eq'Up'}|ForEach-Object{if(Get-NetAdapterRss -Name $_.Name){Set-NetAdapterRss -Name $_.Name -BaseProcessorNumber $base -NoRestart}}}" >nul 2>&1
@@ -2444,7 +2537,9 @@ if "!PROFIL_POWER!"=="0" (
 ) else (
     echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Restauration de la repartition des interruptions reseau Windows...%COLOR_RESET%
     reg delete "HKLM\SYSTEM\CurrentControlSet\Services\Ndis\Parameters" /v RssBaseCpu /f >nul 2>&1
-    if defined WINOPT_PS_PIPE (
+    if "!AIO_NIC_ASYNC!"=="1" (
+        rem NIC_RSS_RESET runs in AIO_NIC_CHAIN
+    ) else if defined WINOPT_PS_PIPE (
         call :PS_CALL NIC_RSS_RESET
     ) else (
         powershell -NoProfile -Command "$ErrorActionPreference='SilentlyContinue';Get-NetAdapter -Physical|ForEach-Object{if(Get-NetAdapterRss -Name $_.Name){Set-NetAdapterRss -Name $_.Name -BaseProcessorNumber 0 -NoRestart}}" >nul 2>&1
@@ -2452,9 +2547,11 @@ if "!PROFIL_POWER!"=="0" (
     echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Repartition des interruptions reseau rendue a Windows.%COLOR_RESET%
 )
 
-ipconfig /flushdns >nul 2>&1
-nbtstat -R >nul 2>&1
-nbtstat -RR >nul 2>&1
+if not "!AIO_NIC_ASYNC!"=="1" (
+    ipconfig /flushdns >nul 2>&1
+    nbtstat -R >nul 2>&1
+    nbtstat -RR >nul 2>&1
+)
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Caches de connexion purges.%COLOR_RESET%
 
 call :FINISH_ACTION "Reglages reseau"
@@ -2752,6 +2849,12 @@ reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Power" /v SleepSt
 
 REM  7.9 - Desactivation des Timer Coalescing et DPC
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Les interruptions du processeur sont reduites.%COLOR_RESET%
+if defined WINOPT_PS_PIPE (
+    set "WINOPT_PS_ARG1=RBLK_17"
+    call :PS_CALL REG_BLOCK
+    if !errorlevel! EQU 0 goto :REG_DONE_RBLK_17
+)
+REM WINOPT_REG_START RBLK_17
 reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Kernel" /v MinimumDpcRate /t REG_DWORD /d 1 /f >nul 2>&1
 reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Kernel" /v DisableTsx /t REG_DWORD /d 1 /f >nul 2>&1
 reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Kernel" /v GlobalTimerResolutionRequests /t REG_DWORD /d 1 /f >nul 2>&1
@@ -2765,6 +2868,8 @@ reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager" /v CoalescingTim
 reg add "HKLM\SYSTEM\CurrentControlSet\Control" /v CoalescingTimerInterval /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKLM\SYSTEM\ControlSet001\Control" /v CoalescingTimerInterval /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKLM\SYSTEM\CurrentControlSet\Control\Power" /v EnergyEstimationEnabled /t REG_DWORD /d 0 /f >nul 2>&1
+REM WINOPT_REG_END RBLK_17
+:REG_DONE_RBLK_17
 call :RESET_BCD_TIMER_OVERRIDES
 bcdedit /set disabledynamictick yes >nul 2>&1
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Preset timer Performance max demande.%COLOR_RESET%
@@ -2772,6 +2877,21 @@ echo %COLOR_WHITE%Dynamic Tick coupe ; autres timers geres par Windows, HPET con
 
 REM  7.10 - Installation SetTimerResolution
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Configuration de SetTimerResolution...%COLOR_RESET%
+if "!AIO_BG_JOBS!"=="1" if "!PROFIL_POWER!"=="0" if defined WINOPT_PS_PIPE (
+    call :PS_AWAIT STR_ALL
+    set "STR_ALL_RC=!errorlevel!"
+    if "!STR_ALL_RC!"=="0" (
+        set "STR_TIMER_ERROR=0"
+        echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%SetTimerResolution installe dans %ProgramFiles%\SetTimerResolution%COLOR_RESET%
+        echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Raccourci SetTimerResolution configure au demarrage.%COLOR_RESET%
+        echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Lancement de SetTimerResolution demande avec une resolution de 5275.%COLOR_RESET%
+        echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Cette resolution peut augmenter les reveils du processeur.%COLOR_RESET%
+        echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Le mode Eco permet de la desactiver.%COLOR_RESET%
+        set "STR_ALL_RC="
+        goto :STR_SECTION_DONE
+    )
+    set "STR_ALL_RC="
+)
 set "STR_DIR=%ProgramFiles%\SetTimerResolution"
 set "STR_OLD_DIR=%ProgramFiles%\OptimizerAllInOne"
 set "STR_EXE=%STR_DIR%\SetTimerResolution.exe"
@@ -2826,6 +2946,7 @@ if exist "%STR_EXE%" (
     echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Cette resolution peut augmenter les reveils du processeur.%COLOR_RESET%
     echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Le mode Eco permet de la desactiver.%COLOR_RESET%
 )
+:STR_SECTION_DONE
 
 REM  7.11 - Desactivation du PDC et Power Throttling
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Le processeur ne sera plus limite automatiquement.%COLOR_RESET%
@@ -2954,6 +3075,12 @@ call :STEP_RESULT "Restauration de la gestion d'energie USB demandee" "" "Restau
 
 REM  7.4 - Timer Coalescing
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Suppression des surcharges Timer Coalescing...%COLOR_RESET%
+if defined WINOPT_PS_PIPE (
+    set "WINOPT_PS_ARG1=RBLK_18"
+    call :PS_CALL REG_BLOCK
+    if !errorlevel! EQU 0 goto :REG_DONE_RBLK_18
+)
+REM WINOPT_REG_START RBLK_18
 reg delete "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Kernel" /v MinimumDpcRate /f >nul 2>&1
 reg delete "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Kernel" /v DisableTsx /f >nul 2>&1
 reg delete "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Kernel" /v GlobalTimerResolutionRequests /f >nul 2>&1
@@ -2968,6 +3095,8 @@ reg delete "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager" /v Coalescing
 reg delete "HKLM\SYSTEM\CurrentControlSet\Control" /v CoalescingTimerInterval /f >nul 2>&1
 reg delete "HKLM\SYSTEM\ControlSet001\Control" /v CoalescingTimerInterval /f >nul 2>&1
 reg add "HKLM\SYSTEM\CurrentControlSet\Control\Power" /v EnergyEstimationEnabled /t REG_DWORD /d 1 /f >nul 2>&1
+REM WINOPT_REG_END RBLK_18
+:REG_DONE_RBLK_18
 call :RESET_BCD_TIMER_OVERRIDES
 bcdedit /deletevalue disabledynamictick >nul 2>&1
 powershell -NoProfile -Command "Get-PnpDevice -ErrorAction SilentlyContinue | Where-Object { $_.InstanceId -like 'ACPI\PNP0103\*' -and $_.Problem -eq 22 } | Enable-PnpDevice -Confirm:$false -ErrorAction SilentlyContinue" >nul 2>&1
@@ -5371,6 +5500,13 @@ exit /b 0
 
 :SET_POWERCFG_ACDC
 set "POWERCFG_ACDC_FAILED=0"
+if defined WINOPT_PS_PIPE (
+    set "WINOPT_PS_ARG1=%~1"
+    set "WINOPT_PS_ARG2=%~2"
+    set "WINOPT_PS_ARG3=%~3"
+    call :PS_CALL POWERCFG_ACDC
+    if !errorlevel! EQU 0 exit /b 0
+)
 powercfg /setacvalueindex SCHEME_CURRENT %~1 %~2 %~3 >nul 2>&1
 if errorlevel 1 set "POWERCFG_ACDC_FAILED=1"
 powercfg /setdcvalueindex SCHEME_CURRENT %~1 %~2 %~3 >nul 2>&1
@@ -5737,6 +5873,7 @@ endlocal & set "NIC_CONVERGENCE=%NIC_CONVERGENCE%" & exit /b %NIC_RESULT%
 ::NICPS     $property = $properties[$keyword]
 ::NICPS     if (-not $property) { return }
 ::NICPS     if (-not (Test-Accepted $property $value)) { if (-not $Optional) { $script:failed = $true }; return }
+::NICPS     if ((@($property.RegistryValue) -join ',') -eq [string]$value) { return }
 ::NICPS     try { Set-NetAdapterAdvancedProperty -Name $name -RegistryKeyword $keyword -RegistryValue $value -AllProperties -NoRestart -ErrorAction Stop; $script:changed = $true }
 ::NICPS     catch { $script:failed = $true }
 ::NICPS }
@@ -5754,10 +5891,11 @@ endlocal & set "NIC_CONVERGENCE=%NIC_CONVERGENCE%" & exit /b %NIC_RESULT%
 ::NICPS function Reset-Property($keyword) {
 ::NICPS     $property = $properties[$keyword]
 ::NICPS     if (-not $property) { return }
+::NICPS     $default = @($property.DefaultRegistryValue)
+::NICPS     if ($default.Count -gt 0 -and $null -ne $default[0] -and (@($property.RegistryValue) -join ',') -eq ($default -join ',')) { return }
 ::NICPS     try {
 ::NICPS         if ($property.DisplayName) { $property | Reset-NetAdapterAdvancedProperty -NoRestart -ErrorAction Stop }
 ::NICPS         else {
-::NICPS             $default = @($property.DefaultRegistryValue)
 ::NICPS             if ($default.Count -eq 0 -or $null -eq $default[0]) { return }
 ::NICPS             Set-NetAdapterAdvancedProperty -Name $name -RegistryKeyword $keyword -RegistryValue $default -AllProperties -NoRestart -ErrorAction Stop
 ::NICPS         }
@@ -5803,8 +5941,8 @@ endlocal & set "NIC_CONVERGENCE=%NIC_CONVERGENCE%" & exit /b %NIC_RESULT%
 ::NICPS function Set-Profile($adapter) {
 ::NICPS     $name = $adapter.Name
 ::NICPS     $script:changed = $false
-::NICPS     $before = Get-Fingerprint $name
 ::NICPS     $properties = Get-Properties $name
+::NICPS     $before = @($properties.Values | Sort-Object RegistryKeyword | ForEach-Object { $_.RegistryKeyword + '=' + (@($_.RegistryValue) -join ',') }) -join ';' 
 ::NICPS     $key = Get-ClassKey $adapter
 ::NICPS     if ($eco) { foreach ($keyword in $managed) { Reset-Property $keyword } }
 ::NICPS     elseif (-not $gaming) { foreach ($keyword in '*RscIPv6','ITR','TxIntDelay','*InterruptModeration') { Reset-Property $keyword } }
@@ -6198,8 +6336,9 @@ exit /b 0
 ::PSHOST [void]$pool.SetMaxRunspaces(3)
 ::PSHOST $pool.Open()
 ::PSHOST $jobs = @{}
-::PSHOST $shared = [hashtable]::Synchronized(@{ HostsDone = $false; HostsRc = 1; HostsEvent = (New-Object Threading.ManualResetEventSlim($false)) })
+::PSHOST $shared = [hashtable]::Synchronized(@{ HostsDone = $false; HostsRc = 1; HostsEvent = (New-Object Threading.ManualResetEventSlim($false)); StrDlEvent = (New-Object Threading.ManualResetEventSlim($true)) })
 ::PSHOST $script:nicCompiled = $null
+::PSHOST $script:batchLines = [IO.File]::ReadAllLines($env:WINOPT_SELF_BACKUP_SOURCE)
 ::PSHOST 
 ::PSHOST # Parent-PID watchdog so daemon exits if cmd.exe is closed unexpectedly
 ::PSHOST $wd = [powershell]::Create(); $wd.RunspacePool = $pool
@@ -6232,9 +6371,12 @@ exit /b 0
 ::PSHOST         $d = (Get-ItemProperty $_.PSPath -Name DriverDesc -EA SilentlyContinue).DriverDesc
 ::PSHOST         if ($d) { $gpus += $d.Trim() }
 ::PSHOST     }
-::PSHOST     $cs = Get-CimInstance Win32_ComputerSystem -Property TotalPhysicalMemory,Model
-::PSHOST     $ramGb = if ($cs -and $cs.TotalPhysicalMemory) { [math]::Round($cs.TotalPhysicalMemory / 1GB, 0) } else { 0 }
-::PSHOST     $b = if (Get-CimInstance Win32_Battery -Property DeviceID -EA SilentlyContinue) { 1 } else { 0 }
+::PSHOST     $ramGb = 0; $b = 0
+::PSHOST     try {
+::PSHOST         $cs = Get-CimInstance Win32_ComputerSystem -Property TotalPhysicalMemory -EA SilentlyContinue
+::PSHOST         if ($cs -and $cs.TotalPhysicalMemory) { $ramGb = [math]::Round($cs.TotalPhysicalMemory / 1GB, 0) }
+::PSHOST         if (Test-Path 'HKLM:\SYSTEM\CurrentControlSet\Enum\ACPI\PNP0C0A') { $b = 1 }
+::PSHOST     } catch {}
 ::PSHOST     $res = @('OS:' + $cap + ' (' + $verStr + ')')
 ::PSHOST     if ($c) { $res += 'CPU:' + $c.Trim() }
 ::PSHOST     if ($gpus.Count) {
@@ -6747,6 +6889,195 @@ exit /b 0
 ::PSHOST             return $rc
 ::PSHOST         }
 ::PSHOST         'DEFENDER_PERF' { return (& $sbDefenderPerf) }
+::PSHOST         'REG_BLOCK' {
+::PSHOST             $tag = $v['ARG1']
+::PSHOST             $startMark = 'REM WINOPT_REG_START ' + $tag
+::PSHOST             $endMark = 'REM WINOPT_REG_END ' + $tag
+::PSHOST             $inBlock = $false; $block = New-Object Collections.Generic.List[string]
+::PSHOST             foreach ($ln in $script:batchLines) {
+::PSHOST                 $tr = $ln.Trim()
+::PSHOST                 if (-not $inBlock) { if ($tr -eq $startMark) { $inBlock = $true }; continue }
+::PSHOST                 if ($tr -eq $endMark) { break }
+::PSHOST                 $block.Add($ln)
+::PSHOST             }
+::PSHOST             if (-not $block.Count) { return 99 }
+::PSHOST             function Get-RegRoot([string]$path, [ref]$sub) {
+::PSHOST                 $idx = $path.IndexOf('\')
+::PSHOST                 if ($idx -lt 0) { return $null }
+::PSHOST                 $h = $path.Substring(0, $idx).ToUpperInvariant()
+::PSHOST                 $sub.Value = $path.Substring($idx + 1)
+::PSHOST                 switch ($h) {
+::PSHOST                     'HKLM' { return [Microsoft.Win32.Registry]::LocalMachine }
+::PSHOST                     'HKEY_LOCAL_MACHINE' { return [Microsoft.Win32.Registry]::LocalMachine }
+::PSHOST                     'HKCU' { return [Microsoft.Win32.Registry]::CurrentUser }
+::PSHOST                     'HKEY_CURRENT_USER' { return [Microsoft.Win32.Registry]::CurrentUser }
+::PSHOST                     'HKCR' { return [Microsoft.Win32.Registry]::ClassesRoot }
+::PSHOST                     'HKEY_CLASSES_ROOT' { return [Microsoft.Win32.Registry]::ClassesRoot }
+::PSHOST                     'HKU' { return [Microsoft.Win32.Registry]::Users }
+::PSHOST                     'HKEY_USERS' { return [Microsoft.Win32.Registry]::Users }
+::PSHOST                     'HKCC' { return [Microsoft.Win32.Registry]::CurrentConfig }
+::PSHOST                     'HKEY_CURRENT_CONFIG' { return [Microsoft.Win32.Registry]::CurrentConfig }
+::PSHOST                     default { return $null }
+::PSHOST                 }
+::PSHOST             }
+::PSHOST             function Eval-RegLine([string]$cmd) {
+::PSHOST                 $cmd = $cmd -replace '\s*(?:2>&1|>nul|2>nul|\s)+$', ''
+::PSHOST                 if ($cmd -match '(?i)^reg\s+add\s+"([^"]+)"(.*)$') {
+::PSHOST                     $keyPath = [Environment]::ExpandEnvironmentVariables($Matches[1])
+::PSHOST                     $rest = $Matches[2]
+::PSHOST                     $valName = ''; $hasVe = $rest -match '(?i)(?:^|\s)/ve(?:\s|$)'
+::PSHOST                     if (-not $hasVe -and $rest -match '(?i)(?:^|\s)/v\s+(?:"([^"]*)"|(\S+))') {
+::PSHOST                         $valName = if ($Matches[1] -ne $null -and $Matches[1] -ne '') { $Matches[1] } else { [string]$Matches[2] }
+::PSHOST                     }
+::PSHOST                     $regType = 'REG_SZ'
+::PSHOST                     if ($rest -match '(?i)(?:^|\s)/t\s+(\S+)') { $regType = $Matches[1].ToUpperInvariant() }
+::PSHOST                     $rawData = ''
+::PSHOST                     if ($rest -match '(?i)(?:^|\s)/d\s+(?:"((?:[^"\\]|\\.)*)"|(\S+))') {
+::PSHOST                         $rawData = if ($Matches[1] -ne $null) { $Matches[1] -replace '\\"', '"' } else { [string]$Matches[2] }
+::PSHOST                     }
+::PSHOST                     $sub = ''; $root = Get-RegRoot $keyPath ([ref]$sub)
+::PSHOST                     if (-not $root) { return }
+::PSHOST                     try {
+::PSHOST                         $k = $root.CreateSubKey($sub, $true)
+::PSHOST                         if (-not $k) { return }
+::PSHOST                         try {
+::PSHOST                             switch ($regType) {
+::PSHOST                                 'REG_DWORD' {
+::PSHOST                                     $u = if ($rawData -match '^0[xX]([0-9A-Fa-f]+)$') { [Convert]::ToUInt32($Matches[1], 16) } else { [uint32]([int64]$rawData -band 0xFFFFFFFFL) }
+::PSHOST                                     $k.SetValue($valName, [BitConverter]::ToInt32([BitConverter]::GetBytes($u), 0), [Microsoft.Win32.RegistryValueKind]::DWord)
+::PSHOST                                 }
+::PSHOST                                 'REG_QWORD' {
+::PSHOST                                     $q = if ($rawData -match '^0[xX]([0-9A-Fa-f]+)$') { [Convert]::ToInt64($Matches[1], 16) } else { [int64]$rawData }
+::PSHOST                                     $k.SetValue($valName, $q, [Microsoft.Win32.RegistryValueKind]::QWord)
+::PSHOST                                 }
+::PSHOST                                 'REG_EXPAND_SZ' { $k.SetValue($valName, [Environment]::ExpandEnvironmentVariables($rawData), [Microsoft.Win32.RegistryValueKind]::ExpandString) }
+::PSHOST                                 'REG_BINARY' {
+::PSHOST                                     $hex = $rawData.Trim(); $bytes = New-Object byte[] ($hex.Length / 2)
+::PSHOST                                     for ($bi = 0; $bi -lt $bytes.Length; $bi++) { $bytes[$bi] = [Convert]::ToByte($hex.Substring($bi * 2, 2), 16) }
+::PSHOST                                     $k.SetValue($valName, $bytes, [Microsoft.Win32.RegistryValueKind]::Binary)
+::PSHOST                                 }
+::PSHOST                                 'REG_NONE' { $k.SetValue($valName, [byte[]]@(), [Microsoft.Win32.RegistryValueKind]::None) }
+::PSHOST                                 default { $k.SetValue($valName, [Environment]::ExpandEnvironmentVariables($rawData), [Microsoft.Win32.RegistryValueKind]::String) }
+::PSHOST                             }
+::PSHOST                         } finally { $k.Dispose() }
+::PSHOST                     } catch {}
+::PSHOST                     return
+::PSHOST                 }
+::PSHOST                 if ($cmd -match '(?i)^reg\s+delete\s+"([^"]+)"(.*)$') {
+::PSHOST                     $keyPath = [Environment]::ExpandEnvironmentVariables($Matches[1])
+::PSHOST                     $rest = $Matches[2]
+::PSHOST                     $sub = ''; $root = Get-RegRoot $keyPath ([ref]$sub)
+::PSHOST                     if (-not $root) { return }
+::PSHOST                     try {
+::PSHOST                         if ($rest -match '(?i)(?:^|\s)/v\s+(?:"([^"]*)"|(\S+))') {
+::PSHOST                             $vn = if ($Matches[1] -ne $null -and $Matches[1] -ne '') { $Matches[1] } else { [string]$Matches[2] }
+::PSHOST                             $k = $root.OpenSubKey($sub, $true)
+::PSHOST                             if ($k) { try { $k.DeleteValue($vn, $false) } finally { $k.Dispose() } }
+::PSHOST                         } else {
+::PSHOST                             $root.DeleteSubKeyTree($sub, $false)
+::PSHOST                         }
+::PSHOST                     } catch {}
+::PSHOST                 }
+::PSHOST             }
+::PSHOST             $condStack = New-Object Collections.Generic.List[bool]
+::PSHOST             $forVar = $null; $forVals = @(); $forBody = New-Object Collections.Generic.List[string]
+::PSHOST             foreach ($ln in $block) {
+::PSHOST                 $st = $ln.Trim()
+::PSHOST                 if (-not $st -or $st -match '(?i)^(rem|::)(\s|$)') { continue }
+::PSHOST                 if ($forVar) {
+::PSHOST                     if ($st -eq ')') {
+::PSHOST                         $active = ($condStack -notcontains $false)
+::PSHOST                         if ($active) {
+::PSHOST                             foreach ($fv in $forVals) {
+::PSHOST                                 foreach ($bl in $forBody) { Eval-RegLine ($bl -replace ('%%~?' + $forVar), $fv) }
+::PSHOST                             }
+::PSHOST                         }
+::PSHOST                         $forVar = $null; $forVals = @(); $forBody.Clear(); continue
+::PSHOST                     }
+::PSHOST                     $forBody.Add($st); continue
+::PSHOST                 }
+::PSHOST                 if ($st -match '(?i)^\)\s*else\s*\($') {
+::PSHOST                     if ($condStack.Count) { $condStack[$condStack.Count - 1] = -not $condStack[$condStack.Count - 1] }
+::PSHOST                     continue
+::PSHOST                 }
+::PSHOST                 if ($st -eq ')') {
+::PSHOST                     if ($condStack.Count) { $condStack.RemoveAt($condStack.Count - 1) }
+::PSHOST                     continue
+::PSHOST                 }
+::PSHOST                 if ($st -match '(?i)^if\s+(not\s+)?"!([A-Z0-9_]+)!"=="([^"]+)"\s*\($') {
+::PSHOST                     $neg = [bool]$Matches[1]; $actual = [string]$v[$Matches[2]]; $exp = $Matches[3]
+::PSHOST                     $ok = ($actual -eq $exp); if ($neg) { $ok = -not $ok }
+::PSHOST                     $condStack.Add($ok); continue
+::PSHOST                 }
+::PSHOST                 if ($condStack -contains $false) { continue }
+::PSHOST                 if ($st -match '(?i)^if\s+(not\s+)?"!([A-Z0-9_]+)!"=="([^"]+)"\s+(reg\s+.+)$') {
+::PSHOST                     $neg = [bool]$Matches[1]; $actual = [string]$v[$Matches[2]]; $exp = $Matches[3]; $subCmd = $Matches[4]
+::PSHOST                     $ok = ($actual -eq $exp); if ($neg) { $ok = -not $ok }
+::PSHOST                     if ($ok) { Eval-RegLine $subCmd }
+::PSHOST                     continue
+::PSHOST                 }
+::PSHOST                 if ($st -match '(?i)^for\s+%%([A-Za-z])\s+in\s+\(([^)]*)\)\s+do\s*\($') {
+::PSHOST                     $forVar = $Matches[1]
+::PSHOST                     $forVals = @([regex]::Matches($Matches[2], '"[^"]*"|\S+') | ForEach-Object { $_.Value.Trim('"') })
+::PSHOST                     $forBody.Clear(); continue
+::PSHOST                 }
+::PSHOST                 if ($st -match '(?i)^for\s+%%([A-Za-z])\s+in\s+\(([^)]*)\)\s+do\s+(reg\s+.+)$') {
+::PSHOST                     $fvName = $Matches[1]; $subCmd = $Matches[3]
+::PSHOST                     foreach ($fv in @([regex]::Matches($Matches[2], '"[^"]*"|\S+') | ForEach-Object { $_.Value.Trim('"') })) {
+::PSHOST                         Eval-RegLine ($subCmd -replace ('%%~?' + $fvName), $fv)
+::PSHOST                     }
+::PSHOST                     continue
+::PSHOST                 }
+::PSHOST                 Eval-RegLine $st
+::PSHOST             }
+::PSHOST             return 0
+::PSHOST         }
+::PSHOST         'NETSH_TCP' {
+::PSHOST             $usage = $v['PROFIL_USAGE']; $power = $v['PROFIL_POWER']; $ecoLap = $v['IS_NORMAL_ECO_LAPTOP']
+::PSHOST             $rsc = if ($power -eq '0' -and $usage -eq '0') { 'disabled' } else { 'enabled' }
+::PSHOST             $cc = if ($usage -eq '0') { 'bbr2' } else { 'cubic' }
+::PSHOST             $pacing = if ($ecoLap -eq '1') { 'always' } else { 'off' }
+::PSHOST             $ecn = if ($usage -eq '0') { 'enabled' } else { 'disabled' }
+::PSHOST             $nf = Join-Path $dir 'netsh_tcp.txt'
+::PSHOST             $cmds = @(
+::PSHOST                 'int tcp set global autotuninglevel=normal',
+::PSHOST                 'int tcp set heuristics forcews=enabled',
+::PSHOST                 'int tcp set global rss=enabled initialrto=1000 nonsackrttresiliency=disabled maxsynretransmissions=4',
+::PSHOST                 "int tcp set global rsc=$rsc",
+::PSHOST                 "int tcp set supplemental template=internet congestionprovider=$cc",
+::PSHOST                 "int tcp set supplemental template=internetcustom congestionprovider=$cc",
+::PSHOST                 "int tcp set supplemental template=datacenter congestionprovider=$cc",
+::PSHOST                 "int tcp set supplemental template=datacentercustom congestionprovider=$cc",
+::PSHOST                 "int tcp set supplemental template=compat congestionprovider=$cc",
+::PSHOST                 "int tcp set global pacingprofile=$pacing",
+::PSHOST                 "int tcp set global ecncapability=$ecn"
+::PSHOST             )
+::PSHOST             [IO.File]::WriteAllLines($nf, $cmds, [Text.Encoding]::ASCII)
+::PSHOST             & netsh.exe -f $nf *> $null
+::PSHOST             return 0
+::PSHOST         }
+::PSHOST         'POWERCFG_ACDC' {
+::PSHOST             if (-not ('WinOptNative' -as [type])) { return 1 }
+::PSHOST             try {
+::PSHOST                 $sgStr = $v['ARG1']; $stStr = $v['ARG2']; $valStr = $v['ARG3']
+::PSHOST                 if ($sgStr -eq 'SUB_PROCESSOR') { $sgStr = '54533251-82be-4824-96c1-47b60b740d00' }
+::PSHOST                 elseif ($sgStr -eq 'SUB_PCIEXPRESS') { $sgStr = '501a4d13-42af-4429-9fd1-a8218c268e20' }
+::PSHOST                 elseif ($sgStr -eq 'SUB_DISK') { $sgStr = '0012ee47-9041-4b5d-9b77-535fba8b1442' }
+::PSHOST                 elseif ($sgStr -eq 'SUB_SLEEP') { $sgStr = '238c9fa8-0aad-41ed-83f4-97be242c8f20' }
+::PSHOST                 $sg = [Guid]::Empty; $st = [Guid]::Empty
+::PSHOST                 if (-not [Guid]::TryParse($sgStr, [ref]$sg) -or -not [Guid]::TryParse($stStr, [ref]$st)) { return 1 }
+::PSHOST                 $uVal = [uint32]$valStr
+::PSHOST                 $ptr = [IntPtr]::Zero
+::PSHOST                 if ([WinOptNative]::PowerGetActiveScheme([IntPtr]::Zero, [ref]$ptr) -ne 0 -or $ptr -eq [IntPtr]::Zero) { return 1 }
+::PSHOST                 try {
+::PSHOST                     $scheme = [Runtime.InteropServices.Marshal]::PtrToStructure($ptr, [type][Guid])
+::PSHOST                     $r1 = [WinOptNative]::PowerWriteACValueIndex([IntPtr]::Zero, [ref]$scheme, [ref]$sg, [ref]$st, $uVal)
+::PSHOST                     $r2 = [WinOptNative]::PowerWriteDCValueIndex([IntPtr]::Zero, [ref]$scheme, [ref]$sg, [ref]$st, $uVal)
+::PSHOST                     if ($r1 -ne 0 -or $r2 -ne 0) { return 1 }
+::PSHOST                     return 0
+::PSHOST                 } finally { [void][WinOptNative]::LocalFree($ptr) }
+::PSHOST             } catch { return 1 }
+::PSHOST         }
 ::PSHOST         'CHECK_RUNTIMES' {
 ::PSHOST             $is64 = [Environment]::Is64BitOperatingSystem
 ::PSHOST             $sys = $env:SystemRoot
@@ -6788,6 +7119,89 @@ exit /b 0
 ::PSHOST     switch ($action) {
 ::PSHOST         'MEM_PROFILE' { [void]$ps.AddScript($sbMemProfile.ToString()).AddArgument($v['PROFIL_POWER']).AddArgument($env:WINOPT_FTH_BACKUP).AddArgument($v['RAM_GB']) }
 ::PSHOST         'RESV_STORAGE' { [void]$ps.AddScript($sbResvStorage.ToString()) }
+::PSHOST         'AIO_NIC_CHAIN' {
+::PSHOST             [void]$ps.AddScript({
+::PSHOST                 param($srcPath, $power, $usage, $sh)
+::PSHOST                 $ErrorActionPreference = 'SilentlyContinue'
+::PSHOST                 $sh.StrDlEvent.Wait()
+::PSHOST                 $env:WINOPT_NIC_POWER = $power
+::PSHOST                 $env:WINOPT_NIC_USAGE = $usage
+::PSHOST                 $nicRc = 0
+::PSHOST                 try {
+::PSHOST                     $c = @([IO.File]::ReadAllLines($srcPath) | Where-Object { $_.StartsWith('::NICPS ') } | ForEach-Object { $_.Substring(8) })
+::PSHOST                     if ($c.Count -and $c[-1] -eq 'exit 0') {
+::PSHOST                         $src = ($c -join [Environment]::NewLine) -replace '(?m)\bexit\s+(\d+)\b', 'return $1'
+::PSHOST                         $r = & ([scriptblock]::Create($src))
+::PSHOST                         $nicRc = [int](@($r)[-1])
+::PSHOST                     } else { $nicRc = 1 }
+::PSHOST                 } catch { $nicRc = 1 }
+::PSHOST                 if ($usage -eq '0') {
+::PSHOST                     Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' -and $_.Virtual -eq $false } | ForEach-Object { Disable-NetAdapterBinding -Name $_.Name -ComponentID 'ms_lldp','ms_implat' -ErrorAction SilentlyContinue }
+::PSHOST                 } else {
+::PSHOST                     Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' -and $_.Virtual -eq $false } | ForEach-Object { Enable-NetAdapterBinding -Name $_.Name -ComponentID 'ms_lldp' -ErrorAction SilentlyContinue; Disable-NetAdapterBinding -Name $_.Name -ComponentID 'ms_implat' -ErrorAction SilentlyContinue }
+::PSHOST                 }
+::PSHOST                 if ($power -eq '0') {
+::PSHOST                     $cpu = @(Get-CimInstance Win32_Processor -Property NumberOfCores,NumberOfLogicalProcessors)
+::PSHOST                     $cores = ($cpu | Measure-Object NumberOfCores -Sum).Sum
+::PSHOST                     $logical = ($cpu | Measure-Object NumberOfLogicalProcessors -Sum).Sum
+::PSHOST                     $base = if ($logical -gt $cores -and $logical -ge 4) { 2 } elseif ($logical -ge 2) { 1 } else { 0 }
+::PSHOST                     if ($base -gt 0) {
+::PSHOST                         if (-not (Test-Path 'HKLM:\SYSTEM\CurrentControlSet\Services\Ndis\Parameters')) { New-Item -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\Ndis\Parameters' -Force | Out-Null }
+::PSHOST                         New-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\Ndis\Parameters' -Name RssBaseCpu -PropertyType DWord -Value $base -Force | Out-Null
+::PSHOST                         Get-NetAdapter -Physical | Where-Object { $_.AdminStatus -eq 'Up' } | ForEach-Object { if (Get-NetAdapterRss -Name $_.Name) { Set-NetAdapterRss -Name $_.Name -BaseProcessorNumber $base -NoRestart } }
+::PSHOST                     }
+::PSHOST                 } else {
+::PSHOST                     Get-NetAdapter -Physical | ForEach-Object { if (Get-NetAdapterRss -Name $_.Name) { Set-NetAdapterRss -Name $_.Name -BaseProcessorNumber 0 -NoRestart } }
+::PSHOST                 }
+::PSHOST                 & ipconfig.exe /flushdns *> $null
+::PSHOST                 & nbtstat.exe -R *> $null
+::PSHOST                 & nbtstat.exe -RR *> $null
+::PSHOST                 return $nicRc
+::PSHOST             }).AddArgument($env:WINOPT_SELF_BACKUP_SOURCE).AddArgument($v['PROFIL_POWER']).AddArgument($v['PROFIL_USAGE']).AddArgument($shared)
+::PSHOST         }
+::PSHOST         'AIO_STR_ALL' {
+::PSHOST             $shared.StrDlEvent.Reset()
+::PSHOST             [void]$ps.AddScript({
+::PSHOST                 param($srcDir, $baseUrl, $sdir, $exe, $lnk, $sh)
+::PSHOST                 $ErrorActionPreference = 'Stop'
+::PSHOST                 try {
+::PSHOST                     if (-not (Test-Path -LiteralPath $sdir)) { New-Item -ItemType Directory -Path $sdir -Force | Out-Null }
+::PSHOST                     $oldDir = Join-Path $env:ProgramFiles 'OptimizerAllInOne'
+::PSHOST                     if (-not (Test-Path -LiteralPath $exe) -and (Test-Path -LiteralPath (Join-Path $oldDir 'SetTimerResolution.exe'))) {
+::PSHOST                         Move-Item -LiteralPath (Join-Path $oldDir 'SetTimerResolution.exe') -Destination $exe -Force -EA SilentlyContinue
+::PSHOST                     }
+::PSHOST                     if ((Test-Path -LiteralPath $exe) -and (Get-Item -LiteralPath $exe).Length -lt 10000) { Remove-Item -LiteralPath $exe -Force -EA SilentlyContinue }
+::PSHOST                     if (-not (Test-Path -LiteralPath $exe)) {
+::PSHOST                         $tmp = $exe + '.download'
+::PSHOST                         $localSrc = Join-Path $srcDir 'Tools\Timer & Interrupt\SetTimerResolution.exe'
+::PSHOST                         $have = $false
+::PSHOST                         if ([IO.File]::Exists($localSrc)) { Copy-Item -LiteralPath $localSrc -Destination $tmp -Force; $have = $true }
+::PSHOST                         if (-not $have) {
+::PSHOST                             $url = $baseUrl + '/Tools/Timer%20%26%20Interrupt/SetTimerResolution.exe'
+::PSHOST                             [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+::PSHOST                             $wc = New-Object Net.WebClient; $wc.DownloadFile($url, $tmp)
+::PSHOST                         }
+::PSHOST                         $b = [IO.File]::ReadAllBytes($tmp)
+::PSHOST                         if ($b.Length -lt 10000 -or $b[0] -ne 77 -or $b[1] -ne 90) { Remove-Item -LiteralPath $tmp -Force -EA SilentlyContinue; return 1 }
+::PSHOST                         $o = [BitConverter]::ToInt32($b, 60)
+::PSHOST                         if ($o -lt 64 -or $o + 4 -gt $b.Length -or $b[$o] -ne 80 -or $b[$o+1] -ne 69 -or $b[$o+2] -ne 0 -or $b[$o+3] -ne 0) { Remove-Item -LiteralPath $tmp -Force -EA SilentlyContinue; return 1 }
+::PSHOST                         Move-Item -LiteralPath $tmp -Destination $exe -Force
+::PSHOST                     }
+::PSHOST                     $sh.StrDlEvent.Set()
+::PSHOST                     Get-Process -Name 'SetTimerResolution' -EA SilentlyContinue | Stop-Process -Force -EA SilentlyContinue
+::PSHOST                     $prevEap = $ErrorActionPreference; $ErrorActionPreference = 'SilentlyContinue'; & schtasks.exe /delete /tn 'WindowsOptimizer SetTimerResolution' /f *> $null; $ErrorActionPreference = $prevEap
+::PSHOST                     $d = Split-Path -Parent $lnk; New-Item -ItemType Directory -Path $d -Force | Out-Null
+::PSHOST                     $w = New-Object -ComObject WScript.Shell; $s = $w.CreateShortcut($lnk)
+::PSHOST                     $s.TargetPath = $exe; $s.Arguments = '--resolution 5275 --no-console'; $s.WorkingDirectory = $sdir; $s.Description = 'SetTimerResolution - WindowsOptimizer'; $s.Save()
+::PSHOST                     $chk = $w.CreateShortcut($lnk)
+::PSHOST                     if (-not (Test-Path -LiteralPath $lnk) -or $chk.TargetPath -ne $exe -or $chk.Arguments -ne '--resolution 5275 --no-console') { return 1 }
+::PSHOST                     Start-Process -FilePath $exe -ArgumentList '--resolution','5275','--no-console' -WorkingDirectory $sdir -WindowStyle Hidden -ErrorAction Stop
+::PSHOST                     Start-Sleep -Milliseconds 700
+::PSHOST                     if (-not (Get-Process -Name 'SetTimerResolution' -EA SilentlyContinue)) { return 1 }
+::PSHOST                     return 0
+::PSHOST                 } catch { return 1 } finally { $sh.StrDlEvent.Set() }
+::PSHOST             }).AddArgument($env:WINOPT_SOURCE_DIR).AddArgument($env:WINOPT_RELEASE_BASE_URL).AddArgument($v['STR_DIR']).AddArgument($v['STR_EXE']).AddArgument($v['STR_STARTUP_LNK']).AddArgument($shared)
+::PSHOST         }
 ::PSHOST         'TRIM_VOLUMES' {
 ::PSHOST             [void]$ps.AddScript({
 ::PSHOST                 param($srcPath)
@@ -6858,6 +7272,13 @@ exit /b 0
 ::PSHOST 
 ::PSHOST $cur = New-Object IO.Pipes.NamedPipeServerStream($pipeName, [IO.Pipes.PipeDirection]::Out, 4)
 ::PSHOST [IO.File]::WriteAllText($readyFile, '1', [Text.Encoding]::ASCII)
+::PSHOST $jNat = [powershell]::Create(); $jNat.RunspacePool = $pool
+::PSHOST [void]$jNat.AddScript({
+::PSHOST     if (-not ('WinOptNative' -as [type])) {
+::PSHOST         Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class WinOptNative { [DllImport("powrprof.dll")] public static extern uint PowerGetActiveScheme(IntPtr UserRootPowerKey, out IntPtr ActivePolicyGuid); [DllImport("powrprof.dll")] public static extern uint PowerWriteACValueIndex(IntPtr RootPowerKey, ref Guid SchemeGuid, ref Guid SubGroupOfPowerSettingsGuid, ref Guid PowerSettingGuid, uint AcValueIndex); [DllImport("powrprof.dll")] public static extern uint PowerWriteDCValueIndex(IntPtr RootPowerKey, ref Guid SchemeGuid, ref Guid SubGroupOfPowerSettingsGuid, ref Guid PowerSettingGuid, uint DcValueIndex); [DllImport("kernel32.dll")] public static extern IntPtr LocalFree(IntPtr hMem); }' -ErrorAction SilentlyContinue
+::PSHOST     }
+::PSHOST })
+::PSHOST [void]$jNat.BeginInvoke()
 ::PSHOST while ($true) {
 ::PSHOST     $cur.WaitForConnection()
 ::PSHOST     $next = New-Object IO.Pipes.NamedPipeServerStream($pipeName, [IO.Pipes.PipeDirection]::Out, 4)
