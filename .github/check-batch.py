@@ -63,6 +63,67 @@ def check_labels(lines):
     return len(labels), problems
 
 
+def _strip_cmd_quoted_and_escaped(line):
+    out, i, inq = [], 0, False
+    while i < len(line):
+        ch = line[i]
+        if inq:
+            if ch == '"':
+                inq = False
+        elif ch == '^':
+            i += 1
+        elif ch == '"':
+            inq = True
+        else:
+            out.append(ch)
+        i += 1
+    return "".join(out)
+
+
+def check_structure(lines):
+    problems = []
+    depth = 0
+    open_stack = []
+    for n, line in enumerate(lines, 1):
+        stripped = line.strip()
+        if LABEL.match(line.rstrip()):
+            if depth != 0:
+                problems.append(f"L{n}: label {stripped} inside parenthesized block (depth={depth})")
+                depth = 0
+                open_stack.clear()
+            continue
+        if COMMENT.match(line):
+            if depth > 0 and re.match(r"^\s*::", line):
+                unq = _strip_cmd_quoted_and_escaped(line)
+                if ")" in unq:
+                    problems.append(f"L{n}: unescaped ')' in :: comment inside block (depth={depth})")
+            continue
+        unq = _strip_cmd_quoted_and_escaped(line)
+        if depth > 0 and re.match(r"^\s*@?echo\b", unq, re.I) and ")" in unq:
+            problems.append(f"L{n}: unescaped ')' in echo inside block (depth={depth})")
+            continue
+        opens = unq.count("(")
+        closes = unq.count(")")
+        delta = opens - closes
+        if depth == 0 and delta < 0:
+            problems.append(f"L{n}: orphan ')' (depth=0)")
+            continue
+        if depth + delta < 0:
+            problems.append(f"L{n}: orphan ')' (depth={depth}, delta={delta})")
+            depth = 0
+            open_stack.clear()
+            continue
+        if delta > 0:
+            open_stack.extend([n] * delta)
+        elif delta < 0:
+            del open_stack[delta:]
+        depth += delta
+    if depth != 0:
+        first_open = open_stack[0] if open_stack else 0
+        problems.append(f"L{first_open}: unclosed block at EOF (final paren depth={depth})")
+    return problems
+
+
 def main(path):
     try:
         data = Path(path).read_bytes()
@@ -73,12 +134,16 @@ def main(path):
     print(f"[{'OK' if code == 0 else 'FAIL'}] format: {message}")
     if code:
         return code
-    count, problems = check_labels(data.decode("ascii").split("\r\n"))
-    for problem in problems:
+    lines = data.decode("ascii").split("\r\n")
+    count, problems = check_labels(lines)
+    struct_problems = check_structure(lines)
+    all_problems = problems + struct_problems
+    for problem in all_problems:
         print(f"[FAIL] {problem}")
-    if problems:
+    if all_problems:
         return 1
     print(f"[OK] labels: {count} unique, every goto/call target exists, every label reachable")
+    print("[OK] structure: paren depth 0, no orphan ')', no label/unsafe echo in block")
     return 0
 
 
