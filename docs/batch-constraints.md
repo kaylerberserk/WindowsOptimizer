@@ -76,8 +76,7 @@
 
 - `MaxFrameLatency` belongs to each device class key, not `GraphicsDrivers`.
 - Use `Windows\Temp` when elevated user `TEMP` might be unmapped; environment-based PowerShell copies preserve exclamation marks.
-- NPI CLI import accepts 2.4.x (bundled binary 2.4.0.29) and versions `>=3.0.1.10`; the script rejects 3.x below 3.0.1.10.
-- Restore only imported Base Profile SettingIDs through `ResetValue` (`DRS_RestoreProfileDefaultSetting` + `SaveSettings`), preserving unrelated customizations.
+- Use the bundled 2.4.0.29 DRS service for individual DWORD writes. Skip customized IDs. Normal only resets unchanged recorded values from the current profile. A failed receipt write after saving requires manual recovery. Never infer ownership of legacy overrides from the value alone.
 
 ## TCP
 

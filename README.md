@@ -209,7 +209,9 @@ Il ne cible pas les dossiers Documents, Images ou Vidéos actuels, mais vide la 
 <summary><strong>Quels outils se lancent automatiquement ?</strong></summary>
 
 - **Valorant** ne change qu'avec **[G] → [V]**, jeu fermé : tous les comptes Valorant du profil Windows élevé reçoivent plein écran, qualité minimale et VSync/HDR coupés. Résolution et clés non ciblées sont conservées. La restauration remplace les fichiers entiers par leur première sauvegarde `.winopt-backup`, écrasant les modifications ultérieures.
-- **Gaming** peut lancer NVIDIA Profile Inspector et son profil sur un GPU NVIDIA compatible.
+- **Gaming + Performance Max** applique les réglages du profil NVIDIA sans remplacer les personnalisations détectées. Gaming + Éco laisse le profil en place. Normal demande le retour aux valeurs du pilote pour les réglages enregistrés par cette version et encore identiques.
+- **Récupération NVIDIA**. Les versions antérieures ne conservaient pas la liste des modifications effectuées. Dans NVIDIA Profile Inspector, exportez vos profils avant de modifier le profil de base. Vérifiez notamment G-SYNC, VRR, rBAR, DLSS, la limite de fréquence et la mémoire CUDA. Rétablissez individuellement les valeurs du pilote que vous reconnaissez. Les 22 entrées retirées du fichier ne sont pas effacées automatiquement.
+- **Navigateurs**. La section système autorise le préchargement Chrome en l’absence de stratégie. Performance Max peut désactiver la mise en veille des onglets et les économies d’énergie. Éco retire les stratégies d’énergie ajoutées par cette version si elles sont encore inchangées. Les réglages de confidentialité Edge restent dans [G] → [P].
 - **Performance Max** peut installer, lancer et ajouter SetTimerResolution au démarrage avec `--resolution 5275`, soit 0,5275 ms demandée, expérimental. Eco retire ce démarrage.
 - Le profil O&O ShutUp10 (`Tools/`), GoInterruptPolicy, MeasureSleep et les modèles de `Game Configs/` sont fournis dans le dépôt mais ne sont ni exécutés ni appliqués automatiquement.
 
