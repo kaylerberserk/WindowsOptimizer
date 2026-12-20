@@ -6068,7 +6068,7 @@ endlocal & set "WINOPT_PS_PIPE=%WINOPT_PS_PIPE%" & exit /b %WINOPT_TIMER_RC%
 ::TIMERPS       $xml=New-Object xml;$xml.Load($f)
 ::TIMERPS       foreach($e in $xml.SelectNodes("//*[local-name()='LogEntry'][@guid='436954b1-cc2d-4740-9f97-23d1f2c1210e']")){
 ::TIMERPS         $m=@{};foreach($d in $e.Details.Detail){$m[$d.guid]=[string]$d.Value}
-::TIMERPS         $p=($m['d08924ce-6dac-46b4-80c2-4ece748e059c'] -split '\')[-1]
+::TIMERPS         $p=($m['d08924ce-6dac-46b4-80c2-4ece748e059c'] -split '\\')[-1]
 ::TIMERPS         if($p){$list+=($p+' ('+$m['df18c017-1af7-45aa-8393-f922d1c6046b']+')')}
 ::TIMERPS       }
 ::TIMERPS     }
