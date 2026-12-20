@@ -52,6 +52,7 @@
 ## System
 
 - Keep `InitialKeyboardIndicators`, `PeriodInNanoSeconds`, F1/COM, Store access, and Bluetooth/Hello/RDP/Spooler/PlugPlay intact.
+- Query `AppxAllUserStore` (installed and provisioned packages) before loading the Appx/DISM modules to remove legacy Cortana. Its `Config`, `Deprovisioned`, `Deleted` and `EndOfLife` keys do not prove that a package is present.
 - `ShowFrequent` affects recent-file display, not indexing.
 - Keep `DiagLog` and `SEMgrSvc` Manual on Normal+Eco laptops (battery E3/SRUM and modern power settings depend on them).
 - Preserve one-time `hosts` backups.
@@ -70,6 +71,8 @@
 - Stock Prefetcher was `3`, `SfTracingState` `1` (Windows rewrites it at boot; absence is not stock for the latter).
 - NTFS observed `LastAccess=-2147483646`, `8.3=2`, others `0`; stock long paths disabled.
 - Keep Windows TRIM scheduling.
+- *Tout optimiser* runs the manual TRIM in the runtime worker, because it only blocks the console; `WAIT_AIO_RUNTIMES` shows its result. `:TRIM_SSD_VOLUMES` enables delete notifications itself, since the worker may reach it before section 3. The Storage module contains scripts and needs `-ExecutionPolicy Bypass`.
+- `::PSHOST ` runs one persistent PowerShell 5.1 host per batch session over a pre-listening named pipe (`set /p`) with a 3-slot `RunspacePool` (`InitialSessionState.CreateDefault()` + `ExecutionPolicy=Bypass`, without passing `$Host`) for parallel *Tout optimiser* jobs (`HOSTS_DEF`, `MEM`, `TRIM`, `RESV`). Pass worker scriptblocks as strings (`[scriptblock]::Create(...)`) so PowerShell 5.1 cmdlets stay bound to the worker runspace; every caller keeps a standalone `powershell.exe` fallback.
 - Native `nvmedisk.sys` support is documented for Server 2025; do not revive undocumented client `FeatureManagement`/`Storport` overrides.
 
 ## NVIDIA
