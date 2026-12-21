@@ -70,7 +70,7 @@
 ## Memory/storage
 
 - Reuse validated `HW_RAM` before querying again; compression depends on the 8 GiB threshold in `SET_MEMORY_POWER_PROFILE`.
-- Stock Prefetcher was `3`, `SfTracingState` `1` (Windows rewrites it at boot; absence is not stock for the latter).
+- Stock Prefetcher was `3`, `SfTracingState` `1` (Windows rewrites it at boot; absence is not stock for the latter). Every profile writes `EnablePrefetcher=3` and `EnableSuperfetch=3` (the value SysMain itself writes); Gaming `1`/`1` was retired without a measured gain.
 - NTFS observed `LastAccess=-2147483646`, `8.3=2`, others `0`; stock long paths disabled.
 - Keep Windows TRIM scheduling.
 - *Tout optimiser* starts manual TRIM in the persistent host or the runtime worker. Both background paths enable delete notifications first because they can run before section 3. Standalone execution uses section 3 directly. The Storage module contains scripts and needs `-ExecutionPolicy Bypass`.
