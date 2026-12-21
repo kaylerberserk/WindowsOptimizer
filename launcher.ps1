@@ -30,7 +30,16 @@ if ($baseUri.Scheme -ne "https" -or
     $segments[2] -notmatch '^(main|[0-9a-fA-F]{40})$') {
     Stop-Launcher "La source doit etre la branche 'main' ou un commit SHA-1 complet du depot officiel WindowsOptimizer." -NoPause
 }
-$BaseUrl = $baseUri.AbsoluteUri.TrimEnd("/")
+$revision = $segments[2]
+if ($revision -eq 'main') {
+    try {
+        $revision = (Invoke-RestMethod -Uri 'https://api.github.com/repos/kaylerberserk/WindowsOptimizer/commits/main' -TimeoutSec 20 -ErrorAction Stop).sha
+        if ($revision -notmatch '^[0-9a-f]{40}$') { throw 'Revision invalide' }
+    } catch {
+        $revision = 'main'
+    }
+}
+$BaseUrl = "https://raw.githubusercontent.com/kaylerberserk/WindowsOptimizer/$revision"
 
 $runId = [guid]::NewGuid().ToString("N")
 $scriptRoot = Join-Path $env:TEMP ("WindowsOptimizer_aio_{0}" -f $runId)
@@ -118,7 +127,7 @@ $exitCode = 1
 try {
     $env:WINOPT_RELEASE_BASE_URL = $BaseUrl
     $quote = [char]34
-    $cmdArguments = "/d /e:on /v:off /s /c $quote$quote$scriptPath$quote$quote"
+    $cmdArguments = "/d /e:on /v:off /s /c ${quote}set ${quote}WINOPT_RELEASE_BASE_URL=$BaseUrl$quote && $quote$scriptPath$quote$quote"
     $start = @{
         FilePath = $env:ComSpec
         ArgumentList = $cmdArguments

@@ -4,6 +4,8 @@
 
 ## Startup/launcher
 
+- Resolve main once and pass the pinned URL through elevation. Standalone batches pin an immutable resource revision. When updating a bundled asset, advance that pin to a commit containing all three matching assets.
+
 - Prefetch the timer before elevation because proxies/user sessions may be unavailable under `RunAs`; retain the batch fallback.
 - The launcher destination must keep the batch lookup path relative to `WINOPT_SOURCE_DIR`: `Tools/Timer & Interrupt/SetTimerResolution.exe`.
 - Pass the same publication base to optional resources and launch a dedicated elevated CMD window.
@@ -119,7 +121,7 @@
 
 ## Timers/storage calls
 
-- Use one Startup shortcut. Deferred calibration caches the first result, including fallback, until Performance Max is requested again. A `LOCKED` result is measured again at the next sign-in because another process held a finer resolution.
+- Use one Startup shortcut. Deferred calibration retries one inconclusive startup result at next sign-in. Two consecutive fallbacks keep the safe request until Performance Max is requested again, without promoting it to a measured result. A `LOCKED` result is measured again at the next sign-in because another process held a finer resolution.
 - Calibration interleaves every value from 0.500 to 0.550 ms in shuffled blocks of consecutive `Sleep(1)` calls, then measures the values near the edge again. The edge is the lowest value whose late-wake rate is not worse than the rate above 0.5275 ms; the request adds 0.003 ms. Do not require zero late wakes: 10 to 20 % is the constant background on the reference PC.
 - With `GlobalTimerResolutionRequests=1` the finest request wins for every process. A game that requests 0.5 ms (seen from `sl.interposer.dll`) overrides SetTimerResolution while it runs. BCD configuration cannot prove that a reboot occurred. Never recreate the shared RunOnce key. During *Tout optimiser*, calibration is always deferred to the next sign-in: background jobs would distort the sampled sleeps.
 
@@ -140,7 +142,7 @@
 - Restore only CFG/SEHOP choices without resetting unrelated mitigations; HVCI may keep the vulnerable-driver blocklist active.
 - Defender reactivation must mirror direct `Start=4` writes even when SCM rejects a loaded-driver change; report effective state on both paths.
 - The `hosts` block makes Defender flag the file (`SettingsModifier:Win32/PossibleHostsFileHijack`); Microsoft documents a Defender exclusion for a deliberately modified `hosts` file.
-- Add that exclusion only when the write succeeded (`HOSTS_RC=0`), for the `hosts` file alone, never the `etc` folder or a parent; exit code `10` means already excluded, nothing to do.
+- Do not exclude hosts automatically. Remove an existing exact-path exclusion only with explicit confirmation. Declining Defender changes in the full run also skips scan tuning and process priority changes.
 
 ## AI
 
