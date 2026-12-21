@@ -1,7 +1,7 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
 if not defined WINOPT_SOURCE_DIR set "WINOPT_SOURCE_DIR=%~dp0"
-if not defined WINOPT_RELEASE_BASE_URL set "WINOPT_RELEASE_BASE_URL=https://raw.githubusercontent.com/kaylerberserk/WindowsOptimizer/main"
+if not defined WINOPT_RELEASE_BASE_URL set "WINOPT_RELEASE_BASE_URL=https://raw.githubusercontent.com/kaylerberserk/WindowsOptimizer/5a5796ac3d187889ff1efda0741d5f7180330da3"
 set "WINOPT_SELF=%~f0"
 set "WINOPT_SELF_BACKUP_SOURCE=%~f0"
 
@@ -763,13 +763,15 @@ echo %COLOR_YELLOW%[2]%COLOR_RESET% %COLOR_GREEN%Corriger les anciens blocages S
 echo     Retire le refus Everyone ajoute par l'ancien script sur store.db.
 echo     Reactive famille, synchro, licences et diagnostics fonctionnels presents.
 echo     Ce sont des corrections ciblees, pas la restauration de leur etat initial.
-echo %COLOR_YELLOW%[3]%COLOR_RESET% %COLOR_GREEN%Protections noyau : restaurer la capture ou la base Windows documentee%COLOR_RESET%
+echo %COLOR_YELLOW%[3]%COLOR_RESET% %COLOR_GREEN%Restaurer les protections noyau et les anciennes analyses Defender%COLOR_RESET%
 echo %COLOR_YELLOW%[4]%COLOR_RESET% %COLOR_GREEN%Reactiver Defender et SmartScreen - action distincte de la restauration%COLOR_RESET%
 echo %COLOR_YELLOW%[5]%COLOR_RESET% %COLOR_GREEN%Reactiver UAC - redemarrage requis%COLOR_RESET%
 echo %COLOR_YELLOW%[H]%COLOR_RESET% %COLOR_GREEN%Examiner les anciens reglages du registre%COLOR_RESET%
-call :SUBMENU_CHOICE "Gestion Windows" "Recuperation [1-5, H, M] : " 12345HM
-if !errorlevel! EQU 7 goto :MENU_GESTION_WINDOWS
-if !errorlevel! EQU 6 goto :RECUPERATION_HISTORIQUE
+echo %COLOR_YELLOW%[6]%COLOR_RESET% %COLOR_GREEN%Retirer l'exclusion Defender du fichier hosts%COLOR_RESET%
+call :SUBMENU_CHOICE "Gestion Windows" "Recuperation [1-6, H, M] : " 123456HM
+if !errorlevel! EQU 8 goto :MENU_GESTION_WINDOWS
+if !errorlevel! EQU 7 goto :RECUPERATION_HISTORIQUE
+if !errorlevel! EQU 6 goto :RECUPERATION_HOSTS
 if !errorlevel! EQU 5 goto :RECUPERATION_UAC
 if !errorlevel! EQU 4 goto :RECUPERATION_DEFENDER
 if !errorlevel! EQU 3 goto :RECUPERATION_PROTECTIONS
@@ -870,6 +872,19 @@ if !errorlevel! NEQ 0 goto :MENU_RECUPERATION
 call :RESTAURER_PROTECTIONS_SECURITE
 call :RESTORE_DEFENDER_PERF_SECTION
 call :FINISH_ACTION "Mode Defaut Windows"
+goto :MENU_RECUPERATION
+
+:RECUPERATION_HOSTS
+echo Cette action retire aussi une exclusion personnelle du fichier hosts.
+call :ASK_CONFIRM "%STYLE_BOLD%%COLOR_YELLOW%Retirer cette exclusion et laisser Defender analyser le fichier hosts ? [O/N] : %COLOR_RESET%"
+if !errorlevel! NEQ 0 goto :MENU_RECUPERATION
+powershell -NoProfile -Command "$ErrorActionPreference='Stop';try{$h=Join-Path $env:SystemRoot 'System32\drivers\etc\hosts';if((Get-MpPreference).ExclusionPath -contains $h){Remove-MpPreference -ExclusionPath $h;if((Get-MpPreference).ExclusionPath -contains $h){exit 1}};exit 0}catch{exit 1}" >nul 2>&1
+if !errorlevel! EQU 0 (
+    echo %COLOR_GREEN%[OK]%COLOR_RESET% Aucune exclusion Defender pour ce chemin exact.
+) else (
+    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% Retrait de l'exclusion non confirme.
+)
+pause
 goto :MENU_RECUPERATION
 
 :RECUPERATION_UAC
@@ -1144,7 +1159,7 @@ echo %COLOR_WHITE% Le desactiver coupe l'analyse en temps reel et SmartScreen.%C
 echo.
 echo %COLOR_RED% [ATTENTION]%COLOR_RESET% %COLOR_WHITE%Ne le desactivez que si un autre antivirus protege le PC.%COLOR_RESET%
 echo %COLOR_YELLOW% [INFO]%COLOR_RESET% %COLOR_WHITE%Vous pourrez reactiver Defender depuis Gestion Windows.%COLOR_RESET%
-if "!PROFIL_POWER!"=="0" echo %COLOR_YELLOW% [INFO]%COLOR_RESET% %COLOR_WHITE%Performance max allege aussi les analyses Defender.%COLOR_RESET%
+echo %COLOR_WHITE% Le profil energie ne change pas les analyses Defender.%COLOR_RESET%
 echo.
 echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
 echo %COLOR_RED% [O] DESACTIVER%COLOR_RESET%        - Couper Defender et les protections associees
@@ -1231,15 +1246,8 @@ if "!APPLIQUER_SECURITE!"=="1" (
 )
 if "!DESACTIVER_DEFENDER!"=="1" (
     echo %COLOR_RED% [DESACTIVER]%COLOR_RESET% %COLOR_WHITE%Windows Defender%COLOR_RESET%
-) else if "!PROFIL_POWER!"=="0" (
-    echo %COLOR_YELLOW% [ALLEGE]%COLOR_RESET% %COLOR_WHITE%Windows Defender par Performance max%COLOR_RESET%
 ) else (
-    reg query "HKLM\SOFTWARE\WindowsOptimizer\DefenderPerf" /v Captured >nul 2>&1
-    if !errorlevel! EQU 0 (
-        echo %COLOR_CYAN% [RETABLIR]%COLOR_RESET% %COLOR_WHITE%Analyses Windows Defender d'avant Performance max%COLOR_RESET%
-    ) else (
-        echo %COLOR_GREEN% [INCHANGE]%COLOR_RESET% %COLOR_WHITE%Windows Defender%COLOR_RESET%
-    )
+    echo %COLOR_GREEN% [INCHANGE]%COLOR_RESET% %COLOR_WHITE%Windows Defender et SmartScreen%COLOR_RESET%
 )
 if "!DESACTIVER_ANIMATIONS!"=="1" (
     echo %COLOR_YELLOW% [DESACTIVER]%COLOR_RESET% %COLOR_WHITE%Animations Windows%COLOR_RESET%
@@ -1290,13 +1298,14 @@ if !errorlevel! NEQ 0 (
 )
 set "AIO_POWER_PRESELECTED=1"
 set "AIO_TRIM_IN_PSHOST="
-set "AIO_HOSTS_DEF_AWAITED=0"
+set "AIO_HOSTS_ASYNC=0"
 set "AIO_BG_JOBS=0"
 if defined WINOPT_PS_PIPE (
     set "RAM_GB=0"
     for /f "delims=0123456789" %%X in ("x!HW_RAM!") do if "%%X"=="x" if defined HW_RAM set "RAM_GB=!HW_RAM!"
     set "HOSTS=%SystemRoot%\System32\drivers\etc\hosts"
-    call :PS_ASYNC HOSTS_DEF AIO_HOSTS_AND_DEF
+    call :PS_ASYNC HOSTS_BLOCK AIO_HOSTS
+    if !errorlevel! EQU 0 set "AIO_HOSTS_ASYNC=1"
     call :PS_ASYNC MEM MEM_PROFILE
     if "!PROFIL_POWER!"=="0" (
         set "STR_DIR=%ProgramFiles%\SetTimerResolution"
@@ -1332,17 +1341,7 @@ if "!PROFIL_POWER!"=="0" (
 if "!APPLIQUER_SECURITE!"=="1" (
     call :APPLIQUER_PROFIL_SECURITE
 )
-set "AIO_DEFENDER_OFF=0"
-if "!PROFIL_POWER!"=="0" set "DEFENDER_PERF_UNDONE="
-if "!DESACTIVER_DEFENDER!"=="1" (
-    call :DESACTIVER_DEFENDER_SECTION
-    if !errorlevel! EQU 0 set "AIO_DEFENDER_OFF=1"
-)
-set "AIO_DEFENDER_PERF_RC="
-if "!PROFIL_POWER!"=="0" if "!AIO_DEFENDER_OFF!"=="0" (
-    call :APPLY_DEFENDER_PERF_SECTION
-    set "AIO_DEFENDER_PERF_RC=!errorlevel!"
-)
+if "!DESACTIVER_DEFENDER!"=="1" call :DESACTIVER_DEFENDER_SECTION
 if "!DESACTIVER_ANIMATIONS!"=="1" (
     call :DESACTIVER_ANIMATIONS_SECTION
 )
@@ -1364,7 +1363,7 @@ if "!AIO_BG_JOBS!"=="1" if defined WINOPT_PS_PIPE (
         call :PS_AWAIT NIC_CHAIN
         if !errorlevel! NEQ 0 set "AIO_NETWORK_RC=1"
     )
-    if "!AIO_HOSTS_DEF_AWAITED!"=="0" call :PS_AWAIT HOSTS_DEF
+    if "!AIO_HOSTS_ASYNC!"=="1" call :PS_AWAIT HOSTS_BLOCK
     call :PS_AWAIT RESV
     if "!AIO_TRIM_IN_PSHOST!"=="1" (
         call :PS_AWAIT TRIM
@@ -1372,7 +1371,7 @@ if "!AIO_BG_JOBS!"=="1" if defined WINOPT_PS_PIPE (
     )
 )
 set "AIO_NIC_ASYNC="
-set "AIO_HOSTS_DEF_AWAITED="
+set "AIO_HOSTS_ASYNC="
 set "AIO_TRIM_IN_PSHOST="
 call :AFFICHER_RESUME_OPTIMISATION
 set "AIO_MODE=0"
@@ -1397,9 +1396,6 @@ set "AIO_NETWORK_RC="
 set "AIO_POWER_RC="
 set "AIO_GPU_RC="
 set "AIO_PERIPH_RC="
-set "AIO_DEFENDER_OFF="
-set "DEFENDER_PERF_UNDONE="
-set "AIO_DEFENDER_PERF_RC="
 goto :MENU_PRINCIPAL
 
 :AFFICHER_RESUME_OPTIMISATION
@@ -1456,13 +1452,9 @@ if "!APPLIQUER_SECURITE!"=="1" (
 )
 if "!DESACTIVER_DEFENDER!"=="1" (
     echo %COLOR_YELLOW%[DEMANDE]%COLOR_RESET% %COLOR_WHITE%Desactivation de Windows Defender demandee.%COLOR_RESET%
-) else if "!DEFENDER_PERF_UNDONE!"=="1" (
-    echo %COLOR_GREEN%[OK]%COLOR_RESET% %COLOR_WHITE%Analyses Defender d'avant Performance max retablies.%COLOR_RESET%
-) else if not defined AIO_DEFENDER_PERF_RC (
-    echo %COLOR_CYAN%[INCHANGE]%COLOR_RESET% %COLOR_WHITE%Aucun changement de Windows Defender.%COLOR_RESET%
+) else (
+    echo %COLOR_CYAN%[INCHANGE]%COLOR_RESET% %COLOR_WHITE%Defender et SmartScreen conserves.%COLOR_RESET%
 )
-if "!AIO_DEFENDER_PERF_RC!"=="0" echo %COLOR_GREEN%[OK]%COLOR_RESET% %COLOR_WHITE%Analyses Defender allegees par le profil Performance max.%COLOR_RESET%
-if defined AIO_DEFENDER_PERF_RC if not "!AIO_DEFENDER_PERF_RC!"=="0" echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Profil performance Defender partiel ou refuse par Windows.%COLOR_RESET%
 if "!DESACTIVER_UAC!"=="1" (
     echo %COLOR_YELLOW%[DEMANDE]%COLOR_RESET% %COLOR_WHITE%Desactivation de l'UAC demandee.%COLOR_RESET%
 ) else (
@@ -1538,12 +1530,16 @@ REM  1.1 - Priorites CPU et planification
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Reglage de la reactivite du systeme...%COLOR_RESET%
 for %%V in (CpuPriorityClass IoPriority) do reg delete "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\csrss.exe\PerfOptions" /v "%%V" /f >nul 2>&1
 if "!PROFIL_USAGE!"=="0" (
-    reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\MsMpEng.exe\PerfOptions" /v CpuPriorityClass /t REG_DWORD /d 1 /f >nul 2>&1
+    if not "!AIO_MODE!"=="1" (
+        reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\MsMpEng.exe\PerfOptions" /v CpuPriorityClass /t REG_DWORD /d 1 /f >nul 2>&1
+    )
     reg add "HKLM\SYSTEM\CurrentControlSet\Control\PriorityControl" /v "Win32PrioritySeparation" /t REG_DWORD /d 38 /f >nul 2>&1
 ) else (
     reg add "HKLM\SYSTEM\CurrentControlSet\Control\PriorityControl" /v "Win32PrioritySeparation" /t REG_DWORD /d 2 /f >nul 2>&1
-    reg delete "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\MsMpEng.exe\PerfOptions" /v CpuPriorityClass /f >nul 2>&1
-    reg delete "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\MsMpEngCP.exe\PerfOptions" /v CpuPriorityClass /f >nul 2>&1
+    if not "!AIO_MODE!"=="1" (
+        reg delete "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\MsMpEng.exe\PerfOptions" /v CpuPriorityClass /f >nul 2>&1
+        reg delete "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\MsMpEngCP.exe\PerfOptions" /v CpuPriorityClass /f >nul 2>&1
+    )
 )
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Reglages de reactivite appliques%COLOR_RESET%
 
@@ -1718,7 +1714,7 @@ reg add "HKLM\SYSTEM\CurrentControlSet\Control\WMI\Autologger\ReadyBoot" /v Star
 
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Preparation du blocage de la telemetrie...%COLOR_RESET%
 set "HOSTS=%SystemRoot%\System32\drivers\etc\hosts"
-if "!AIO_BG_JOBS!"=="1" if defined WINOPT_PS_PIPE (
+if "!AIO_HOSTS_ASYNC!"=="1" if defined WINOPT_PS_PIPE (
     call :PS_CALL AWAIT_HOSTS
     set "HOSTS_RC=!errorlevel!"
     goto :HOSTS_APPLIED
@@ -1728,7 +1724,7 @@ if defined WINOPT_PS_PIPE (
     set "HOSTS_RC=!errorlevel!"
     goto :HOSTS_APPLIED
 )
-powershell -NoProfile -Command "$ErrorActionPreference='Stop';$h=$env:HOSTS;$item=$null;$attrs=$null;$tmp=[System.IO.Path]::Combine([System.IO.Path]::GetDirectoryName($h),([System.IO.Path]::GetFileName($h)+'.'+[guid]::NewGuid().ToString('N')+'.tmp'));$crlf=[char]13+[char]10;$s='# Telemetry Block Start';$e='# Telemetry Block End';$domains='vortex.data.microsoft.com','vortex-win.data.microsoft.com','v10.vortex-win.data.microsoft.com','v10.events.data.microsoft.com','telecommand.telemetry.microsoft.com','oca.telemetry.microsoft.com','watson.telemetry.microsoft.com','watsonc.microsoft.com','settings.data.microsoft.com','settings-win.data.microsoft.com','mobile.events.data.microsoft.com','browser.events.data.microsoft.com','self.events.data.microsoft.com','v20.events.data.microsoft.com','telemetry.microsoft.com','telemetrycollector.microsoft.com','pipe.aria.microsoft.com','diagnostics.office.com','activity.windows.com','modern.watson.data.microsoft.com','applicationinsights.microsoft.com','azurewatson.microsoft.com';$nb=$crlf+$s+$crlf;foreach($d in $domains){$nb+='0.0.0.0 '+$d+$crlf};$nb+=$e+$crlf;try{if(Test-Path -LiteralPath $h){$bd=Join-Path $env:WINOPT_BACKUP_DIR 'Hosts';New-Item -ItemType Directory -Path $bd -Force|Out-Null;$dst=Join-Path $bd ('hosts_'+[guid]::NewGuid().ToString('N')+'.bak');Copy-Item -LiteralPath $h -Destination $dst -Force;if(-not(Test-Path -LiteralPath $dst)-or((Get-Item -LiteralPath $dst).Length-ne(Get-Item -LiteralPath $h).Length)){exit 2}}}catch{exit 2};try{if(Test-Path -LiteralPath $h){$cur=[System.IO.File]::ReadAllText($h,[System.Text.Encoding]::GetEncoding(28591))}else{$cur=''};$cur=$cur -replace ('(?s)'+[regex]::Escape($s)+'.*?'+[regex]::Escape($e)),'';foreach($d in $domains){$cur=$cur -replace ('(?m)^0\.0\.0\.0\s+'+[regex]::Escape($d)+'\s*$'),''};$cur=$cur.TrimEnd()+$nb;if(Test-Path -LiteralPath $h){$item=Get-Item -LiteralPath $h -Force;$attrs=$item.Attributes;$item.IsReadOnly=$false};[System.IO.File]::WriteAllText($tmp,$cur,[System.Text.Encoding]::GetEncoding(28591));[System.IO.File]::Copy($tmp,$h,$true);Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue}catch{Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue;exit 1}finally{if($item-ne$null-and$attrs-ne$null){$item.Attributes=$attrs}};try{if((Get-MpPreference).ExclusionPath -contains $h){exit 10};Add-MpPreference -ExclusionPath $h -ErrorAction Stop;exit 0}catch{exit 11}" >nul 2>&1
+powershell -NoProfile -Command "$c=@(foreach($line in [IO.File]::ReadAllLines($env:WINOPT_SELF_BACKUP_SOURCE)){if($line.StartsWith('::PSHOST ')){$line.Substring(9)}});$i=[array]::IndexOf($c,'$sbHosts = {');$j=[array]::IndexOf($c,'$sbMemProfile = {');if($i -lt 0 -or $j -le $i){exit 1};. ([scriptblock]::Create(($c[$i..($j-1)] -join [Environment]::NewLine)));exit (& $sbHosts $env:HOSTS $env:WINOPT_BACKUP_DIR)" >nul 2>&1
 set "HOSTS_RC=!errorlevel!"
 :HOSTS_APPLIED
 if "!HOSTS_RC!"=="2" (
@@ -1737,14 +1733,7 @@ if "!HOSTS_RC!"=="2" (
 ) else if "!HOSTS_RC!"=="0" (
     echo %COLOR_GREEN%[OK]%COLOR_RESET% %COLOR_WHITE%Bloc de telemetrie ajoute au fichier hosts%COLOR_RESET%
     if not "!AIO_MODE!"=="1" ipconfig /flushdns >nul 2>&1
-    echo %COLOR_GREEN%[OK]%COLOR_RESET% %COLOR_WHITE%Fichier hosts exclu de l'analyse Defender.%COLOR_RESET%
-) else if "!HOSTS_RC!"=="10" (
-    echo %COLOR_GREEN%[OK]%COLOR_RESET% %COLOR_WHITE%Bloc de telemetrie ajoute au fichier hosts%COLOR_RESET%
-    if not "!AIO_MODE!"=="1" ipconfig /flushdns >nul 2>&1
-) else if "!HOSTS_RC!"=="11" (
-    echo %COLOR_GREEN%[OK]%COLOR_RESET% %COLOR_WHITE%Bloc de telemetrie ajoute au fichier hosts%COLOR_RESET%
-    if not "!AIO_MODE!"=="1" ipconfig /flushdns >nul 2>&1
-    echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Exclusion Defender du fichier hosts impossible ; Defender peut le signaler.%COLOR_RESET%
+    echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Defender peut signaler le bloc de telemetrie du fichier hosts.%COLOR_RESET%
 ) else (
     echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Fichier hosts non modifie. Les autres reglages continuent.%COLOR_RESET%
 )
@@ -1757,7 +1746,7 @@ set "SERVICE_CONFIG_SKIPPED=0"
 set "SERVICE_CONFIG_FAILED="
 set "WINOPT_SVC_2=WpnService;SysMain;WpnUserService"
 set "WINOPT_SVC_3=W32Time;defragsvc;ALG;AppVClient;BDESVC;CertPropSvc;CscService;GraphicsPerfSvc;icssvc;IKEEXT;lfsvc;MapsBroker;MSDTC;MSiSCSI;NaturalAuthentication;NcaSvc;NcbService;camsvc;NgcSvc;NgcCtnrSvc;PeerDistSvc;PhoneSvc;PNRPAutoReg;PNRPsvc;RpcLocator;SCardSvr;ScDeviceEnum;SstpSvc;stisvc;TroubleshootingSvc;tzautoupdate;WFDSConMgrSvc;WiaRpc;dmwappushservice;WerSvc;SystemSuggestions;uhssvc;CDPUserSvc"
-set "WINOPT_SVC_4=AJRouter;AxInstSV;DiagTrack;diagnosticshub.standardcollector.service;DialogBlockingService;Fax;lltdsvc;NetTcpPortSharing;RemoteAccess;RemoteRegistry;RetailDemo;shpamsvc;ssh-agent;UevAgentService;WalletService;WMPNetworkSvc"
+set "WINOPT_SVC_4=AJRouter;AxInstSV;DiagTrack;diagnosticshub.standardcollector.service;DialogBlockingService;Fax;lltdsvc;NetTcpPortSharing;RemoteAccess;RemoteRegistry;RetailDemo;shpamsvc;UevAgentService;WalletService;WMPNetworkSvc"
 if "!IS_NORMAL_ECO_LAPTOP!"=="1" (
   set "WINOPT_SVC_3=!WINOPT_SVC_3!;SEMgrSvc"
 ) else (
@@ -2297,15 +2286,48 @@ REM WINOPT_REG_END RBLK_13
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%GameDVR desactive. Le mode Jeu reste actif pour les performances%COLOR_RESET%
 
 REM  4.2 - Preferences DirectX (profil-aware : Gaming=latence, Normal=confort visuel)
-if "!PROFIL_USAGE!"=="0" (
-    echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Reglages graphiques Gaming : latence prioritaire.%COLOR_RESET%
-    reg add "HKCU\Software\Microsoft\DirectX\UserGpuPreferences" /v "DirectXUserGlobalSettings" /t REG_SZ /d "AutoHDREnable=0;VRROptimizeEnable=1;SwapEffectUpgradeEnable=1;" /f >nul 2>&1
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Reglages DirectX pour reduire la latence%COLOR_RESET%
+powershell -NoProfile -Command "$ErrorActionPreference='Stop';$c=[IO.File]::ReadAllLines($env:WINOPT_SELF_BACKUP_SOURCE).Where({$_.StartsWith('::DXPS ')}).ForEach({$_.Substring(7)});if(-not $c){exit 1};& ([scriptblock]::Create($c -join [Environment]::NewLine))"
+if errorlevel 1 (
+    set "GPU_SECTION_ERROR=1"
+    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% Preferences DirectX non confirmees.
 ) else (
-    echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Reglages DirectX pour l'affichage...%COLOR_RESET%
-    reg delete "HKCU\Software\Microsoft\DirectX\UserGpuPreferences" /v "DirectXUserGlobalSettings" /f >nul 2>&1
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Reglages DirectX rendus au comportement natif%COLOR_RESET%
+    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% Preferences DirectX traitees.
 )
+::DXPS $path='HKCU:\Software\Microsoft\DirectX\UserGpuPreferences'
+::DXPS $name='DirectXUserGlobalSettings'
+::DXPS $backup='HKCU:\Software\WindowsOptimizer\DirectX'
+::DXPS $target='AutoHDREnable=0;VRROptimizeEnable=1;SwapEffectUpgradeEnable=1;'
+::DXPS $owned='(?i)^\s*(AutoHDREnable|VRROptimizeEnable|SwapEffectUpgradeEnable)\s*='
+::DXPS function Other($text){return (@($text -split ';' | Where-Object {$_ -and $_ -notmatch $owned}) -join ';')}
+::DXPS $gaming=$env:PROFIL_USAGE -eq '0'
+::DXPS $saved=(Get-ItemProperty $backup -ErrorAction SilentlyContinue).$name
+::DXPS if(!$gaming -and $null -eq $saved){return}
+::DXPS $key=Get-Item $path -ErrorAction SilentlyContinue
+::DXPS $current=if($key){$key.GetValue($name)}
+::DXPS if($null -ne $current -and $key.GetValueKind($name) -ne 'String'){throw 'Type DirectX inattendu'}
+::DXPS if($null -eq $saved){
+::DXPS   $saved=ConvertTo-Json -Compress -InputObject @{original=$current}
+::DXPS   if(!(Test-Path $backup)){New-Item $backup -Force | Out-Null}
+::DXPS   New-ItemProperty $backup $name -Value $saved -PropertyType String -Force | Out-Null
+::DXPS }
+::DXPS $record=$saved | ConvertFrom-Json
+::DXPS if($record.PSObject.Properties.Name -notcontains 'original'){throw 'Sauvegarde DirectX invalide'}
+::DXPS $other=Other $current
+::DXPS $next=$record.original
+::DXPS if($gaming -or $other -cne (Other $next)){
+::DXPS   $managed=if($gaming){$target}else{(@($next -split ';' | Where-Object {$_ -match $owned}) -join ';')}
+::DXPS   $next=(@($other,$managed) -ne '') -join ';'
+::DXPS   if($next -and !$next.EndsWith(';')){$next+=';'}
+::DXPS   if(!$next -and $null -eq $record.original){$next=$null}
+::DXPS }
+::DXPS if($null -eq $next){
+::DXPS   if($null -ne $current){Remove-ItemProperty $path $name}
+::DXPS }else{
+::DXPS   if(!$key){New-Item $path -Force | Out-Null}
+::DXPS   New-ItemProperty $path $name -Value $next -PropertyType String -Force | Out-Null
+::DXPS }
+::DXPS if(![object]::Equals($next,((Get-ItemProperty $path -ErrorAction SilentlyContinue).$name))){throw 'Echec DirectX'}
+::DXPS if(!$gaming){Remove-ItemProperty $backup $name}
 
 REM  4.3 - Mode MSI (GPU) et telemetrie NVIDIA
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Reglage des interruptions GPU...%COLOR_RESET%
@@ -2438,51 +2460,13 @@ echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Priorite reseau configuree se
 
 REM  5.2 - Pile TCP/IP Win11
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Reglage de la connexion pour reduire les delais...%COLOR_RESET%
-if defined WINOPT_PS_PIPE (
-    call :PS_CALL NETSH_TCP
-    if !errorlevel! EQU 0 (
-        echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%ECN desactive pour TCP.%COLOR_RESET%
-        goto :NETSH_TCP_DONE
-    )
-)
-netsh int tcp set global autotuninglevel=normal >nul 2>&1
-
-netsh int tcp set heuristics forcews=enabled >nul 2>&1
-
-netsh int tcp set global rss=enabled initialrto=1000 nonsackrttresiliency=disabled maxsynretransmissions=4 >nul 2>&1
-if "!PROFIL_POWER!"=="0" (
-    if "!PROFIL_USAGE!"=="0" (
-        netsh int tcp set global rsc=disabled >nul 2>&1
-    ) else (
-        netsh int tcp set global rsc=enabled >nul 2>&1
-    )
-) else (
-    netsh int tcp set global rsc=enabled >nul 2>&1
-)
-
-if "!PROFIL_USAGE!"=="0" (
-    netsh int tcp set supplemental template=internet congestionprovider=bbr2 >nul 2>&1
-    netsh int tcp set supplemental template=internetcustom congestionprovider=bbr2 >nul 2>&1
-    netsh int tcp set supplemental template=datacenter congestionprovider=bbr2 >nul 2>&1
-    netsh int tcp set supplemental template=datacentercustom congestionprovider=bbr2 >nul 2>&1
-    netsh int tcp set supplemental template=compat congestionprovider=bbr2 >nul 2>&1
-) else (
-    netsh int tcp set supplemental template=internet congestionprovider=cubic >nul 2>&1
-    netsh int tcp set supplemental template=internetcustom congestionprovider=cubic >nul 2>&1
-    netsh int tcp set supplemental template=datacenter congestionprovider=cubic >nul 2>&1
-    netsh int tcp set supplemental template=datacentercustom congestionprovider=cubic >nul 2>&1
-    netsh int tcp set supplemental template=compat congestionprovider=cubic >nul 2>&1
-)
-call :APPLIQUER_PACING_TCP
-netsh int tcp set global ecncapability=disabled >nul 2>&1
+call :SET_TCP_PROFILE
 if errorlevel 1 (
     set "NETWORK_SECTION_ERROR=1"
-    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Desactivation d'ECN pour TCP non appliquee.%COLOR_RESET%
+    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Reglages ou restauration TCP incomplets.%COLOR_RESET%
 ) else (
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%ECN desactive pour TCP.%COLOR_RESET%
+    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Reglages TCP appliques.%COLOR_RESET%
 )
-:NETSH_TCP_DONE
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Connexion configuree pour reduire les delais.%COLOR_RESET%
 
 REM  5.3 - Parametres TCP registre
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Parametres TCP registre...%COLOR_RESET%
@@ -3020,6 +3004,7 @@ if exist "%STR_EXE%" (
             echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Calibrage experimental de la resolution timer...%COLOR_RESET%
             call :CALIBRATE_TIMER_RESOLUTION
             if /i "!STR_CAL_DELTA!"=="LOCKED" set "STR_DEFER_TIMER=1"
+            if /i "!STR_CAL_DELTA!"=="FALLBACK" set "STR_DEFER_TIMER=1"
         )
     )
     if "!STR_DEFER_TIMER!"=="1" (
@@ -3290,6 +3275,8 @@ if not "!AIO_MODE!"=="1" (
     netsh int tcp set global rsc=enabled >nul 2>&1
     call :RESET_NAGLE_PROFILE
     call :APPLIQUER_PACING_TCP
+    call :SET_TCP_PROFILE RESTORE
+    if !errorlevel! NEQ 0 set "NIC_ECO_PROFILE_ERROR=1"
     call :SET_NIC_PROFILE 1 1
     if !errorlevel! NEQ 0 set "NIC_ECO_PROFILE_ERROR=1"
     if "!NIC_CONVERGENCE!"=="1" set "NIC_ECO_PROFILE_ERROR=1"
@@ -3351,8 +3338,10 @@ REM  7.22 - Les surcharges de l'optimiseur ont ete annulees sans toucher aux aut
 set "STR_STARTUP_LNK="
 set "ENERGY_SECTION_RC=0"
 if "!NIC_ECO_PROFILE_ERROR!"=="1" set "ENERGY_SECTION_RC=1"
-call :ANNULER_DEFENDER_PERF
-if !errorlevel! NEQ 0 set "ENERGY_SECTION_RC=1"
+if not "!AIO_MODE!"=="1" (
+    call :RESTORE_DEFENDER_PERF_SECTION
+    if !errorlevel! NEQ 0 set "ENERGY_SECTION_RC=1"
+)
 if "!POWER_MODE_ERROR!"=="1" set "ENERGY_SECTION_RC=1"
 set "NIC_ECO_PROFILE_ERROR="
 set "POWER_MODE_ERROR="
@@ -3790,49 +3779,16 @@ exit /b 1
 :DEFENDER_SECTION_END
 exit /b 1
 
-:APPLY_DEFENDER_PERF_SECTION
-set "DEFENDER_PERF_ERROR=0"
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Profil performance Defender...%COLOR_RESET%
-if "!AIO_BG_JOBS!"=="1" if not "!DESACTIVER_DEFENDER!"=="1" if defined WINOPT_PS_PIPE (
-    set "AIO_HOSTS_DEF_AWAITED=1"
-    call :PS_AWAIT HOSTS_DEF
-    goto :DEFENDER_PERF_DONE
+:RESTORE_DEFENDER_PERF_SECTION
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop';try{$k='HKLM:\SOFTWARE\WindowsOptimizer\DefenderPerf';if(-not(Test-Path -LiteralPath $k)){exit 2};$r=Get-ItemProperty -LiteralPath $k;if($r.Captured -ne 1){exit 1};$m=@{};foreach($n in 'ScanAvgCPULoadFactor','ScanScheduleDay','EnableLowCpuPriority','DisableCpuThrottleOnIdleScans','DisableEmailScanning','DisableRemovableDriveScanning','DisableScanningNetworkFiles','DisableScanningMappedNetworkDrivesForFullScan','EnableFileHashComputation'){if($null -eq $r.$n){exit 1};$m[$n]=[int]$r.$n};$m.ScanAvgCPULoadFactor=[byte]$m.ScanAvgCPULoadFactor;$m.ScanScheduleDay=[int]$m.ScanScheduleDay;foreach($n in @($m.Keys)){if($n -ne 'ScanAvgCPULoadFactor' -and $n -ne 'ScanScheduleDay'){if($m[$n] -notin 0,1){exit 1};$m[$n]=[bool]$m[$n]}};Set-MpPreference @m;$p=Get-MpPreference;foreach($n in $m.Keys){if($null -eq $p.$n -or [int]$p.$n -ne [int]$m[$n]){exit 1}};Remove-Item -LiteralPath $k;exit 0}catch{exit 1}" >nul 2>&1
+if !errorlevel! EQU 2 exit /b 0
+if !errorlevel! NEQ 0 (
+    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Restauration Defender incomplete ou refusee. Capture conservee.%COLOR_RESET%
+    exit /b 1
 )
-if defined WINOPT_PS_PIPE (
-    call :PS_CALL DEFENDER_PERF
-    goto :DEFENDER_PERF_DONE
-)
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop';try{$k='HKLM:\SOFTWARE\WindowsOptimizer\DefenderPerf';$cap=(Get-ItemProperty -Path $k -Name Captured -ErrorAction SilentlyContinue).Captured;if($cap -ne 1){$p=Get-MpPreference;New-Item -Path $k -Force|Out-Null;$t=$p.ScanScheduleQuickScanTime;if($t -is [datetime]){$q=$t.ToString('HH:mm:ss')}else{$q=$t.ToString()};$m=[ordered]@{ScanAvgCPULoadFactor=[int]$p.ScanAvgCPULoadFactor;EnableLowCpuPriority=[int]$p.EnableLowCpuPriority;DisableCpuThrottleOnIdleScans=[int]$p.DisableCpuThrottleOnIdleScans;ScanScheduleDay=[int]$p.ScanScheduleDay;DisableEmailScanning=[int]$p.DisableEmailScanning;DisableRemovableDriveScanning=[int]$p.DisableRemovableDriveScanning;DisableScanningNetworkFiles=[int]$p.DisableScanningNetworkFiles;DisableScanningMappedNetworkDrivesForFullScan=[int]$p.DisableScanningMappedNetworkDrivesForFullScan;EnableFileHashComputation=[int]$p.EnableFileHashComputation};foreach($n in $m.Keys){New-ItemProperty -Path $k -Name $n -Value $m[$n] -PropertyType DWord -Force|Out-Null};New-ItemProperty -Path $k -Name QuickScan -Value $q -PropertyType String -Force|Out-Null;New-ItemProperty -Path $k -Name Captured -Value 1 -PropertyType DWord -Force|Out-Null};Set-MpPreference -ScanAvgCPULoadFactor 5 -EnableLowCpuPriority $true -DisableCpuThrottleOnIdleScans $false -ScanScheduleDay 8 -DisableEmailScanning $true -DisableRemovableDriveScanning $true -DisableScanningNetworkFiles $true -DisableScanningMappedNetworkDrivesForFullScan $true -EnableFileHashComputation $false -ErrorAction Stop;$p=Get-MpPreference;if($p.ScanAvgCPULoadFactor -eq 5 -and $p.EnableLowCpuPriority -eq $true -and $p.DisableCpuThrottleOnIdleScans -eq $false -and $p.ScanScheduleDay -eq 8 -and $p.DisableScanningNetworkFiles -eq $true -and $p.DisableScanningMappedNetworkDrivesForFullScan -eq $true -and $p.DisableEmailScanning -eq $true -and $p.DisableRemovableDriveScanning -eq $true -and $p.EnableFileHashComputation -eq $false){exit 0};exit 1}catch{exit 1}" >nul 2>&1
-:DEFENDER_PERF_DONE
-if !errorlevel! NEQ 0 set "DEFENDER_PERF_ERROR=1"
-if "!DEFENDER_PERF_ERROR!"=="0" (
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Profil performance Defender applique et verifie.%COLOR_RESET%
-) else (
-    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Profil Defender partiel ou refuse par Windows.%COLOR_RESET%
-)
-exit /b !DEFENDER_PERF_ERROR!
-
-:ANNULER_DEFENDER_PERF
-set "DEFENDER_PERF_UNDONE="
-reg query "HKLM\SOFTWARE\WindowsOptimizer\DefenderPerf" /v Captured >nul 2>&1
-if errorlevel 1 exit /b 0
-call :RESTORE_DEFENDER_PERF_SECTION
-if !errorlevel! NEQ 0 exit /b 1
-reg delete "HKLM\SOFTWARE\WindowsOptimizer\DefenderPerf" /f >nul 2>&1
-set "DEFENDER_PERF_UNDONE=1"
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Valeurs Defender precedentes restaurees et relues.%COLOR_RESET%
 exit /b 0
 
-:RESTORE_DEFENDER_PERF_SECTION
-set "DEFENDER_PERF_ERROR=0"
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Restauration des valeurs Defender...%COLOR_RESET%
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop';try{$k='HKLM:\SOFTWARE\WindowsOptimizer\DefenderPerf';$c=(Get-ItemProperty -Path $k -Name Captured -ErrorAction SilentlyContinue).Captured;if($c -eq 1){$r=Get-ItemProperty -Path $k}else{$r=[pscustomobject]@{ScanAvgCPULoadFactor=50;EnableLowCpuPriority=1;DisableCpuThrottleOnIdleScans=1;ScanScheduleDay=0;DisableEmailScanning=0;DisableRemovableDriveScanning=0;DisableScanningNetworkFiles=0;DisableScanningMappedNetworkDrivesForFullScan=0;EnableFileHashComputation=0;QuickScan='00:00:00'}};Set-MpPreference -ScanAvgCPULoadFactor ([int]$r.ScanAvgCPULoadFactor) -EnableLowCpuPriority ([bool]([int]$r.EnableLowCpuPriority)) -DisableCpuThrottleOnIdleScans ([bool]([int]$r.DisableCpuThrottleOnIdleScans)) -ScanScheduleDay ([int]$r.ScanScheduleDay) -DisableEmailScanning ([bool]([int]$r.DisableEmailScanning)) -DisableRemovableDriveScanning ([bool]([int]$r.DisableRemovableDriveScanning)) -DisableScanningNetworkFiles ([bool]([int]$r.DisableScanningNetworkFiles)) -DisableScanningMappedNetworkDrivesForFullScan ([bool]([int]$r.DisableScanningMappedNetworkDrivesForFullScan)) -EnableFileHashComputation ([bool]([int]$r.EnableFileHashComputation)) -ScanScheduleQuickScanTime $r.QuickScan -ErrorAction Stop;exit 0}catch{exit 1}" >nul 2>&1
-if !errorlevel! NEQ 0 set "DEFENDER_PERF_ERROR=1"
-if "!DEFENDER_PERF_ERROR!"=="0" (
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Valeurs Defender precedentes restaurees.%COLOR_RESET%
-) else (
-    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Restauration Defender incomplete ou refusee.%COLOR_RESET%
-)
-exit /b !DEFENDER_PERF_ERROR!
 :TOGGLE_UAC
 set "SKIP_PAUSE=0"
 call :SCREEN_HEADER " GERER UAC : CONTROLE DE COMPTE UTILISATEUR"
@@ -6216,7 +6172,8 @@ endlocal & set "WINOPT_PS_PIPE=%WINOPT_PS_PIPE%" & exit /b %WINOPT_TIMER_RC%
 ::TIMERPS $result=$null
 ::TIMERPS $blocker=''
 ::TIMERPS try{$result=[IO.File]::ReadAllText($state).Trim()}catch{}
-::TIMERPS if(-not (Test-TimerResult $result) -or $result -like '*LOCKED*'){
+::TIMERPS $retry=$result -eq '5275;FALLBACK;0'
+::TIMERPS if($retry -or $result -like '*LOCKED*' -or ($result -ne '5275;FALLBACK;1' -and !(Test-TimerResult $result))){
 ::TIMERPS   $result=Get-TimerCalibration
 ::TIMERPS   if($result -like '*LOCKED*'){
 ::TIMERPS     Start-Sleep -Seconds 10
@@ -6224,12 +6181,13 @@ endlocal & set "WINOPT_PS_PIPE=%WINOPT_PS_PIPE%" & exit /b %WINOPT_TIMER_RC%
 ::TIMERPS     $result=Get-TimerCalibration
 ::TIMERPS     if($result -like '*LOCKED*'){$blocker=Get-TimerBlockers}
 ::TIMERPS   }
+::TIMERPS   if($retry -and $result -eq '5275;FALLBACK;0'){$result='5275;FALLBACK;1'}
 ::TIMERPS   try{[IO.File]::WriteAllText($state,$result,[Text.Encoding]::ASCII)}catch{}
 ::TIMERPS }
 ::TIMERPS if(-not [IO.File]::Exists($PSCommandPath)){exit 0}
 ::TIMERPS $best=$result.Split(';')[0]
 ::TIMERPS $lnkNote=''
-::TIMERPS if($result -notlike '*LOCKED*' -and $result -notlike '*ERROR*' -and $env:STR_STARTUP_LNK){
+::TIMERPS if($result -notmatch 'LOCKED|ERROR|FALLBACK' -and $env:STR_STARTUP_LNK){
 ::TIMERPS   try{Set-TimerShortcut $env:STR_EXE ('--resolution '+$best+' --no-console');$lnkNote='Raccourci direct ecrit : '+$best}catch{$lnkNote='Raccourci direct echec'}
 ::TIMERPS }
 ::TIMERPS $rc=2
@@ -6283,6 +6241,149 @@ if defined WINOPT_PS_PIPE (
 powershell -NoProfile -Command "$ErrorActionPreference='Stop';$class='%~1';$gaming=('%~2'-eq'0');$dir=Join-Path $env:ProgramData 'WindowsOptimizer';$file=Join-Path $dir ('msi_'+$class+'_baseline.clixml');$devices=@(Get-PnpDevice -Class $class -ErrorAction Stop);if($gaming){New-Item -ItemType Directory -Path $dir -Force|Out-Null;$items=if(Test-Path -LiteralPath $file){@(Import-Clixml -LiteralPath $file)}else{@()};$known=@{};foreach($item in $items){$known[[string]$item.Path]=$true};foreach($d in $devices){$p='HKLM:\SYSTEM\CurrentControlSet\Enum\'+$d.InstanceId+'\Device Parameters\Interrupt Management\MessageSignaledInterruptProperties';if(-not(Test-Path -LiteralPath $p)-or$known.ContainsKey($p)){continue};$k=Get-Item -LiteralPath $p;$present=$k.GetValueNames()-contains'MSISupported';$items+=[pscustomobject]@{Path=$p;Present=$present;Kind=if($present){[string]$k.GetValueKind('MSISupported')}else{$null};Value=if($present){$k.GetValue('MSISupported',$null,[Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)}else{$null}};$known[$p]=$true};$items|Export-Clixml -LiteralPath $file -Force;foreach($d in $devices){$p='HKLM:\SYSTEM\CurrentControlSet\Enum\'+$d.InstanceId+'\Device Parameters\Interrupt Management\MessageSignaledInterruptProperties';if(Test-Path -LiteralPath $p){New-ItemProperty -LiteralPath $p -Name MSISupported -PropertyType DWord -Value 1 -Force|Out-Null}};exit 0};if(-not(Test-Path -LiteralPath $file)){exit 0};$items=@(Import-Clixml -LiteralPath $file);foreach($item in $items){if(-not(Test-Path -LiteralPath $item.Path)){continue};if($item.Present){New-ItemProperty -LiteralPath $item.Path -Name MSISupported -PropertyType ([string]$item.Kind) -Value $item.Value -Force|Out-Null}else{Remove-ItemProperty -LiteralPath $item.Path -Name MSISupported -ErrorAction SilentlyContinue}};Remove-Item -LiteralPath $file -Force;exit 0" >nul 2>&1
 exit /b !errorlevel!
 
+:SET_TCP_PROFILE
+setlocal
+set "WINOPT_TCP_MODE=%~1"
+if not defined WINOPT_PS_PIPE goto :SET_TCP_PROFILE_FB
+call :PS_CALL NETSH_TCP "%~1"
+set "WINOPT_TCP_RESULT=!errorlevel!"
+if defined WINOPT_PS_PIPE goto :SET_TCP_PROFILE_DONE
+:SET_TCP_PROFILE_FB
+powershell -NoProfile -Command "$c=@(foreach($line in [IO.File]::ReadAllLines($env:WINOPT_SELF_BACKUP_SOURCE)){if($line.StartsWith('::TCPPS ')){$line.Substring(8)}});if($c[-1] -ne '#TCPPS_END'){exit 1};exit (& ([scriptblock]::Create($c-join[Environment]::NewLine)) $env:PROFIL_POWER $env:PROFIL_USAGE $env:IS_NORMAL_ECO_LAPTOP ($env:WINOPT_TCP_MODE -eq 'RESTORE'))" >nul 2>&1
+set "WINOPT_TCP_RESULT=!errorlevel!"
+:SET_TCP_PROFILE_DONE
+endlocal & set "WINOPT_PS_PIPE=%WINOPT_PS_PIPE%" & exit /b %WINOPT_TCP_RESULT%
+
+::NETSTATEPS function Enter-NetState {
+::NETSTATEPS     $mutex = [Threading.Mutex]::new($false, 'Global\WindowsOptimizer-NetworkState')
+::NETSTATEPS     try {
+::NETSTATEPS         try { $locked = $mutex.WaitOne(15000) } catch [Threading.AbandonedMutexException] { $locked = $true }
+::NETSTATEPS         if (-not $locked) { throw 'Sauvegarde reseau occupee.' }
+::NETSTATEPS         return $mutex
+::NETSTATEPS     } catch { $mutex.Dispose(); throw }
+::NETSTATEPS }
+::NETSTATEPS $netStateKey = 'HKLM:\SOFTWARE\WindowsOptimizer\NetworkState'
+::NETSTATEPS function Read-NetState($name) {
+::NETSTATEPS     if (-not (Test-Path -LiteralPath $netStateKey -ErrorAction Stop)) { return }
+::NETSTATEPS     $key = Get-Item -LiteralPath $netStateKey -ErrorAction Stop
+::NETSTATEPS     try {
+::NETSTATEPS         $json = $key.GetValue($name)
+::NETSTATEPS         if ($null -eq $json) { return }
+::NETSTATEPS         $state = ConvertFrom-Json -InputObject $json -ErrorAction Stop
+::NETSTATEPS         if ($state.Version -ne 1) { throw 'Sauvegarde reseau invalide.' }
+::NETSTATEPS         return $state
+::NETSTATEPS     } finally { $key.Close() }
+::NETSTATEPS }
+::NETSTATEPS function Save-NetState($name, $state) {
+::NETSTATEPS     foreach ($path in (Split-Path -Parent $netStateKey), $netStateKey) {
+::NETSTATEPS         if (-not (Test-Path -LiteralPath $path -ErrorAction Stop)) { New-Item -Path $path -ErrorAction Stop | Out-Null }
+::NETSTATEPS     }
+::NETSTATEPS     $json = ConvertTo-Json -InputObject $state -Depth 5 -Compress -ErrorAction Stop
+::NETSTATEPS     New-ItemProperty -LiteralPath $netStateKey -Name $name -PropertyType String -Value $json -Force -ErrorAction Stop | Out-Null
+::NETSTATEPS     if ((Get-ItemPropertyValue -LiteralPath $netStateKey -Name $name -ErrorAction Stop) -cne $json) { throw 'Sauvegarde reseau non verifiee.' }
+::NETSTATEPS }
+::NETSTATEPS function Remove-NetState($name) {
+::NETSTATEPS     Remove-ItemProperty -LiteralPath $netStateKey -Name $name -ErrorAction Stop
+::NETSTATEPS }
+::NETSTATEPS #NETSTATEPS_END
+
+::TCPPS param($power, $usage, $ecoLap, $restoreOnly)
+::TCPPS $ErrorActionPreference = 'Stop'
+::TCPPS function Invoke-TcpCommand {
+::TCPPS     & netsh.exe int tcp @args *> $null
+::TCPPS     if ($LASTEXITCODE -ne 0) { throw ('Echec netsh TCP : ' + ($args -join ' ')) }
+::TCPPS }
+::TCPPS $templates = 'Internet','InternetCustom','Datacenter','DatacenterCustom','Compat'
+::TCPPS function Get-TcpBaseline {
+::TCPPS     $settings = @(Get-NetTCPSetting -ErrorAction Stop)
+::TCPPS     $internet = $settings | Where-Object SettingName -eq Internet
+::TCPPS     $providers = [ordered]@{}
+::TCPPS     foreach ($template in $templates) {
+::TCPPS         $setting = $settings | Where-Object SettingName -eq $template
+::TCPPS         $providers[$template] = [string]$setting.CongestionProvider
+::TCPPS     }
+::TCPPS     [pscustomobject]@{
+::TCPPS         Version = 1
+::TCPPS         Rto = $internet.InitialRto
+::TCPPS         Syn = $internet.MaxSynRetransmissions
+::TCPPS         Rss = [string](Get-NetOffloadGlobalSetting -ErrorAction Stop).ReceiveSideScaling
+::TCPPS         Providers = [pscustomobject]$providers
+::TCPPS     }
+::TCPPS }
+::TCPPS function Assert-TcpBaseline($state) {
+::TCPPS     if ([string]$state.Rto -notmatch '^\d{3,4}$' -or $state.Rto -lt 300 -or $state.Rto -gt 3000 -or
+::TCPPS         [string]$state.Syn -notmatch '^[2-8]$' -or $state.Rss -notmatch '^(Enabled|Disabled)$') {
+::TCPPS         throw 'Valeurs TCP globales non restaurables.'
+::TCPPS     }
+::TCPPS     foreach ($template in $templates) {
+::TCPPS         if ($state.Providers.$template -notmatch '^(none|newreno|ctcp|dctcp|cubic|bbr2|default)$') {
+::TCPPS             throw ('Fournisseur TCP non restaurable : ' + $template)
+::TCPPS         }
+::TCPPS     }
+::TCPPS }
+::TCPPS $failed = $false
+::TCPPS if (-not $restoreOnly) {
+::TCPPS     $rsc = if ($power -eq '0' -and $usage -eq '0') { 'disabled' } else { 'enabled' }
+::TCPPS     $pacing = if ($usage -eq '0' -or $ecoLap -eq '1') { 'always' } else { 'off' }
+::TCPPS     foreach ($command in @(
+::TCPPS         'set global autotuninglevel=normal'
+::TCPPS         'set heuristics forcews=enabled'
+::TCPPS         'set global nonsackrttresiliency=disabled'
+::TCPPS         "set global rsc=$rsc"
+::TCPPS         "set global pacingprofile=$pacing"
+::TCPPS         'set global ecncapability=disabled'
+::TCPPS     )) {
+::TCPPS         $arguments = $command.Split(' ')
+::TCPPS         try { Invoke-TcpCommand @arguments } catch { $failed = $true }
+::TCPPS     }
+::TCPPS }
+::TCPPS try {
+::TCPPS     $source = @(foreach ($line in [IO.File]::ReadAllLines($env:WINOPT_SELF_BACKUP_SOURCE)) {
+::TCPPS         if ($line.StartsWith('::NETSTATEPS ')) { $line.Substring(13) }
+::TCPPS     })
+::TCPPS     if ($source[-1] -ne '#NETSTATEPS_END') { return 1 }
+::TCPPS     . ([scriptblock]::Create($source -join [Environment]::NewLine))
+::TCPPS     $mutex = Enter-NetState
+::TCPPS     try {
+::TCPPS         $state = Read-NetState 'Tcp'
+::TCPPS         if ($power -eq '0' -and -not $restoreOnly) {
+::TCPPS             if ($null -eq $state) {
+::TCPPS                 $state = Get-TcpBaseline
+::TCPPS                 Assert-TcpBaseline $state
+::TCPPS                 Save-NetState 'Tcp' $state
+::TCPPS             } else { Assert-TcpBaseline $state }
+::TCPPS             Invoke-TcpCommand set global rss=enabled initialrto=1000 maxsynretransmissions=4
+::TCPPS             $provider = if ($usage -eq '0') { 'bbr2' } else { 'cubic' }
+::TCPPS             foreach ($template in $templates) {
+::TCPPS                 try { Invoke-TcpCommand set supplemental "template=$template" "congestionprovider=$provider" }
+::TCPPS                 catch { $failed = $true }
+::TCPPS             }
+::TCPPS         } elseif ($power -eq '1' -and $null -ne $state) {
+::TCPPS             Assert-TcpBaseline $state
+::TCPPS             $current = Get-TcpBaseline
+::TCPPS             $restoreFailed = $false
+::TCPPS             if ($current.Rto -ne $state.Rto -or $current.Syn -ne $state.Syn -or $current.Rss -ne $state.Rss) {
+::TCPPS                 try { Invoke-TcpCommand set global "rss=$($state.Rss)" "initialrto=$($state.Rto)" "maxsynretransmissions=$($state.Syn)" }
+::TCPPS                 catch { $restoreFailed = $true }
+::TCPPS             }
+::TCPPS             foreach ($template in $templates) {
+::TCPPS                 $provider = $state.Providers.$template
+::TCPPS                 if ($current.Providers.$template -eq $provider) { continue }
+::TCPPS                 try { Invoke-TcpCommand set supplemental "template=$template" "congestionprovider=$provider" }
+::TCPPS                 catch { $restoreFailed = $true }
+::TCPPS             }
+::TCPPS             $after = Get-TcpBaseline
+::TCPPS             if ($restoreFailed -or $after.Rto -ne $state.Rto -or $after.Syn -ne $state.Syn -or $after.Rss -ne $state.Rss) { return 1 }
+::TCPPS             foreach ($template in $templates) {
+::TCPPS                 if ($after.Providers.$template -ne $state.Providers.$template) { return 1 }
+::TCPPS             }
+::TCPPS             Remove-NetState 'Tcp'
+::TCPPS         }
+::TCPPS     } finally { $mutex.ReleaseMutex(); $mutex.Dispose() }
+::TCPPS } catch { return 1 }
+::TCPPS return [int]$failed
+::TCPPS #TCPPS_END
+
 :SET_NIC_PROFILE
 setlocal
 set "WINOPT_NIC_POWER=%~1"
@@ -6312,19 +6413,120 @@ endlocal & set "WINOPT_PS_PIPE=%WINOPT_PS_PIPE%" & set "NIC_CONVERGENCE=%NIC_CON
 ::NICPS $script:changed = $false
 ::NICPS $script:failed = $false
 ::NICPS $ndis = 'HKLM:\SYSTEM\CurrentControlSet\Services\Ndis\Parameters'
-::NICPS $rssOwned = $null -ne (Get-ItemProperty -LiteralPath $ndis -ErrorAction SilentlyContinue).RssBaseCpu
-::NICPS $rssBase = $null
-::NICPS if ($eco) {
-::NICPS     if ($rssOwned) { $rssBase = 0; Remove-ItemProperty -LiteralPath $ndis -Name RssBaseCpu -ErrorAction SilentlyContinue }
-::NICPS } else {
-::NICPS     $cpu = @(Get-CimInstance Win32_Processor -Property NumberOfCores,NumberOfLogicalProcessors)
-::NICPS     $cores = ($cpu | Measure-Object NumberOfCores -Sum).Sum
-::NICPS     $logical = ($cpu | Measure-Object NumberOfLogicalProcessors -Sum).Sum
-::NICPS     $rssBase = if ($logical -gt $cores -and $logical -ge 4) { 2 } elseif ($logical -ge 2) { 1 }
-::NICPS     if ($rssBase) {
-::NICPS         if (-not (Test-Path -LiteralPath $ndis)) { New-Item -Path $ndis -Force | Out-Null }
-::NICPS         New-ItemProperty -LiteralPath $ndis -Name RssBaseCpu -PropertyType DWord -Value $rssBase -Force | Out-Null
+::NICPS function Get-RssBaseCpu {
+::NICPS     $key = Get-Item -LiteralPath $ndis -ErrorAction Stop
+::NICPS     try {
+::NICPS         if ($key.GetValueNames() -contains 'RssBaseCpu') {
+::NICPS             if ($key.GetValueKind('RssBaseCpu') -ne 'DWord') { throw 'Type de RssBaseCpu inattendu.' }
+::NICPS             return $key.GetValue('RssBaseCpu')
+::NICPS         }
+::NICPS     } finally { $key.Close() }
+::NICPS }
+::NICPS function Set-RssBaseCpu($value) {
+::NICPS     $current = Get-RssBaseCpu
+::NICPS     if ($current -eq $value) { return }
+::NICPS     if ($null -eq $value) {
+::NICPS         Remove-ItemProperty -LiteralPath $ndis -Name RssBaseCpu -ErrorAction Stop
+::NICPS     } else {
+::NICPS         New-ItemProperty -LiteralPath $ndis -Name RssBaseCpu -PropertyType DWord -Value $value -Force -ErrorAction Stop | Out-Null
 ::NICPS     }
+::NICPS     if ((Get-RssBaseCpu) -ne $value) { throw 'RssBaseCpu non applique.' }
+::NICPS }
+::NICPS function Assert-AdapterRss($row) {
+::NICPS     if ($row.Enabled -isnot [bool] -or [string]$row.Group -notmatch '^\d{1,5}$' -or
+::NICPS         [long]$row.Group -gt 65535 -or [string]$row.Number -notmatch '^\d{1,2}$' -or [int]$row.Number -gt 63) {
+::NICPS         throw 'Sauvegarde RSS de carte invalide.'
+::NICPS     }
+::NICPS }
+::NICPS function Set-AdapterRssProfile($adapter) {
+::NICPS     $id = ([guid]$adapter.InterfaceGuid).ToString()
+::NICPS     if (-not $rssTargets.ContainsKey($id)) { return }
+::NICPS     $target = $rssTargets[$id]
+::NICPS     $rssName = [WildcardPattern]::Escape($adapter.Name)
+::NICPS     $rss = Get-NetAdapterRss -Name $rssName -ErrorAction Stop
+::NICPS     if (-not $rss) { throw 'RSS de carte indisponible.' }
+::NICPS     $group = if ($eco) { $target.Group } else { $rss.BaseProcessorGroup }
+::NICPS     $number = if ($eco) { $target.Number } elseif ($null -ne $rssBase) { $rssBase } else { $rss.BaseProcessorNumber }
+::NICPS     $reposition = $rss.BaseProcessorGroup -ne $group -or $rss.BaseProcessorNumber -ne $number
+::NICPS     $toggle = $rss.Enabled -ne $target.Enabled
+::NICPS     if ($reposition -or $toggle) {
+::NICPS         try {
+::NICPS             if ($reposition) {
+::NICPS                 Set-NetAdapterRss -Name $rssName -BaseProcessorGroup $group -BaseProcessorNumber $number -NoRestart -ErrorAction Stop
+::NICPS             }
+::NICPS             if ($toggle) {
+::NICPS                 $action = if ($target.Enabled) { 'Enable' } else { 'Disable' }
+::NICPS                 & "$action-NetAdapterRss" -Name $rssName -NoRestart -ErrorAction Stop
+::NICPS             }
+::NICPS         } finally { Restart-NetAdapter -Name $rssName -Confirm:$false -ErrorAction Stop }
+::NICPS     }
+::NICPS     $after = Get-NetAdapterRss -Name $rssName -ErrorAction Stop
+::NICPS     if (-not $after -or $after.Enabled -ne $target.Enabled -or $after.BaseProcessorGroup -ne $group -or $after.BaseProcessorNumber -ne $number) {
+::NICPS         throw 'RSS de carte non applique.'
+::NICPS     }
+::NICPS     $rssTargets.Remove($id)
+::NICPS }
+::NICPS function Invoke-RssProfile {
+::NICPS     $source = @(foreach ($line in [IO.File]::ReadAllLines($env:WINOPT_SELF_BACKUP_SOURCE)) {
+::NICPS         if ($line.StartsWith('::NETSTATEPS ')) { $line.Substring(13) }
+::NICPS     })
+::NICPS     if ($source[-1] -ne '#NETSTATEPS_END') { throw 'Sauvegarde RSS indisponible.' }
+::NICPS     . ([scriptblock]::Create($source -join [Environment]::NewLine))
+::NICPS     $mutex = Enter-NetState
+::NICPS     try {
+::NICPS         $state = Read-NetState 'NicRss'
+::NICPS         if ($eco -and $null -eq $state) { return }
+::NICPS         if ($null -ne $state -and ($null -eq $state.RssBasePresent -or
+::NICPS             ($state.RssBasePresent -isnot [bool]) -or $state.Adapters -isnot [array] -or
+::NICPS             ($state.RssBasePresent -and [string]$state.RssBase -notmatch '^-?\d{1,10}$'))) {
+::NICPS             throw 'Sauvegarde RSS globale invalide.'
+::NICPS         }
+::NICPS         $saved = @{}
+::NICPS         foreach ($row in $state.Adapters) {
+::NICPS             Assert-AdapterRss $row
+::NICPS             $id = ([guid]$row.Id).ToString()
+::NICPS             if ($saved.ContainsKey($id)) { throw 'Carte RSS en double.' }
+::NICPS             $saved[$id] = $row
+::NICPS         }
+::NICPS         $adapters = @(Get-NetAdapter -Physical -ErrorAction Stop | Where-Object AdminStatus -eq Up)
+::NICPS         $rssTargets = @{}
+::NICPS         $rssBase = $null
+::NICPS         if ($eco) {
+::NICPS             $rssTargets = $saved
+::NICPS             $value = if ($state.RssBasePresent) { [int]$state.RssBase }
+::NICPS             Set-RssBaseCpu $value
+::NICPS         } else {
+::NICPS             $cpu = @(Get-CimInstance Win32_Processor -Property NumberOfCores,NumberOfLogicalProcessors -ErrorAction Stop)
+::NICPS             $cores = ($cpu | Measure-Object NumberOfCores -Sum).Sum
+::NICPS             $logical = ($cpu | Measure-Object NumberOfLogicalProcessors -Sum).Sum
+::NICPS             $rssBase = if ($logical -gt $cores -and $logical -ge 4) { 2 } elseif ($logical -ge 2) { 1 }
+::NICPS             $supported = @(Get-NetAdapterRss -Name '*' -ErrorAction Stop)
+::NICPS             $dirty = $null -eq $state
+::NICPS             foreach ($adapter in $adapters) {
+::NICPS                 $rss = $supported | Where-Object Name -eq $adapter.Name
+::NICPS                 if (-not $rss) { continue }
+::NICPS                 $id = ([guid]$adapter.InterfaceGuid).ToString()
+::NICPS                 if (-not $saved.ContainsKey($id)) {
+::NICPS                     $row = [pscustomobject]@{ Id = $id; Enabled = $rss.Enabled; Group = $rss.BaseProcessorGroup; Number = $rss.BaseProcessorNumber }
+::NICPS                     Assert-AdapterRss $row
+::NICPS                     $saved[$id] = $row
+::NICPS                     $dirty = $true
+::NICPS                 }
+::NICPS                 $rssTargets[$id] = [pscustomobject]@{ Enabled = $true }
+::NICPS             }
+::NICPS             if ($dirty) {
+::NICPS                 $baseline = if ($null -ne $state) { $state.RssBase } else { Get-RssBaseCpu }
+::NICPS                 $state = [pscustomobject]@{ Version = 1; RssBasePresent = $null -ne $baseline; RssBase = $baseline; Adapters = @($saved.Values) }
+::NICPS                 Save-NetState 'NicRss' $state
+::NICPS             }
+::NICPS             if ($null -ne $rssBase) { Set-RssBaseCpu $rssBase }
+::NICPS         }
+::NICPS         foreach ($adapter in $adapters) {
+::NICPS             try { Set-AdapterRssProfile $adapter } catch { $script:failed = $true }
+::NICPS         }
+::NICPS         if ($rssTargets.Count) { $script:failed = $true }
+::NICPS         elseif ($eco) { Remove-NetState 'NicRss' }
+::NICPS     } finally { $mutex.ReleaseMutex(); $mutex.Dispose() }
 ::NICPS }
 ::NICPS function Get-ClassKey($adapter) {
 ::NICPS     $id = ([string]$adapter.InterfaceGuid).ToUpper().Trim()
@@ -6424,11 +6626,6 @@ endlocal & set "WINOPT_PS_PIPE=%WINOPT_PS_PIPE%" & set "NIC_CONVERGENCE=%NIC_CON
 ::NICPS     if ($eco) { foreach ($keyword in $managed) { Reset-Property $keyword } }
 ::NICPS     elseif (-not $gaming) { foreach ($keyword in '*RscIPv6','ITR','TxIntDelay','*InterruptModeration') { Reset-Property $keyword } }
 ::NICPS     if (-not $gaming -and $key) { Remove-ItemProperty -Path $key -Name 'ITR','TxIntDelay' -ErrorAction SilentlyContinue; $script:changed = $true }
-::NICPS     Switch-Feature Rss Enable
-::NICPS     $rss = Get-NetAdapterRss -Name $name -ErrorAction SilentlyContinue
-::NICPS     if ($null -ne $rssBase -and $rss -and $rss.BaseProcessorNumber -ne $rssBase) {
-::NICPS         try { Set-NetAdapterRss -Name $name -BaseProcessorNumber $rssBase -NoRestart -ErrorAction Stop; $script:changed = $true } catch {}
-::NICPS     }
 ::NICPS     foreach ($feature in 'Rsc','Lso') { Switch-Feature $feature $(if ($gaming) { 'Disable' } else { 'Enable' }) }
 ::NICPS     foreach ($keyword in $checksums) { Set-Property $keyword '3' }
 ::NICPS     if ($eco) { Switch-Feature PowerManagement Enable }
@@ -6491,6 +6688,7 @@ endlocal & set "WINOPT_PS_PIPE=%WINOPT_PS_PIPE%" & set "NIC_CONVERGENCE=%NIC_CON
 ::NICPS     $wake = if ($gaming -or $eco) { 'Disabled' } else { 'Enabled' }
 ::NICPS     Set-NetAdapterPowerManagement -Name $name -NoRestart -ArpOffload $offload -NSOffload $offload -WakeOnPattern $wake -ErrorAction SilentlyContinue
 ::NICPS }
+::NICPS try { Invoke-RssProfile } catch { $script:failed = $true }
 ::NICPS try {
 ::NICPS     foreach ($adapter in Get-NetAdapter -Physical -ErrorAction Stop) {
 ::NICPS         if ($adapter.AdminStatus -eq 'Up' -and $adapter.PnPDeviceID -match '^PCI\\VEN_10EC&') {
@@ -6759,7 +6957,6 @@ ver >nul
     echo PROFIL_POWER=!PROFIL_POWER!
     echo IS_NORMAL_ECO_LAPTOP=!IS_NORMAL_ECO_LAPTOP!
     echo AIO_MODE=!AIO_MODE!
-    echo DESACTIVER_DEFENDER=!DESACTIVER_DEFENDER!
     echo HW_RAM=!HW_RAM!
     echo RAM_GB=!RAM_GB!
     echo HOSTS=!HOSTS!
@@ -6966,33 +7163,7 @@ exit /b 0
 ::PSHOST     } finally {
 ::PSHOST         if ($item -ne $null -and $attrs -ne $null) { $item.Attributes = $attrs }
 ::PSHOST     }
-::PSHOST     try {
-::PSHOST         if ((Get-MpPreference).ExclusionPath -contains $h) { return 10 }
-::PSHOST         Add-MpPreference -ExclusionPath $h -ErrorAction Stop
-::PSHOST         return 0
-::PSHOST     } catch { return 11 }
-::PSHOST }
-::PSHOST 
-::PSHOST $sbDefenderPerf = {
-::PSHOST     $ErrorActionPreference = 'Stop'
-::PSHOST     try {
-::PSHOST         $k = 'HKLM:\SOFTWARE\WindowsOptimizer\DefenderPerf'
-::PSHOST         $cap = (Get-ItemProperty -Path $k -Name Captured -ErrorAction SilentlyContinue).Captured
-::PSHOST         if ($cap -ne 1) {
-::PSHOST             $p = Get-MpPreference
-::PSHOST             New-Item -Path $k -Force | Out-Null
-::PSHOST             $t = $p.ScanScheduleQuickScanTime
-::PSHOST             $q = if ($t -is [datetime]) { $t.ToString('HH:mm:ss') } else { $t.ToString() }
-::PSHOST             $m = [ordered]@{ScanAvgCPULoadFactor=[int]$p.ScanAvgCPULoadFactor;EnableLowCpuPriority=[int]$p.EnableLowCpuPriority;DisableCpuThrottleOnIdleScans=[int]$p.DisableCpuThrottleOnIdleScans;ScanScheduleDay=[int]$p.ScanScheduleDay;DisableEmailScanning=[int]$p.DisableEmailScanning;DisableRemovableDriveScanning=[int]$p.DisableRemovableDriveScanning;DisableScanningNetworkFiles=[int]$p.DisableScanningNetworkFiles;DisableScanningMappedNetworkDrivesForFullScan=[int]$p.DisableScanningMappedNetworkDrivesForFullScan;EnableFileHashComputation=[int]$p.EnableFileHashComputation}
-::PSHOST             foreach ($n in $m.Keys) { New-ItemProperty -Path $k -Name $n -Value $m[$n] -PropertyType DWord -Force | Out-Null }
-::PSHOST             New-ItemProperty -Path $k -Name QuickScan -Value $q -PropertyType String -Force | Out-Null
-::PSHOST             New-ItemProperty -Path $k -Name Captured -Value 1 -PropertyType DWord -Force | Out-Null
-::PSHOST         }
-::PSHOST         Set-MpPreference -ScanAvgCPULoadFactor 5 -EnableLowCpuPriority $true -DisableCpuThrottleOnIdleScans $false -ScanScheduleDay 8 -DisableEmailScanning $true -DisableRemovableDriveScanning $true -DisableScanningNetworkFiles $true -DisableScanningMappedNetworkDrivesForFullScan $true -EnableFileHashComputation $false -ErrorAction Stop
-::PSHOST         $p = Get-MpPreference
-::PSHOST         if ($p.ScanAvgCPULoadFactor -eq 5 -and $p.EnableLowCpuPriority -eq $true -and $p.DisableCpuThrottleOnIdleScans -eq $false -and $p.ScanScheduleDay -eq 8 -and $p.DisableScanningNetworkFiles -eq $true -and $p.DisableScanningMappedNetworkDrivesForFullScan -eq $true -and $p.DisableEmailScanning -eq $true -and $p.DisableRemovableDriveScanning -eq $true -and $p.EnableFileHashComputation -eq $false) { return 0 }
-::PSHOST         return 1
-::PSHOST     } catch { return 1 }
+::PSHOST     return 0
 ::PSHOST }
 ::PSHOST 
 ::PSHOST $sbMemProfile = {
@@ -7116,7 +7287,7 @@ exit /b 0
 ::PSHOST         }
 ::PSHOST         'HOSTS_BLOCK' { return (& $sbHosts $v['HOSTS'] $env:WINOPT_BACKUP_DIR) }
 ::PSHOST         'AWAIT_HOSTS' {
-::PSHOST             if (-not $jobs.ContainsKey('HOSTS_DEF') -or -not $shared.HostsEvent.Wait(60000)) { return 1 }
+::PSHOST             if (-not $jobs.ContainsKey('HOSTS_BLOCK') -or -not $shared.HostsEvent.Wait(60000)) { return 1 }
 ::PSHOST             return [int]$shared.HostsRc
 ::PSHOST         }
 ::PSHOST         'SERVICES' {
@@ -7340,7 +7511,6 @@ exit /b 0
 ::PSHOST                 return 0
 ::PSHOST             } catch { return 1 }
 ::PSHOST         }
-::PSHOST         'DEFENDER_PERF' { return (& $sbDefenderPerf) }
 ::PSHOST         'REG_BLOCK' {
 ::PSHOST             $tag = $v['ARG1']
 ::PSHOST             $startMark = 'REM WINOPT_REG_START ' + $tag
@@ -7485,29 +7655,12 @@ exit /b 0
 ::PSHOST             return 0
 ::PSHOST         }
 ::PSHOST         'NETSH_TCP' {
-::PSHOST             $usage = $v['PROFIL_USAGE']; $power = $v['PROFIL_POWER']; $ecoLap = $v['IS_NORMAL_ECO_LAPTOP']
-::PSHOST             $rsc = if ($power -eq '0' -and $usage -eq '0') { 'disabled' } else { 'enabled' }
-::PSHOST             $cc = if ($usage -eq '0') { 'bbr2' } else { 'cubic' }
-::PSHOST             $pacing = if ($usage -eq '0' -or $ecoLap -eq '1') { 'always' } else { 'off' }
-::PSHOST             $nf = Join-Path $dir 'netsh_tcp.txt'
-::PSHOST             $cmds = @(
-::PSHOST                 'int tcp set global autotuninglevel=normal',
-::PSHOST                 'int tcp set heuristics forcews=enabled',
-::PSHOST                 'int tcp set global rss=enabled initialrto=1000 nonsackrttresiliency=disabled maxsynretransmissions=4',
-::PSHOST                 "int tcp set global rsc=$rsc",
-::PSHOST                 "int tcp set supplemental template=internet congestionprovider=$cc",
-::PSHOST                 "int tcp set supplemental template=internetcustom congestionprovider=$cc",
-::PSHOST                 "int tcp set supplemental template=datacenter congestionprovider=$cc",
-::PSHOST                 "int tcp set supplemental template=datacentercustom congestionprovider=$cc",
-::PSHOST                 "int tcp set supplemental template=compat congestionprovider=$cc",
-::PSHOST                 "int tcp set global pacingprofile=$pacing"
-::PSHOST             )
-::PSHOST             [IO.File]::WriteAllLines($nf, $cmds, [Text.Encoding]::ASCII)
-::PSHOST             & netsh.exe -f $nf *> $null
-::PSHOST             $netshRc = $LASTEXITCODE
-::PSHOST             & netsh.exe int tcp set global ecncapability=disabled *> $null
-::PSHOST             if ($LASTEXITCODE -ne 0) { return $LASTEXITCODE }
-::PSHOST             return $netshRc
+::PSHOST             if (-not $script:tcpCompiled) {
+::PSHOST                 $c = @(foreach ($line in $script:batchLines) { if ($line.StartsWith('::TCPPS ')) { $line.Substring(8) } })
+::PSHOST                 if ($c[-1] -ne '#TCPPS_END') { return 1 }
+::PSHOST                 $script:tcpCompiled = [scriptblock]::Create($c -join [Environment]::NewLine)
+::PSHOST             }
+::PSHOST             return (& $script:tcpCompiled $v['PROFIL_POWER'] $v['PROFIL_USAGE'] $v['IS_NORMAL_ECO_LAPTOP'] ($v['ARG1'] -eq 'RESTORE'))
 ::PSHOST         }
 ::PSHOST         'POWERCFG_ACDC' {
 ::PSHOST             if (-not ('WinOptNative' -as [type])) { return 1 }
@@ -7790,16 +7943,14 @@ exit /b 0
 ::PSHOST                 } catch { return 1 }
 ::PSHOST             }).AddArgument($v['ARG1']).AddArgument($v['ARG2'])
 ::PSHOST         }
-::PSHOST         'AIO_HOSTS_AND_DEF' {
+::PSHOST         'AIO_HOSTS' {
 ::PSHOST             $shared.HostsEvent.Reset(); $shared.HostsRc = 1
-::PSHOST             $runDef = ($v['PROFIL_POWER'] -eq '0' -and $v['DESACTIVER_DEFENDER'] -ne '1')
 ::PSHOST             [void]$ps.AddScript({
-::PSHOST                 param($sbHStr, $sbDStr, $h, $bdir, $runDef, $sh)
+::PSHOST                 param($sbHStr, $h, $bdir, $sh)
 ::PSHOST                 try { $sh.HostsRc = & ([scriptblock]::Create($sbHStr)) $h $bdir }
 ::PSHOST                 finally { $sh.HostsEvent.Set() }
-::PSHOST                 if ($runDef) { return (& ([scriptblock]::Create($sbDStr))) }
 ::PSHOST                 return 0
-::PSHOST             }).AddArgument($sbHosts.ToString()).AddArgument($sbDefenderPerf.ToString()).AddArgument($v['HOSTS']).AddArgument($env:WINOPT_BACKUP_DIR).AddArgument($runDef).AddArgument($shared)
+::PSHOST             }).AddArgument($sbHosts.ToString()).AddArgument($v['HOSTS']).AddArgument($env:WINOPT_BACKUP_DIR).AddArgument($shared)
 ::PSHOST         }
 ::PSHOST         default { $ps.Dispose(); return 1 }
 ::PSHOST     }

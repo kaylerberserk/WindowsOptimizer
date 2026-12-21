@@ -22,13 +22,13 @@ Collez cette commande dans **PowerShell**, puis acceptez la demande d'administra
 irm https://raw.githubusercontent.com/kaylerberserk/WindowsOptimizer/main/launcher.ps1 | iex
 ```
 
-Le lanceur télécharge la version publiée du script et l'ouvre dans une fenêtre administrateur. Vous pouvez aussi [télécharger All in One.cmd](https://raw.githubusercontent.com/kaylerberserk/WindowsOptimizer/main/All%20in%20One.cmd) et l'exécuter en tant qu'administrateur.
+Le lanceur résout la révision publiée via l’API GitHub, télécharge le script de cette révision et l'ouvre dans une fenêtre administrateur. Vous pouvez aussi [télécharger All in One.cmd](https://raw.githubusercontent.com/kaylerberserk/WindowsOptimizer/main/All%20in%20One.cmd) et l'exécuter en tant qu'administrateur.
 
 ### Premier parcours
 
 1. Créez un point de restauration avec **[R]**.
 2. Choisissez **[O] Tout optimiser**, puis indiquez votre usage et votre priorité d'énergie. Les [profils](#usage-et-énergie--tout-optimiser) sont indépendants, sur PC fixe comme portable.
-3. Répondez aux cinq questions : protections Windows, Defender, animations, IA (Windows, puis Edge et Chrome à part) et UAC. **N** conserve l'option concernée, sauf l'allègement Defender appliqué par Performance Max ; **M** annule. Gardez les protections actuelles en cas de doute, y compris pour Defender et l'UAC : les désactiver réduit la protection du PC.
+3. Répondez aux cinq questions : protections Windows, Defender, animations, IA (Windows, puis Edge et Chrome à part) et UAC. **N** conserve l'option concernée ; **M** annule. Gardez les protections actuelles en cas de doute, y compris pour Defender et l'UAC : les désactiver réduit la protection du PC.
 4. Vérifiez le récapitulatif : **O** lance, **R** repose les cinq questions, **M** annule. Aucun choix de ce parcours n'est appliqué avant confirmation.
 
 Pour des préférences limitées avec sauvegarde ciblée, utilisez **[G] → [P]** ci-dessous. Les sections **[1] à [7]** restent accessibles séparément, après avertissement. Les limites du [retour arrière](#retour-arrière) s'appliquent aux profils globaux.
@@ -83,7 +83,7 @@ Choisissez un usage et un niveau d'énergie. Les sections **[1] à [7]** ne dema
 | **Gaming** | Réglages jeu et latence : carte graphique, clavier, souris, réseau. Convient aussi à un PC qui sert à jouer et à travailler. |
 | **Normal** | Annule les réglages propres à Gaming. |
 | **Eco** | Plan Équilibré et économies d'énergie. |
-| **Performance Max** | Performances maximales, au prix de plus de consommation et de chaleur. Allège aussi Defender (voir plus bas). |
+| **Performance Max** | Performances maximales, au prix de plus de consommation et de chaleur. |
 
 **Normal + Eco** est la combinaison la plus prudente. Changer de profil annule seulement les réglages propres à l'ancien profil : Windows n'est pas remis à zéro.
 
@@ -94,11 +94,11 @@ Choisissez un usage et un niveau d'énergie. Les sections **[1] à [7]** ne dema
 - **Portable en Normal + Eco** : le journal de batterie et la page Alimentation et batterie des Paramètres restent fonctionnels. Aucun profil ne modifie l'hibernation ni le démarrage rapide.
 - **Normal + Eco** : le mode d'alimentation Windows est remis sur Équilibré (les surcharges « Performances maximales » sont retirées), le Wi-Fi reste en économie d'énergie sur batterie (0 sur secteur, 2 sur batterie). Les réglages TCP de latence sont retirés en IPv4 et IPv6 ; sur portable, le lissage TCP (pacing) est activé.
 - **Réseau, Performance Max** : économies d'énergie de la carte réseau réduites, selon ce que propose le pilote ; avec Gaming, réglages de latence en plus.
-- **Menu Réseau [5] et Tout optimiser** demandent la désactivation d’ECN pour TCP et l’activation de RSS. Performance Max écarte le travail de la carte réseau du premier cœur du processeur, si le pilote l’accepte. Éco rend la répartition de Windows.
-- **Gaming** demande la fréquence de rafraîchissement variable (VRR) pour les jeux et écrans compatibles, et configure les files de la souris et du clavier à 64 entrées. Tous les profils préservent la mise à l’échelle de l’affichage.
+- **Menu Réseau [5] et Tout optimiser** demandent la désactivation d’ECN pour TCP. Performance Max écarte le travail de la carte réseau du premier cœur du processeur, si le pilote l’accepte. Éco restaure les valeurs sauvegardées pour le délai de connexion TCP, le nombre de retransmissions, les algorithmes de congestion et la répartition RSS par carte. Sans sauvegarde, ces réglages restent en place.
+- **Gaming** demande la fréquence de rafraîchissement variable (VRR) pour les jeux et écrans compatibles, et configure les files de la souris et du clavier à 64 entrées. Tous les profils préservent la mise à l’échelle de l’affichage. Normal restaure les trois préférences DirectX sauvegardées par Gaming et conserve les autres options.
 - **Performance Max** : compression mémoire coupée au-delà de 8 Go de RAM, économies d'énergie des disques coupées (Eco les rétablit).
-- **Defender, Performance Max** : analyses plus légères (priorité basse, aucune analyse planifiée, ni réseau, ni USB). La protection en temps réel reste active. Passer en **Eco**, ou choisir **Défaut Windows** dans le menu [8], rétablit les valeurs d'origine.
-- **Fichier hosts** : Defender signale à tort le blocage de télémétrie (`PossibleHostsFileHijack`). Le script exclut ce seul fichier de l'analyse ; l'exclusion reste après une restauration.
+- Dans **Tout optimiser**, répondre **N** à la question sur Defender conserve ses réglages et ceux de SmartScreen, même en Performance Max. **[G] → [9] → [3]** permet de restaurer les anciens réglages d’analyse sauvegardés.
+- Defender peut signaler les modifications du fichier **hosts**. Le script ne crée plus d’exclusion automatique. **[G] → [9] → [6]** permet de supprimer après confirmation toute exclusion de ce chemin exact, y compris une exclusion personnelle.
 - **Menu contextuel** : ajoute « Devenir Propriétaire » aux fichiers et dossiers (prise de possession `takeown`/`icacls`) ; le mode **Défaut Windows** restaure l'état capturé.
 
 Les anciennes valeurs que le script a cessé de gérer peuvent encore être présentes après un changement de profil.
@@ -219,7 +219,7 @@ Il ne cible pas les dossiers Documents, Images ou Vidéos actuels, mais vide la 
 - **Récupération NVIDIA**. Les versions antérieures ne conservaient pas la liste des modifications effectuées. Dans NVIDIA Profile Inspector, exportez vos profils avant de modifier le profil de base. Vérifiez notamment G-SYNC, VRR, rBAR, DLSS, la limite de fréquence et la mémoire CUDA. Rétablissez individuellement les valeurs du pilote que vous reconnaissez. Les 21 entrées retirées du fichier ne sont pas effacées automatiquement.
 - **Navigateurs**. La section système autorise le préchargement Edge et Chrome en l’absence de stratégie. Sur un PC fixe, Normal + Performance Max peut désactiver la mise en veille des onglets et les économies d’énergie. Les autres profils retirent les stratégies d’énergie ajoutées par cette version si elles sont encore inchangées. Collections, démarrage accéléré et arrière-plan ne sont plus forcés par la section système. [G] → [P] permet toujours de limiter les navigateurs.
 - **Valorant** ne change qu'avec **[G] → [V]**, jeu fermé : tous les comptes Valorant du profil Windows élevé reçoivent plein écran, qualité minimale et VSync/HDR coupés. Résolution et clés non ciblées sont conservées. La restauration remplace les fichiers entiers par leur première sauvegarde `.winopt-backup`, écrasant les modifications ultérieures.
-- **Performance Max** lance SetTimerResolution et ajoute un raccourci de démarrage. Le calibrage expérimental mesure des réveils de thread et demande la plus petite valeur régulière entre 0,500 et 0,550 ms. En cas d’échec il demande 0,5275 ms. Si le changement de démarrage nécessite un redémarrage ou si le timer est occupé, le raccourci passe par PowerShell à la prochaine connexion et mémorise le résultat. Redémarrez avant cette connexion. Éco retire le raccourci et les fichiers de calibrage. Un jeu qui demande lui-même 0,5 ms l’emporte tant qu’il tourne. Ces mesures ne prédisent pas la latence en jeu.
+- **Performance Max** lance SetTimerResolution et ajoute un raccourci de démarrage. Le calibrage expérimental mesure des réveils de thread et demande la plus petite valeur régulière entre 0,500 et 0,550 ms. Si aucune valeur ne se démarque, il utilise 0,5275 ms et réessaie à la connexion suivante. Après deux mesures de démarrage consécutives sans résultat, il garde cette valeur de secours jusqu’à la prochaine demande de Performance Max. Si le changement de démarrage nécessite un redémarrage ou si le timer est occupé, le raccourci passe par PowerShell à la prochaine connexion et mémorise le résultat. Redémarrez avant cette connexion. Éco retire le raccourci et les fichiers de calibrage. Un jeu qui demande lui-même 0,5 ms l’emporte tant qu’il tourne. Ces mesures ne prédisent pas la latence en jeu.
 - Le profil O&O ShutUp10 (`Tools/`), GoInterruptPolicy, MeasureSleep et les modèles de `Game Configs/` sont fournis dans le dépôt mais ne sont ni exécutés ni appliqués automatiquement.
 
 </details>

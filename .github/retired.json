@@ -1,4 +1,5 @@
 {
+  "hkcu\\software\\microsoft\\directx\\usergpupreferences\\directxuserglobalsettings": "Still managed by DXPS. Merge individual fields and restore from the per-user receipt.",
   "hkcu\\control panel\\desktop\\logpixels": "Preserve the user’s display scale.",
   "hkcu\\control panel\\desktop\\win8dpiscaling": "Preserve custom scaling.",
   "hkcu\\control panel\\mouse\\mousedelay": "The old string has no ownership record.",

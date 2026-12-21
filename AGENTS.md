@@ -15,7 +15,7 @@ Agent instructions are English; human documentation and console messages are Fre
 
 ## Verification
 
-- **Local gate before every push**: run the three static checks listed in [docs/verification.md](docs/verification.md#contract-checks).
+- **Local gate before every push**: run the three static checks listed in [docs/verification.md](docs/verification.md#contract-checks) (`.github/check-batch.py` now includes full block/parenthesis/echo structure checks; use `winopt-bench`'s `./vmlab` for disposable Windows 11 replays).
 - Preserve [the format contract](docs/verification.md#format-contract) across all three enforced owners. Static checks do not prove Windows execution.
 - **Bench metadata**: numbered `REM n.n - ...` lines are catalogue metadata consumed by `winopt-bench`, not explanatory comments. Preserve their text and placement until producer and consumer share a replacement contract; unchanged batch execution alone does not prove catalogue/coverage compatibility.
 
