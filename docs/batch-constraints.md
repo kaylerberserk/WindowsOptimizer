@@ -4,6 +4,8 @@
 
 ## Startup/launcher
 
+- Resolve main once and pass the pinned URL through elevation. Standalone batches pin an immutable resource revision. When updating a bundled asset, advance that pin to a commit containing all three matching assets.
+
 - Prefetch the timer before elevation because proxies/user sessions may be unavailable under `RunAs`; retain the batch fallback.
 - The launcher destination must keep the batch lookup path relative to `WINOPT_SOURCE_DIR`: `Tools/Timer & Interrupt/SetTimerResolution.exe`.
 - Pass the same publication base to optional resources and launch a dedicated elevated CMD window.
@@ -39,7 +41,7 @@
 ## Interaction
 
 - `O`/`N`/`M` maps to `1`/`2`/`3`; failed `choice.exe` (`255`, closed input) must never apply settings or loop forever.
-- Visible menus reset interactive state; allow reading errors before runtime screens clear the console.
+- Let choice.exe print its own prompt with /m so input is ready when the menu becomes actionable. Visible menus reset interactive state; allow reading errors before runtime screens clear the console.
 - Indicators distinguish verified `[OK]`, processed `[FAIT]`, section end `[TERMINE]`, skipped `[IGNORE]`, warnings and errors; green processing does not prove state.
 
 ## Safe settings
@@ -52,14 +54,15 @@
 ## System
 
 - Keep `InitialKeyboardIndicators`, `PeriodInNanoSeconds`, F1/COM, Store access, and Bluetooth/Hello/RDP/Spooler/PlugPlay intact.
+- Query `AppxAllUserStore` (installed and provisioned packages) before loading the Appx/DISM modules to remove legacy Cortana. Its `Config`, `Deprovisioned`, `Deleted` and `EndOfLife` keys do not prove that a package is present.
 - `ShowFrequent` affects recent-file display, not indexing.
 - Keep `DiagLog` and `SEMgrSvc` Manual on Normal+Eco laptops (battery E3/SRUM and modern power settings depend on them).
 - Preserve one-time `hosts` backups.
-- Observed historical stock/values: `Win32PrioritySeparation` stock was `2`, Gaming `0x26`; `MsMpEngCP.exe` writes were denied even elevated; MMCSS stock observed Medium/Normal/Priority 2/GPU Priority 8.
+- Observed historical stock/values: `Win32PrioritySeparation` stock was `2`, Gaming `0x26`; `MsMpEngCP.exe` writes were denied even elevated; `MsMpEng.exe` `CpuPriorityClass=1` lowers its base priority from 8 to 4 after a reboot, while `csrss.exe` already runs at 13 without a value (VM, 2026-12-20), so only the former is written; MMCSS stock observed Medium/Normal/Priority 2/GPU Priority 8.
 
 ## Browser policies
 
-- DoH accepts `off`/`automatic`/`secure`; `allow` is ignored. `Automatic` permits plaintext fallback on filtered networks.
+- DoH accepts `off`/`automatic`/`secure`; `allow` is ignored. `Automatic` permits plaintext fallback on filtered networks. Do not force a template: `automatic` alone upgrades the resolver that the user already chose ([Microsoft](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-browser-policies/dnsoverhttpsmode)).
 - `NetworkPredictionOptions=2` disables prediction; `NewTabPagePrerenderEnabled` affects only new tabs.
 - Thread Director `Attributes` controls visibility, not scheduling (`2` visible, stock `1`); Eco hides it.
 - `SCHEDPOLICY` affects hybrid CPUs only; do not confuse Core Parking GUIDs ending `583` (E/class 0) and `584` (P/class 1), or Energy Saver `de830923...` with PCIe ASPM `ee12f906...` in its PCI Express subgroup.
@@ -70,14 +73,16 @@
 - Stock Prefetcher was `3`, `SfTracingState` `1` (Windows rewrites it at boot; absence is not stock for the latter).
 - NTFS observed `LastAccess=-2147483646`, `8.3=2`, others `0`; stock long paths disabled.
 - Keep Windows TRIM scheduling.
+- *Tout optimiser* starts manual TRIM in the persistent host or the runtime worker. Both background paths enable delete notifications first because they can run before section 3. Standalone execution uses section 3 directly. The Storage module contains scripts and needs `-ExecutionPolicy Bypass`.
+- `::PSHOST ` runs one persistent PowerShell 5.1 host per batch session over a pre-listening named pipe (`set /p`) with a 4-slot `RunspacePool` (3 worker slots plus the parent-PID watchdog, `InitialSessionState.CreateDefault()` + `ExecutionPolicy=Bypass`, without passing `$Host`) for parallel *Tout optimiser* jobs (`HOSTS_DEF`, `MEM`, `TRIM`, `RESV`, `STR_FILE`, `NIC_CHAIN`). Pass worker scriptblocks as strings (`[scriptblock]::Create(...)`) so PowerShell 5.1 cmdlets stay bound to the worker runspace; every caller keeps a standalone `powershell.exe` fallback. `REG_BLOCK` replays the `reg` lines of the batch itself, but `NETSH_TCP`, `NAGLE_SET`, `NAGLE_RESET` and `AIO_NIC_CHAIN` duplicate their fallback: change both, then compare every scenario with `vmlab suite all`.
 - Native `nvmedisk.sys` support is documented for Server 2025; do not revive undocumented client `FeatureManagement`/`Storport` overrides.
 
 ## NVIDIA
 
-- `MaxFrameLatency` belongs to each device class key, not `GraphicsDrivers`.
+- Limit the managed latency values to display class keys whose provider matches NVIDIA. Leave the retired `MaxFrameLatency` value untouched.
+- Gaming requests VRR in the existing DirectX profile. Windows applies it to eligible games on supported driver/display combinations.
 - Use `Windows\Temp` when elevated user `TEMP` might be unmapped; environment-based PowerShell copies preserve exclamation marks.
-- NPI CLI import accepts 2.4.x (bundled binary 2.4.0.29) and versions `>=3.0.1.10`; the script rejects 3.x below 3.0.1.10.
-- Restore only imported Base Profile SettingIDs through `ResetValue` (`DRS_RestoreProfileDefaultSetting` + `SaveSettings`), preserving unrelated customizations.
+- Use the bundled 2.4.0.29 DRS service for individual DWORD writes. Skip customized IDs. Treat the three latency IDs as a group. Only migrate On to Ultra with an unchanged receipt from this script. Normal only resets unchanged recorded values from the current profile. A failed receipt write after saving requires manual recovery. Never infer ownership of legacy overrides from the value alone.
 
 ## TCP
 
@@ -85,14 +90,18 @@
 - Obsolete window-scaling heuristic `wsh` differs from supported `forcews`.
 - `initialRTO` concerns SYN establishment, not established connections: every profile uses `1000/4`, the observed 25H2 client state, not a universal default (Microsoft's older reference lists 3000). Two retransmissions would abandon a slow server after about 7 s (1+2+4) for no gaming benefit.
 - Stock congestion provider observed `cubic`.
+- Keep global RSS enabled in the network menu. Performance max moves NIC work off CPU 0: `RssBaseCpu` and each active adapter's base processor become 2 with SMT, 1 without. The NIC profile owns both writes so every menu applies them before its adapter restart. Eco deletes the global value and returns adapters to 0 only when that value exists. Logical/core totals cannot identify processor groups, NUMA placement, or driver queue limits; the NetAdapterCx Balanced RSS profile ignores a base-processor override. Kept on the author's decision until an in-game measurement shows it neutral.
+- Preserve `PacketCoalescingFilter`. It targets selected broadcast and multicast traffic such as ARP and SSDP. The existing TCP RSC settings are separate.
+- The network menu and *Tout optimiser* request `ecncapability=disabled` in both usage profiles and report command failure. This setting applies to TCP congestion signalling. The manual Energy menu does not change it.
 - Normal+Eco laptops enable TCP pacing `always`; other Normal profiles keep `off`, applied by `:APPLIQUER_PACING_TCP` from network and energy [7] paths. ECN stays disabled and congestion provider stays `cubic`. Local Wi-Fi paired tests (11 rounds): throughput median +4.5 %, 9/11 better; ping median -0.8 ms, 9/11 better; web TTFB mixed (7/11 better overall, but 2/5 better and +5.7 ms mean on the 5 clean-link confirmation rounds).
 - Manual energy [7] Eco forces `PROFIL_USAGE=1` while applying, then restores the caller value, so pacing never inherits a stale or Gaming default.
 - `LanmanServer` `Size=1` is the client default; removing `FastSendDatagramThreshold` restores the native 1024-byte fast-path threshold.
-- Nagle apply/restore must cover all interface keys (Tcpip and Tcpip6), including disconnected ones, symmetrically; absent keys restore native behavior. Microsoft documents `TcpAckFrequency` only under `Tcpip`; the Tcpip6 effect is not documented by Microsoft.
+- Apply and remove `TcpAckFrequency` and `TcpDelAckTicks` symmetrically across Tcpip and Tcpip6 interfaces, including disconnected ones. Leave the retired `TCPNoDelay` value untouched. Microsoft documents `TcpAckFrequency` only under `Tcpip`.
 
 ## Input
 
 - Normal+Eco laptops retain Windows pointer behavior; other historical profiles keep 1:1 motion.
+- Gaming requests 64 entries for both class-driver input queues, up from 20. This change carries no polling-rate or latency claim. Preserve `Win8DpiScaling` and `LogPixels` in both usage profiles. A single observed DPI cannot establish the scaling configuration of every display.
 - Observed stock (not portable defaults): acceleration `1/6/10`, `KeyboardDataQueueSize=100`, `MouseDataQueueSize` absent, absolute-pointer values `0`, `StickyKeys=510`, `ToggleKeys=62`, `FilterKeys` and HID overrides absent.
 
 ## Energy
@@ -104,10 +113,17 @@
 - Ultimate Performance `e9a42b02` was hidden/nonactivatable on 25H2 until duplicated to a fixed GUID; keep reuse idempotent.
 - MaxPerf writes `PERFEPP`/`PERFEPP1` `0`, `PERFBOOSTMODE` `2` and `IDLEDISABLE` `0` on AC and DC. EPP only acts with CPPC v2 and autonomous mode enabled; Aggressive boost differs from Enabled only without autonomous mode.
 - USB changes target the selected plan with one final activation.
+- Leave PCI USB controller `Device Parameters` D3cold settings and any prior CLIXML capture untouched. The retired override could write before saving the baseline and discard it after a failed restore.
+- Leave NVMe NOPPME to the plan and driver. The standardized feature controls whether a drive may exceed the current non-operational power budget for background work. The NVMe latency-tolerance settings remain separate.
+- MaxPerf writes `DisablePagingExecutive=1` above 8 GiB of RAM; other cases write the stock `0`. On Windows 11 (VM, 2026-12-20) `1` took the pageable kernel and driver counters (`SystemCodeTotalBytes`, `SystemDriverTotalBytes`) to 0 after a reboot. This proves that the value is read, not a gaming gain.
 - Keep hardcoded `SUB_PROCESSOR` where localized aliases fail; optional GPU driver keys may be absent without error.
 - Observed stock (not universally inferred): `VetoPolicy=0`, `Attributes=1` for Thread Director/P/E parking and `2` for PCIe visibility.
 
 ## Timers/storage calls
+
+- Use one Startup shortcut. Deferred calibration retries one inconclusive startup result at next sign-in. Two consecutive fallbacks keep the safe request until Performance Max is requested again, without promoting it to a measured result. A `LOCKED` result is measured again at the next sign-in because another process held a finer resolution.
+- Calibration interleaves every value from 0.500 to 0.550 ms in shuffled blocks of consecutive `Sleep(1)` calls, then measures the values near the edge again. The edge is the lowest value whose late-wake rate is not worse than the rate above 0.5275 ms; the request adds 0.003 ms. Do not require zero late wakes: 10 to 20 % is the constant background on the reference PC.
+- With `GlobalTimerResolutionRequests=1` the finest request wins for every process. A game that requests 0.5 ms (seen from `sl.interposer.dll`) overrides SetTimerResolution while it runs. BCD configuration cannot prove that a reboot occurred. Never recreate the shared RunOnce key. During *Tout optimiser*, calibration is always deferred to the next sign-in: background jobs would distort the sampled sleeps.
 
 - Do not activate the disabled 80-byte `TimerCoalescing` override: boot crash `0x1E`/Recovery `0xC0000001` was attributed to the Windows initialization path, with no reliable registry workaround; let Windows manage it.
 - MaxPerf Dynamic Tick tuning is experimental/hardware dependent; Eco removes it and restores legacy-disabled HPET.
@@ -126,7 +142,7 @@
 - Restore only CFG/SEHOP choices without resetting unrelated mitigations; HVCI may keep the vulnerable-driver blocklist active.
 - Defender reactivation must mirror direct `Start=4` writes even when SCM rejects a loaded-driver change; report effective state on both paths.
 - The `hosts` block makes Defender flag the file (`SettingsModifier:Win32/PossibleHostsFileHijack`); Microsoft documents a Defender exclusion for a deliberately modified `hosts` file.
-- Add that exclusion only when the write succeeded (`HOSTS_RC=0`), for the `hosts` file alone, never the `etc` folder or a parent; exit code `10` means already excluded, nothing to do.
+- Do not exclude hosts automatically. Remove an existing exact-path exclusion only with explicit confirmation. Declining Defender changes in the full run also skips scan tuning and process priority changes.
 
 ## AI
 
@@ -147,6 +163,8 @@
 - Remove provisioned apps before installed packages, use exact package identities, and decide success from final state rather than intermediate errors (legacy Win10 column/package behavior is not a support promise).
 
 ## Cleaning
+
+- Exclude the running batch, its parent directories and live winopt_ps_* directories from both temporary roots. The session needs the request file until it exits.
 
 - Preserve Diagnosis/WER roots and ACLs, Windows Update `DataStore`/`ReportingEvents.log`, active System/Application/Security event logs, recovery `$SysReset`/`$Windows.~BT`/`$Windows.~WS`, ESD/user recovery data, performance caches and Recall snapshots.
 - Old Windows installation deletion requires confirmation.
@@ -190,13 +208,21 @@
 
 ## Sources
 
+Audit of PR #55 (consulted 2026-12-19):
+
+- [Microsoft RSS processor reservation](https://learn.microsoft.com/en-us/windows-hardware/drivers/network/reserving-processors-for-applications), [RSS driver profiles](https://learn.microsoft.com/en-us/windows-hardware/drivers/network/standardized-inf-keywords-for-rss) and [RTL8125 discussion on Blur Busters](https://forums.blurbusters.com/viewtopic.php?p=107012). The community example is tied to a specific adapter and queue configuration.
+- [PacketCoalescingFilter](https://learn.microsoft.com/en-us/powershell/module/nettcpip/set-netoffloadglobalsetting#-packetcoalescingfilter), [netsh TCP](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/netsh-interface) and [RFC 3168](https://www.rfc-editor.org/rfc/rfc3168.html).
+- [NVM Express 2.3, §5.2.26.1.10](https://nvmexpress.org/wp-content/uploads/NVM-Express-Base-Specification-Revision-2.3-2025.08.01-Ratified.pdf#page=435), [StorNVMe power management](https://learn.microsoft.com/en-us/windows-hardware/design/component-guidelines/power-management-for-storage-hardware-devices-nvme) and [ArchWiki notes on controller support and background work](https://wiki.archlinux.org/title/Solid_state_drive/NVMe#Non-Operational_Power_State_Permissive_Mode).
+- [Microsoft per-monitor DPI](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-getdpiforwindow) and [DirectX graphics settings](https://devblogs.microsoft.com/directx/navigating-the-redesigned-graphics-settings-page/).
+- [NVIDIA latency guide](https://www.nvidia.com/en-gb/geforce/guides/system-latency-optimization-guide/) and [Inspector settings](https://github.com/Leguama/Nvidia-Profile-Inspector-XML-file/blob/main/CustomSettingNames.xml) (2026-12-20). Base Profile Ultra was observed with DWORD 0x0005F543=2, 0x007BA09E=1 and 0x10835000=1. Readback establishes the global settings only. Reflex can override driver latency control.
+
 Consulted 2026-10-16 and compared with settings; Windows tests establish paths/storage, not RAM/FPS gains or universal policy support.
 
 - [Windows diagnostics levels/editions](https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-system#allowtelemetry), [connections/personalization](https://learn.microsoft.com/en-us/windows/privacy/manage-connections-from-windows-operating-system-components-to-microsoft-services).
 - [Widgets](https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-newsandinterests), [modern Copilot and legacy policy limits](https://learn.microsoft.com/en-us/windows/client-management/manage-windows-copilot).
 - Edge [diagnostics](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies/diagnosticdata), [personalization](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies/personalizationreportingenabled), [background](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies/backgroundmodeenabled); [Chrome BackgroundModeEnabled](https://chromeenterprise.google/policies/background-mode-enabled/).
 - Edge and Chrome AI policies (consulted 2026-12-14): Edge [EdgeHistoryAISearchEnabled](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-browser-policies/edgehistoryaisearchenabled), [ComposeInlineEnabled](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-browser-policies/composeinlineenabled), [NewTabPageBingChatEnabled](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-browser-policies/newtabpagebingchatenabled), [BuiltInAIAPIsEnabled](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-browser-policies/builtinaiapisenabled), [AIGenThemesEnabled](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-browser-policies/aigenthemesenabled), [ShareBrowsingHistoryWithCopilotSearchAllowed](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-browser-policies/sharebrowsinghistorywithcopilotsearchallowed), [GenAILocalFoundationalModelSettings](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-browser-policies/genailocalfoundationalmodelsettings); Chrome [GenerativeAI policy definitions](https://github.com/chromium/chromium/tree/main/components/policy/resources/templates/policy_definitions/GenerativeAI). Edge `CopilotCDPPageContext` is obsolete after 132; Chrome `GenAiDefaultSettings` is cloud-only and `HistorySearchSettings`/`AutofillPredictionSettings` are deprecated in M157, so none is written.
-- Privacy group additions (consulted 2026-12-14): [Start HideRecommendedPersonalizedSites](https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-start#hiderecommendedpersonalizedsites) (Pro, Enterprise, Education), Edge [ShowRecommendationsEnabled](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-browser-policies/showrecommendationsenabled), [EdgeShoppingAssistantEnabled](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-browser-policies/edgeshoppingassistantenabled), [ShowMicrosoftRewards](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-browser-policies/showmicrosoftrewards), [SpotlightExperiencesAndRecommendationsEnabled](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-browser-policies/spotlightexperiencesandrecommendationsenabled), [DefaultBrowserSettingsCampaignEnabled](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-browser-policies/defaultbrowsersettingscampaignenabled), [NewTabPageContentEnabled](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-browser-policies/newtabpagecontentenabled), [ShowAcrobatSubscriptionButton](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-browser-policies/showacrobatsubscriptionbutton). Deprecated `WalletDonationEnabled` is not written.
+- Privacy group additions (consulted 2026-12-14): [Start HideRecommendedPersonalizedSites](https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-start#hiderecommendedpersonalizedsites) (Pro, Enterprise, Education), Edge [ShowRecommendationsEnabled](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-browser-policies/showrecommendationsenabled), [SpotlightExperiencesAndRecommendationsEnabled](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-browser-policies/spotlightexperiencesandrecommendationsenabled), [DefaultBrowserSettingsCampaignEnabled](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-browser-policies/defaultbrowsersettingscampaignenabled), [ShowAcrobatSubscriptionButton](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-browser-policies/showacrobatsubscriptionbutton). `EdgeShoppingAssistantEnabled`, `ShowMicrosoftRewards` and `NewTabPageContentEnabled` are now preserved rather than written; deprecated `WalletDonationEnabled` is not written.
 - Recall deletion obligations: [manage-recall](https://learn.microsoft.com/windows/client-management/manage-recall), [policy-csp-windowsai](https://learn.microsoft.com/windows/client-management/mdm/policy-csp-windowsai).
 - Additional code-comment references retained: Microsoft “Configure added LSA protection”; Microsoft powercfg “energy-saver-settings”; Intel EEE wake-latency guidance; Microsoft “Hosts file is detected as malware in Windows Defender” (https://support.microsoft.com/en-us/topic/hosts-file-is-detected-as-malware-in-windows-defender-4320fa8b-0d54-1129-db85-61f095144521); [StackOverflow #67493523](https://stackoverflow.com/questions/67493523). These transferred references were not revalidated in this comment-only change.
 - [New-Item](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.management/new-item?view=powershell-5.1) (consulted 2026-12-19): with `-Force`, an existing registry key is overwritten with an empty one. [NVMe power management](https://learn.microsoft.com/en-us/windows-hardware/design/component-guidelines/power-management-for-storage-hardware-devices-nvme) (consulted 2026-12-19): idle timeout, latency tolerance and per-scheme defaults.

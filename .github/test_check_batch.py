@@ -72,6 +72,38 @@ class CheckBatchTests(unittest.TestCase):
         self.assertEqual(res.returncode, 1)
         self.assertIn("exceeds cmd.exe limit", res.stdout)
 
+    def test_block_structure_checks(self):
+        good = self._run(
+            b"@echo off\r\n"
+            b'if "1"=="1" (\r\n'
+            b"  echo value ^(ok^)\r\n"
+            b"  rem safe (comment)\r\n"
+            b")\r\n"
+            b"exit /b 0\r\n"
+        )
+        self.assertEqual(good.returncode, 0, good.stdout)
+        self.assertIn("[OK] structure:", good.stdout)
+
+        orphan = self._run(b"@echo off\r\necho hi\r\n)\r\n")
+        self.assertEqual(orphan.returncode, 1)
+        self.assertIn("orphan ')'", orphan.stdout)
+
+        unclosed = self._run(b'@echo off\r\nif "1"=="1" (\r\n  echo hi\r\n')
+        self.assertEqual(unclosed.returncode, 1)
+        self.assertIn("unclosed block", unclosed.stdout)
+
+        label_in_block = self._run(b'@echo off\r\nif "1"=="1" (\r\n:BAD\r\n  echo hi\r\n)\r\n')
+        self.assertEqual(label_in_block.returncode, 1)
+        self.assertIn("inside parenthesized block", label_in_block.stdout)
+
+        unsafe_echo = self._run(b'@echo off\r\nif "1"=="1" (\r\n  echo value (bad)\r\n)\r\n')
+        self.assertEqual(unsafe_echo.returncode, 1)
+        self.assertIn("unescaped ')' in echo", unsafe_echo.stdout)
+
+        unsafe_colon_comment = self._run(b'@echo off\r\nif "1"=="1" (\r\n  :: note (bad)\r\n)\r\n')
+        self.assertEqual(unsafe_colon_comment.returncode, 1)
+        self.assertIn("unescaped ')' in :: comment", unsafe_colon_comment.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()
