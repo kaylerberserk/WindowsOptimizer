@@ -12,6 +12,7 @@ Agent instructions are English; human documentation and console messages are Fre
 | Changing format checks, normalization, startup or launcher behavior | [format contract](docs/verification.md#format-contract) |
 | Adding, changing, retiring or reintroducing a setting, command or NVIDIA profile ID | [Retired settings and registry evidence](docs/verification.md#retired-settings-and-registry-evidence) before editing and before push |
 | Editing the batch or launcher | Matching section of [batch constraints](docs/batch-constraints.md) and its [Sources](docs/batch-constraints.md#sources) |
+| Trying the batch or one menu without touching a PC, or timing two versions | On hp-dev, from `~/projects/winopt-bench`, in a disposable Windows 11 VM: `./vmlab run network --cmd "/path/All in One.cmd"` (one menu; names: `./vmlab scenarios`), `./vmlab suite sections --cmd NEW --base OLD` (same final state?), `./vmlab ab normal-perf --a OLD --b NEW` (faster?); guide: its `docs/vm-lab.md` |
 | Producing or citing experimental measurements, gains, durations, VM or gaming-PC results | Read the root `AGENTS.md` of an authorized `winopt-bench` checkout (on hp-dev: `~/projects/winopt-bench/AGENTS.md`); without bench access, report which experimental evidence is missing |
 
 ## Verification
