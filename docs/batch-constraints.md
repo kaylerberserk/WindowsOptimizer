@@ -83,7 +83,7 @@
 ## NVIDIA
 
 - Limit the managed latency values to display class keys whose provider matches NVIDIA. Leave the retired `MaxFrameLatency` value untouched.
-- `GameDVR_FSEBehavior` is `0` since 2026-12-19, `2` before. Windows accepts 0 to 3 and defaults to 0 (`resourcepolicyserver.dll` 10.0.26100.9278, setting table). The change was not compared in a game.
+- `GameDVR_FSEBehavior` is `0` since 2026-12-19, `2` before. Windows accepts 0 to 3 and defaults to 0 (`resourcepolicyserver.dll` 10.0.26100.9278, setting table). The change was not compared in a game. Only `d3d9.dll` consumes it, and only when `HonorUserFSEBehaviorMode` and `FSEBehaviorMode` are both nonzero; this script always wrote both as `0`, so `2` never acted. `dxgi.dll` (DirectX 11 and 12) does not query it.
 - Gaming requests VRR in the existing DirectX profile. Windows applies it to eligible games on supported driver/display combinations.
 - Use `Windows\Temp` when elevated user `TEMP` might be unmapped; environment-based PowerShell copies preserve exclamation marks.
 - Use the bundled 2.4.0.29 DRS service for individual DWORD writes. Skip customized IDs. Treat the three latency IDs as a group. Only migrate On to Ultra with an unchanged receipt from this script. Normal only resets unchanged recorded values from the current profile. A failed receipt write after saving requires manual recovery. Never infer ownership of legacy overrides from the value alone.
@@ -99,17 +99,21 @@
 - The network menu and *Tout optimiser* request `ecncapability=disabled` in both usage profiles and report command failure. This setting applies to TCP congestion signalling. The manual Energy menu does not change it.
 - Normal+Eco laptops enable TCP pacing `always`; other Normal profiles keep `off`, applied by `:APPLIQUER_PACING_TCP` from network and energy [7] paths. ECN stays disabled and congestion provider stays `cubic`. Local Wi-Fi paired tests (11 rounds): throughput median +4.5 %, 9/11 better; ping median -0.8 ms, 9/11 better; web TTFB mixed (7/11 better overall, but 2/5 better and +5.7 ms mean on the 5 clean-link confirmation rounds).
 - Manual energy [7] Eco forces `PROFIL_USAGE=1` while applying, then restores the caller value, so pacing never inherits a stale or Gaming default.
-- `LanmanServer` `Size=1` is the client default; removing `FastSendDatagramThreshold` restores the native 1024-byte fast-path threshold.
+- `LanmanServer` `Size=1` is the client default; `FastSendDatagramThreshold=65536` equals the static default in `afd.sys` on build 26300.10253, so removing it changes nothing there.
 - Apply and remove `TcpAckFrequency` and `TcpDelAckTicks` symmetrically across Tcpip and Tcpip6 interfaces, including disconnected ones. Leave the retired `TCPNoDelay` value untouched. Microsoft documents `TcpAckFrequency` only under `Tcpip`.
 
 ## Input
 
 - Normal+Eco laptops retain Windows pointer behavior; other historical profiles keep 1:1 motion.
-- Gaming requests 64 entries for both class-driver input queues, up from 20. The class drivers read both values (default 100). The 64 was not compared with 20 in a game. Preserve `Win8DpiScaling` and `LogPixels` in both usage profiles. A single observed DPI cannot establish the scaling configuration of every display.
+- Every profile keeps both class-driver input queues at the Windows value, 100. `MouseClassServiceCallback` (`mouclass.sys`) copies events straight into a pending read; the queue only stores what no read is waiting for and drops the excess. A smaller queue (20, 32 and 64 were shipped before) cannot lower latency, it only loses events sooner. Preserve `Win8DpiScaling` and `LogPixels` in both usage profiles. A single observed DPI cannot establish the scaling configuration of every display.
 - Observed stock (not portable defaults): acceleration `1/6/10`, `KeyboardDataQueueSize=100`, `MouseDataQueueSize` absent, absolute-pointer values `0`, `StickyKeys=510`, `ToggleKeys=62`, `FilterKeys` and HID overrides absent.
 
 ## Energy
 
+- `CoalescingTimerInterval` stays only under `Control\Power`: the kernel configuration table resolves that single path, for deferred disk writes, not timer precision. The eight other locations are cleaned because nothing reads them.
+- `ASPMOptOut` is read by `pci.sys` from each device's hardware key, never from `Services\pci\Parameters`. The power plan already sets PCI Express link power management to off.
+- NVIDIA `LOWLATENCY` and `Node3DLowLatency` are internal task and engine names in `nvlddmkm.sys`. The three `PowerMizer*` values are in no NVIDIA binary, and the driver's own INF deletes them (`nv_dch_delreg`). `D3PCLatency`, `F1TransitionLatency`, `PerfLevelSrc` and `DisableDynamicPstate` are read and stay.
+- `GPU Priority` and `SFIO Priority` have no reader: Microsoft documents both as unused, no Windows binary contains them, and a VM trace with a positive control saw no read while CPU, I/O and GPU priority stayed unchanged for 0 to 31 and Idle to High. `Scheduling Category` and `Priority` do act, after an MMCSS driver restart.
 - Preserve OEM/custom plans, global hibernation/fast-start preferences and driver-owned WDF values.
 - Eco clears the Windows power mode overlays (AC/DC) to Balanced via the documented powrprof APIs (`const GUID *` pointer) and registry values; it also sets Wi-Fi power saving AC=0/DC=2 explicitly, then reactivates `SCHEME_CURRENT` so the value-index writes apply. Power-mode API failures set the energy section result instead of reporting `[FAIT]`.
 - MaxPerf pins the minimum processor state to 100 % on AC and DC. Eco resets `SCHEDPOLICY` to `5` on the Balanced plan except for Gaming usage. Gaming keeps `SCHEDPOLICY` `2` on AC and DC; only Gaming+Eco on a laptop keeps `5` on DC. MaxPerf rewrites it so the manual energy path matches. Eco restores the captured Defender scan settings, then drops the capture so the next MaxPerf run captures afresh.
