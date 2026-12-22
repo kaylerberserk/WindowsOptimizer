@@ -1427,14 +1427,18 @@ call :SUBMENU_CHOICE "Gestion Windows" "Valorant [1=Appliquer / 2=Restaurer / M=
 if !errorlevel! EQU 3 goto :MENU_GESTION_WINDOWS
 if !errorlevel! EQU 2 goto :RESTAURER_VALORANT
 if !errorlevel! NEQ 1 goto :MENU_GESTION_WINDOWS
-call :APPLIQUER_VALORANT
+if exist "%LOCALAPPDATA%\VALORANT\Saved\Config\" (
+    call :APPLIQUER_VALORANT
+) else (
+    echo %COLOR_CYAN%[IGNORE]%COLOR_RESET% %COLOR_WHITE%Valorant n'a pas encore ete lance avec ce compte Windows.%COLOR_RESET%
+)
 pause
 goto :MENU_VALORANT
 
 :RESTAURER_VALORANT
 call :ASK_CONFIRM "%STYLE_BOLD%%COLOR_YELLOW%Remplacer les configurations par leur sauvegarde initiale ? [O/N] : %COLOR_RESET%"
 if !errorlevel! NEQ 0 goto :MENU_VALORANT
-powershell -NoProfile -Command "$ErrorActionPreference='Stop';try{if(Get-Process -Name 'VALORANT','VALORANT-Win64-Shipping' -EA SilentlyContinue){throw 'Fermez Valorant avant restauration'};$d=Join-Path $env:LOCALAPPDATA 'VALORANT\Saved\Config';$fs=@(Get-ChildItem -LiteralPath $d -Filter 'GameUserSettings.ini.winopt-backup' -Recurse -File -EA Stop);if(-not$fs.Count){throw 'Aucune sauvegarde Valorant'};foreach($f in $fs){$t=$f.FullName.Substring(0,$f.FullName.Length-14);Copy-Item -LiteralPath $f.FullName -Destination $t -Force;if((Get-FileHash -LiteralPath $t).Hash-ne(Get-FileHash -LiteralPath $f.FullName).Hash){throw 'Verification de restauration echouee'}};Write-Host ('[OK] Configurations restaurees : '+$fs.Count);exit 0}catch{Write-Host ('[ERREUR] '+$_.Exception.Message);exit 1}"
+powershell -NoProfile -Command "$ErrorActionPreference='Stop';try{if(Get-Process -Name 'VALORANT','VALORANT-Win64-Shipping' -EA SilentlyContinue){throw 'Fermez Valorant avant restauration'};$d=Join-Path $env:LOCALAPPDATA 'VALORANT\Saved\Config';$fs=@(Get-ChildItem -LiteralPath $d -Filter 'GameUserSettings.ini.winopt-backup' -Recurse -File -EA SilentlyContinue);if(-not$fs.Count){throw 'Aucune sauvegarde Valorant'};foreach($f in $fs){$t=$f.FullName.Substring(0,$f.FullName.Length-14);Copy-Item -LiteralPath $f.FullName -Destination $t -Force;if((Get-FileHash -LiteralPath $t).Hash-ne(Get-FileHash -LiteralPath $f.FullName).Hash){throw 'Verification de restauration echouee'}};Write-Host ('[OK] Configurations restaurees : '+$fs.Count);exit 0}catch{Write-Host ('[ERREUR] '+$_.Exception.Message);exit 1}"
 pause
 goto :MENU_VALORANT
 
@@ -4835,6 +4839,7 @@ for %%V in (DisableImageCreator DisableCocreator DisableGenerativeFill) do (
     call :DELETE_REG_VALUE_IF_PRESENT "HKLM\Software\Microsoft\Windows\CurrentVersion\Policies\Paint" "%%V"
 )
 call :CORE_REGLAGES_RECALL_COMMUNS
+echo %COLOR_WHITE%Windows retelecharge le composant : comptez 15 minutes ou plus. Laissez la fenetre ouverte.%COLOR_RESET%
 powershell -NoProfile -Command "$ProgressPreference='SilentlyContinue'; $f=Get-WindowsOptionalFeature -Online -FeatureName 'Recall' -ErrorAction SilentlyContinue; if($null -eq $f){exit 2}; try { Enable-WindowsOptionalFeature -Online -FeatureName 'Recall' -NoRestart -ErrorAction Stop *>$null; exit 0 } catch { exit 1 }" >nul 2>&1
 set "AI_FEATURE_RC=!errorlevel!"
 if "!AI_FEATURE_RC!"=="2" (
@@ -5254,7 +5259,6 @@ del /s /q /f "%SystemRoot%\Panther\*.log" >nul 2>&1
 call :CLEAN_PROGRESS "Fichiers de crash et dumps"
 del /s /q /f "%SystemRoot%\Minidump\*.*" >nul 2>&1
 del /q /f "%SystemRoot%\*.dmp" >nul 2>&1
-del /s /q /f "%SystemRoot%\memory.dmp" >nul 2>&1
 del /s /q /f "%SystemRoot%\LiveKernelReports\*.dmp" >nul 2>&1
 del /s /q /f "%SystemRoot%\System32\Sysdata\*.dmp" >nul 2>&1
 del /s /q /f "%LOCALAPPDATA%\CrashDumps\*.*" >nul 2>&1
@@ -5323,8 +5327,8 @@ if exist "%SystemDrive%\Windows.old" (
     )
 )
 
-call :CLEAN_PROGRESS "Optimisation disque TRIM et Defrag"
-defrag %SystemDrive% /O /H >nul 2>&1
+call :CLEAN_PROGRESS "TRIM du disque systeme"
+defrag %SystemDrive% /L /H >nul 2>&1
 
 call :CLEAN_PROGRESS "Nettoyage Windows"
 set "CLEANMGR_RC=0"
@@ -5345,7 +5349,7 @@ powershell -NoProfile -Command "Get-ChildItem 'Registry::HKEY_LOCAL_MACHINE\SOFT
 :CLEAN_STEP_SKIP_CLEANMGR
 set "CLEANMGR_RC="
 
-call :CLEAN_PROGRESS "Nettoyage des composants systeme"
+call :CLEAN_PROGRESS "Composants systeme - plusieurs minutes"
 dism /online /Cleanup-Image /StartComponentCleanup /Quiet >nul 2>&1
 set "CLEAN_DISM_RC=!errorlevel!"
 if not "!CLEAN_DISM_RC!"=="0" if not "!CLEAN_DISM_RC!"=="3010" (
