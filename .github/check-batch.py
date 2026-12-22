@@ -7,6 +7,7 @@ LABEL = re.compile(r"^:([A-Za-z0-9_.\-]+)\s*$")
 COMMENT = re.compile(r"^\s*@?(rem\b|::)", re.I)
 TEXT = re.compile(r"^\s*@?(echo|set)\b", re.I)
 JUMP = re.compile(r"\b(goto|call)\s*(:?)([^\s&|()<>^\"]+)", re.I)
+RESET = re.compile(r"\s*(if (?:!errorlevel! \w+|errorlevel) \d+) set ", re.I)
 TERMINAL = re.compile(r"^\s*@?(goto\s*:?\S+|exit(\s+/b)?(\s+\S+)?)\s*$", re.I)
 BUILTIN = {"EOF"}
 MAX_CMD_LINE = 8191
@@ -121,6 +122,10 @@ def check_structure(lines):
     if depth != 0:
         first_open = open_stack[0] if open_stack else 0
         problems.append(f"L{first_open}: unclosed block at EOF (final paren depth={depth})")
+    for n, (line, following) in enumerate(zip(lines, lines[1:]), 1):
+        test = RESET.match(line)
+        if test and following.strip().lower().startswith(test.group(1).lower() + " "):
+            problems.append(f"L{n + 1}: same errorlevel test as L{n}, where set already reset it to 0")
     return problems
 
 
