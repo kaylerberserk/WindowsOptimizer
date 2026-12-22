@@ -58,7 +58,7 @@
 - `ShowFrequent` affects recent-file display, not indexing.
 - Keep `DiagLog` and `SEMgrSvc` Manual on Normal+Eco laptops (battery E3/SRUM and modern power settings depend on them).
 - Preserve one-time `hosts` backups.
-- Observed historical stock/values: `Win32PrioritySeparation` stock was `2`, Gaming `0x26`; `MsMpEngCP.exe` writes were denied even elevated; `MsMpEng.exe` `CpuPriorityClass=1` lowers its base priority from 8 to 4 after a reboot, while `csrss.exe` already runs at 13 without a value (VM, 2026-12-20), so only the former is written; MMCSS stock observed Medium/Normal/Priority 2/GPU Priority 8.
+- Observed historical stock/values: `Win32PrioritySeparation` stock was `2`, Gaming `0x26`; `MsMpEngCP.exe` writes were denied even elevated; `MsMpEng.exe` `CpuPriorityClass=1` lowers its base priority from 8 to 4 after a reboot (VM, 2026-12-20). `csrss.exe` runs at base priority 13 either way, but `CpuPriorityClass=3` moves its priority class from Normal to High and `IoPriority=3` its I/O priority from 2 to 3 after a reboot (VM, 2026-12-22). Gaming writes both: the author reports lower input lag on the gaming PC (2026-12-21, unblinded). Do not retire them again on the base priority alone; MMCSS stock observed Medium/Normal/Priority 2/GPU Priority 8.
 
 ## Browser policies
 
