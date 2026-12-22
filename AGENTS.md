@@ -10,6 +10,7 @@ Agent instructions are English; human documentation and console messages are Fre
 |---|---|
 | Local checks, CI, README counts/sizes, or batch/launcher structure | [docs/verification.md](docs/verification.md) ([contract checks](docs/verification.md#contract-checks), [measurement methods](docs/verification.md#measurement-methods)) |
 | Changing format checks, normalization, startup or launcher behavior | [format contract](docs/verification.md#format-contract) |
+| Adding, changing, retiring or reintroducing a setting, command or NVIDIA profile ID | [Retired settings and registry evidence](docs/verification.md#retired-settings-and-registry-evidence) before editing and before push |
 | Editing the batch or launcher | Matching section of [batch constraints](docs/batch-constraints.md) and its [Sources](docs/batch-constraints.md#sources) |
 | Producing or citing experimental measurements, gains, durations, VM or gaming-PC results | Read the root `AGENTS.md` of an authorized `winopt-bench` checkout (on hp-dev: `~/projects/winopt-bench/AGENTS.md`); without bench access, report which experimental evidence is missing |
 

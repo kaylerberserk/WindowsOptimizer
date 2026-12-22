@@ -1,6 +1,7 @@
 import argparse
 import collections
 import csv
+from itertools import product
 import json
 from pathlib import Path
 import re
@@ -12,6 +13,13 @@ BATCH = "All in One.cmd"
 PROFILE = "Tools/NVIDIA Inspector/Kaylers_profile.nip"
 DECISIONS = (".github/retired.json", ".github/nvidia-retired.json", ".github/browser-retired.json")
 IDENT_BYTES = set(b"0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_")
+HIVES = {"hkey_local_machine": "hklm", "hkey_current_user": "hkcu", "hkey_users": "hku"}
+VARIABLE = re.compile(r"%%~?([a-zA-Z])|%([^%]+)%|!([^!]+)!")
+TOKEN = r'"[^"\n]*"|[^\s"&|<>()]+'
+REG_ADD = re.compile(r'\breg(?:\.exe)?"?\s+add\s+(' + TOKEN + r')\s+([^&|<>\n]+)', re.I)
+FOR = re.compile(r'^[ \t]*@?for\s+(/f\s+(?:"[^"\n]*"\s+)?)?%%([a-z])\s+in\s+\(([\s\S]*?)\)[ \t]+do(?:[ \t]+|(?=\())',
+                 re.I | re.M)
+GUID = r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
 
 
 def exact_string_hit(data, data_low, name):
@@ -43,9 +51,147 @@ def exact_string_hit(data, data_low, name):
     return False
 
 
+def registry_key(path, name):
+    hive, sep, sub = path.casefold().partition("\\")
+    hive = HIVES.get(hive, hive)
+    if hive in {"hklm", "hkcu", "hku"} and sep and sub:
+        return f"{hive}\\{sub}\\{name.casefold()}"
+
+
+def expand(value, variables, loops):
+    pieces = VARIABLE.split(value)
+    choices = (loops.get(loop, ()) if loop else variables.get((percent or delayed).casefold(), ())
+               for loop, percent, delayed in zip(pieces[1::4], pieces[2::4], pieces[3::4]))
+    for values in product(*choices):
+        yield "".join(a + b for a, b in zip(pieces[::4], (*values, "")))
+
+
 def writes(batch):
-    pattern = r'(?im)^[^\n]*?\breg add "(HK(?:LM|CU)\\[^"%!]+)" /v "?([\w.]+)"?(?=\s|$)'
-    return {f"{path}\\{name}".casefold() for path, name in re.findall(pattern, batch)}
+    batch = re.sub(r"\^\n[ \t]*", "", batch.replace("\r\n", "\n"))
+    variables = collections.defaultdict(set)
+    assignments = re.findall(r'(?im)^[ \t]*@?set[ \t]+("[^\n]+"|[\w.]+=[^&|<>\n]*)[ \t]*$', batch)
+    for assignment in assignments:
+        name, sep, value = assignment.strip('"').partition("=")
+        if sep:
+            variables[name.casefold()].update(expand(value, variables, {}))
+
+    loops, active = {}, set()
+    depth = 0
+    for line in FOR.sub(lambda m: m[0].replace("\n", " "), batch).splitlines():
+        if re.match(r"\s*(?:::|@?(?:rem|echo|set)\b)", line, re.I):
+            continue
+        if line.lstrip().startswith(":"):
+            depth, loops = 0, {}
+            continue
+        loop = FOR.match(line)
+        bindings = {key: values for key, (_, values) in loops.items()}
+        if loop:
+            query, variable, items = loop.groups()
+            line = line[loop.end():]
+            if query:
+                values = set()
+                for command in expand(items.strip("'"), variables, bindings):
+                    match = re.match(r'\s*reg(?:\.exe)?\s+query\s+(' + TOKEN + r')', command, re.I)
+                    if match:
+                        values.add(match[1].strip('"') + r"\*")
+            else:
+                values = {item.strip('"') for item in re.findall(r'"[^"]*"|[^\s",;=]+', items)}
+            bindings[variable] = values
+            if line.lstrip().startswith("("):
+                loops[variable] = (depth + 1, values)
+
+        for path, options in REG_ADD.findall(line):
+            tokens = [token.strip('"') for token in re.findall(TOKEN, options)]
+            for flag, name in zip(tokens, tokens[1:]):
+                if flag.casefold() != "/v" or not name or name.startswith("/"):
+                    continue
+                for k, v in product(expand(path.strip('"'), variables, bindings),
+                                    expand(name, variables, bindings)):
+                    key = registry_key(k, v)
+                    if key and not re.search(r"[%!]", key):
+                        active.add(key)
+                break
+
+        structure = re.sub(r'"[^"]*"|\^.', "", line)
+        depth = max(0, depth + structure.count("(") - structure.count(")"))
+        loops = {key: binding for key, binding in loops.items() if binding[0] <= depth}
+    return active
+
+
+def overlaps(left, right):
+    parts = left.rsplit("\\", 1)
+    other = right.rsplit("\\", 1)
+    if len(parts) != 2 or len(other) != 2:
+        return left == right
+    path, name = parts
+    other_path, other_name = other
+    a, b = path.split("\\"), other_path.split("\\")
+    return name == other_name and len(a) == len(b) and all(
+        x == y or ("*" in (x, y) and
+                   ("class" not in a[:i] or re.fullmatch(r"[0-9]{4}", y if x == "*" else x)))
+        for i, (x, y) in enumerate(zip(a, b)))
+
+
+def history_rows(batch):
+    rows, errors = {}, []
+    in_rows = False
+    for number, line in enumerate(batch.splitlines(), 1):
+        if not line.startswith("::HISTPS "):
+            if in_rows and line.lstrip().casefold().startswith("::histps"):
+                errors.append(f"HISTPS invalide ligne {number}")
+            continue
+        body = line[9:].strip()
+        if re.fullmatch(r"\$rows\s*=\s*@\(", body, re.I):
+            if in_rows:
+                errors.append(f"HISTPS invalide ligne {number}")
+            in_rows = True
+            continue
+        if body == ")":
+            in_rows = False
+            continue
+        if not in_rows:
+            if re.match(r"^'[A-Za-z]\|", body):
+                errors.append(f"HISTPS hors catalogue ligne {number}")
+            continue
+        row = re.fullmatch(r"'([RPD])\|([^|']+)\|([^|']+)\|([^|']+)\|([^|']+)'", body)
+        if row:
+            group, path, name, old, target = row.groups()
+            prior = old.split(",")
+            fields = (path, name, *prior, target)
+            if any(not field.strip() or field != field.strip() for field in fields) or (
+                    len(prior) > 1 and "*" in prior) or "," in target or "\\" in name:
+                row = None
+        key = None
+        if row:
+            path = path.casefold()
+            if re.fullmatch(r"hk(?:lm|cu|u)(?:\\[^\\%!*]+)+(?:\\\*)?", path):
+                key = registry_key(path, name)
+            elif path == r"nv\base profile" and re.fullmatch(r"[0-9]{1,10}", name) and int(name) <= 0xffffffff:
+                key = f"nip:{int(name)}"
+            elif re.fullmatch(rf"(?:bcd\\current|net\\(?:tcp|ipv[46])|pow\\{GUID}\\{GUID})", path):
+                key = f"{path}\\{name.casefold()}"
+        if key and group != "D":
+            if path.startswith("hk"):
+                valid = all(v.isdecimal() for v in prior) and (target.isdecimal() or target == "absent" or
+                        (target == "ndi" and path.endswith(r"\*")))
+            elif path.startswith("pow"):
+                valid = name in ("AC", "DC") and target == "defaut" and all(v.isdecimal() for v in prior)
+            else:
+                valid = (path, name, old, target) in {
+                    (r"net\tcp", "Timestamps", "Disabled", "Allowed"),
+                    (r"net\ipv6", "NeighborCacheLimit", "4096", "256"),
+                }
+            if not valid:
+                key = None
+        if key is None:
+            errors.append(f"HISTPS invalide ligne {number}")
+        elif duplicate := next((prior for prior in rows if overlaps(key, prior)), None):
+            errors.append(f"HISTPS en double ligne {number} (ligne {rows[duplicate][1]}) {key}")
+        else:
+            rows[key] = (group, number)
+    if in_rows or not rows:
+        errors.append("HISTPS catalogue vide ou non fermé")
+    return rows, errors
 
 
 def settings(data):
@@ -54,13 +200,14 @@ def settings(data):
     return {"nip:" + str(int(item.text)) for item in root.iter("SettingID")}
 
 
-def check(base, current, legacy):
+def check(base, batch, current, rows, errors):
     def previous(path):
         return subprocess.check_output(["git", "show", f"{base}:{path}"])
 
     old = writes(previous(BATCH).decode("ascii")) | settings(previous(PROFILE))
     current = current | settings(Path(PROFILE).read_bytes())
-    covered = set()
+    legacy = {key for key, (group, _) in rows.items() if group != "D"}
+    covered, retired = set(), set()
     for file in DECISIONS:
         if not Path(file).is_file():
             continue
@@ -68,14 +215,24 @@ def check(base, current, legacy):
         prior = {}
         if subprocess.run(["git", "cat-file", "-e", f"{base}:{file}"], stderr=subprocess.DEVNULL).returncode == 0:
             prior = json.loads(previous(file))
-        covered.update(key for key, reason in decisions.items()
-                       if isinstance(reason, str) and reason.strip() and prior.get(key) != reason)
-    missing = old - current - legacy - covered
-    if missing or legacy & current:
-        for key in sorted(missing):
-            print("Retrait sans décision de récupération", key)
-        for key in sorted(legacy & current):
-            print("Écriture encore active dans la récupération", key)
+        valid = {key for key, reason in decisions.items() if isinstance(reason, str) and reason.strip()}
+        retired.update(valid)
+        covered.update(key for key in valid if prior.get(key) != decisions[key])
+    for key in sorted(old - current - covered):
+        if key not in legacy and (r"\*" + "\\" in key or
+                                  not any(overlaps(key, historic) for historic in legacy)):
+            errors.append(f"Retrait sans décision de récupération {key}")
+    for hive, path, name in re.findall(r"(?m)^::SAFEPS '[^|]+\|(HKLM|HKCU)\|([^|]+)\|([^|]+)\|", batch):
+        key = registry_key(hive + "\\" + path, name)
+        if key in rows:
+            errors.append(f"Préférence encore gérée dans la récupération {key}")
+    current = sorted(current)
+    for key in sorted(rows.keys() | retired):
+        if match := next((active for active in current if overlaps(key, active)), None):
+            errors.append(f"Écriture encore active dans la récupération {key}" +
+                          (f" ({match})" if match != key else ""))
+    if errors:
+        print("\n".join(errors))
         raise SystemExit(1)
 
 
@@ -84,16 +241,25 @@ def inventory(ref, active, history, baseline):
     if git("rev-parse", "--is-shallow-repository").strip() == b"true":
         raise ValueError("Historique Git incomplet")
     commit = git("rev-parse", "--verify", "--end-of-options", ref + "^{commit}").decode().strip()
-    log = git("log", "--first-parent", "--format=%H", commit, "--", BATCH).decode().splitlines()
+    log = {}
+    changes = git("log", "-m", "--full-history", "--raw", "--no-abbrev", "--diff-filter=AM",
+                  "--format=%H", commit, "--", BATCH)
+    for line in changes.decode().splitlines():
+        if line.startswith(":"):
+            log.setdefault(line.split()[3], sha)
+        elif line:
+            sha = line
     if not log:
         raise ValueError("Aucune révision du batch")
     old = {}
     pattern = re.compile(r'(?im)^[^\n]*?\breg add "(HK(?:CU|LM)\\[^"%!]+)" /v "?([\w.]+)"? /t REG_DWORD /d (0x[\da-f]+|\d+)(?=\s|$)')
-    for sha in log:
-        data = git("show", f"{sha}:{BATCH}").decode("utf-8-sig", "replace")
+    dynamic = [k for k in active if "\\*" in k]
+    for blob, sha in log.items():
+        data = git("cat-file", "blob", blob).decode("utf-8-sig", "replace")
+        data = re.sub(r"(?im)^[ \t]*(?:::|@?rem\b).*", "", data)
         for path, name, value in pattern.findall(data):
             key = (path + "\\" + name).casefold()
-            if key in active:
+            if key in active or ("\\class\\" in key and any(overlaps(key, k) for k in dynamic)):
                 continue
             row = old.setdefault(key, {"last": sha, "path": path, "name": name, "values": [],
                                        "recovery_menu": key in history, "stock": "unknown"})
@@ -196,12 +362,16 @@ if __name__ == "__main__":
     if args.control_set and not re.fullmatch("ControlSet[0-9]{3}", args.control_set, re.I):
         parser.error("ControlSetNNN attendu")
     source = Path(BATCH).read_text(encoding="ascii")
-    active = writes(source)
-    history = {f"{path}\\{name}".casefold() for path, name in re.findall(
-        r"(?m)^::HISTPS '(HK(?:LM|CU)\\[^|]+)\|([^|]+)\|\d+'$", source)}
+    rows, errors = history_rows(source)
     if args.base:
-        check(args.base, active, history)
-    elif args.inventory:
+        check(args.base, source, writes(source), rows, errors)
+        raise SystemExit(0)
+    if errors:
+        parser.error("\n".join(errors))
+    active = writes(source)
+    history = {key for key, (group, _) in rows.items()
+               if key.startswith(("hklm\\", "hkcu\\")) and group != "D"}
+    if args.inventory:
         report = inventory(args.inventory, active, history, args.stock)
         if args.emit_probe:
             probe(report)

@@ -57,7 +57,19 @@ La relecture du registre prouve le stockage, pas la prise en compte de toutes le
 
 Sur un PC déjà modifié par une version précédente du script, la capture conserve cet état modifié. **[G] → [9] → [2]** propose de retirer le refus NTFS Everyone sur `store.db` et de réactiver les tâches fonctionnelles anciennement ciblées : famille, synchronisation, Work Folders, licences et diagnostics utiles. Ce sont des corrections, sans restauration exacte ni traitement des autres anciens réglages. La confirmation avertit que les refus Everyone personnalisés seraient aussi retirés. Defender, UAC et protections noyau ont des actions de récupération distinctes. Aucun mode ne récupère les données supprimées.
 
-**[G] → [9] → [H]** compare 20 anciennes valeurs du registre (souris, files de stockage, réseau, priorités et graphismes). Chaque correspondance affiche le chemin, le nom et la donnée. Appuyez sur Entrée pour conserver la valeur. Choisissez O uniquement si vous reconnaissez le réglage. Le script sauvegarde et relit cette seule valeur avant de la retirer. Pour annuler, vérifiez le contenu du fichier `.reg` indiqué dans `%LOCALAPPDATA%\WindowsOptimizer\Recuperation` puis ouvrez-le avec le même compte. Son import écrase les éventuelles modifications ultérieures de cette valeur. Les autres comptes, politiques de sécurité et réglages dont la valeur Windows d’origine est inconnue ne font pas l’objet d’une remise à zéro générale.
+**[G] → [9] → [H] — Anciennes versions**. Commencez par **[1] Diagnostic**. Une valeur identique à un ancien réglage peut venir de Windows, d’un pilote ou de vous. Vérifiez le compte administrateur utilisé. Les changements machine touchent tous les comptes.
+
+| Choix | Effet |
+|---|---|
+| **[1] Diagnostic** | Affiche les correspondances et vérifie aussi le plan d’alimentation, le démarrage du timer et les réglages NTFS. Sur NVIDIA, le script peut télécharger temporairement Profile Inspector pour lire le profil global. |
+| **[2] Technique** | Présente les corrections techniques, dont le stockage, TCP et l’alimentation. |
+| **[3] Avec préférences** | Inclut aussi les choix personnels et certaines propriétés des cartes réseau, selon les valeurs par défaut du pilote. |
+| **[4] Au cas par cas** | Sélectionnez les valeurs reconnues avec **O**. Entrée conserve la valeur. |
+| **[5] Annuler** | Rétablit le dernier lot sauvegardé sur ce PC avec ce compte. Une modification ultérieure différente est préservée. |
+
+Avant de confirmer **[2]**, **[3]** ou **[4]**, vérifiez chaque cible proposée. En cas de doute, répondez **N**. Les options de démarrage (BCD), les profils NVIDIA, les plans potentiellement dupliqués et les entrées « Diagnostic seul » restent intacts. Le contrôle ne couvre pas tous les pilotes ni les autres sessions.
+
+Le script sauvegarde le lot avant écriture sous `HKLM\SOFTWARE\WindowsOptimizer\Recuperation`, par compte, puis relit les valeurs. **[5]** revient à l’état juste avant le nettoyage. En cas de conflit, la sauvegarde reste disponible pour réessayer. Les anciens fichiers `.reg` restent indépendants de ce menu. Redémarrez après une correction ou une annulation.
 
 </details>
 
@@ -100,8 +112,6 @@ Choisissez un usage et un niveau d'énergie. Les sections **[1] à [7]** ne dema
 - Dans **Tout optimiser**, répondre **N** à la question sur Defender conserve ses réglages et ceux de SmartScreen, même en Performance Max. **[G] → [9] → [3]** permet de restaurer les anciens réglages d’analyse sauvegardés.
 - Defender peut signaler les modifications du fichier **hosts**. Le script ne crée plus d’exclusion automatique. **[G] → [9] → [6]** permet de supprimer après confirmation toute exclusion de ce chemin exact, y compris une exclusion personnelle.
 - **Menu contextuel** : ajoute « Devenir Propriétaire » aux fichiers et dossiers (prise de possession `takeown`/`icacls`) ; le mode **Défaut Windows** restaure l'état capturé.
-
-Les anciennes valeurs que le script a cessé de gérer peuvent encore être présentes après un changement de profil.
 
 ### Menu principal
 
