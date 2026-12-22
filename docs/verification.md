@@ -8,15 +8,17 @@ Read this owner through the root [AGENTS.md](../AGENTS.md#verification) before c
 
 ## Contract checks
 
-CI runs [`.github/check-batch.py`](../.github/check-batch.py) on non-draft pull requests touching the batch, launcher, `.gitattributes`, checker, or workflow (plus daily scheduled and manual runs), alongside its unit suite (`.github/test_check_batch.py`), PowerShell AST parsing of `launcher.ps1`, and `launcher.ps1 -VerifyOnly` on `windows-latest` (same-repository pull requests only: the job verifies the upstream raw URL, which does not serve fork commits); locally before every push, run:
+CI runs [`.github/check-batch.py`](../.github/check-batch.py) on non-draft pull requests touching the batch, launcher, `.gitattributes`, checker, or workflow (plus daily scheduled and manual runs), alongside its unit suite (`.github/test_check_batch.py`), [`.github/check-powershell.ps1`](../.github/check-powershell.ps1) under Windows PowerShell 5.1, and `launcher.ps1 -VerifyOnly` on `windows-latest` (same-repository pull requests only: the job verifies the upstream raw URL, which does not serve fork commits); locally before every push, run:
 
 ```bash
 python3 .github/check-batch.py "All in One.cmd"
 python3 -B -m unittest discover -s .github -p 'test_*.py' -v
-pwsh -NoProfile -Command '$e=$null;[void][Management.Automation.Language.Parser]::ParseFile("launcher.ps1",[ref]$null,[ref]$e);if($e){$e;exit 1}'
+pwsh -NoProfile -File .github/check-powershell.ps1
 ```
 
-It applies the format contract below to the working copy (same exit codes `44`, `42`, `43`), then exits `1` on a physical line longer than 8191 characters, a duplicate label, a `goto`/`call :` target that does not exist, a dynamic (`%`/`!`) target, a label that is neither referenced nor reached by fall-through from a line other than an unconditional `goto`/`exit`, an orphan `)`, an unclosed parenthesized block, a label inside a block, or an unescaped `)` in an `echo` or `::` line inside a block. `rem`, `::`, `echo` and `set` lines are ignored for jump checking. It is static: no PowerShell, launcher or Windows execution.
+It applies the format contract below to the working copy (same exit codes `44`, `42`, `43`), then exits `1` on a physical line longer than 8191 characters, a duplicate label, a `goto`/`call :` target that does not exist, a dynamic (`%`/`!`) target, a label that is neither referenced nor reached by fall-through from a line other than an unconditional `goto`/`exit`, an orphan `)`, an unclosed parenthesized block, a label inside a block, an unescaped `)` in an `echo` or `::` line inside a block, an `errorlevel` test repeated right after a `set` that reset it, or a mismatch between the batch and `::PSHOST` (unknown or never called action, variable read but never sent). `rem`, `::`, `echo` and `set` lines are ignored for jump checking. It is static: no PowerShell, launcher or Windows execution.
+
+`check-powershell.ps1` parses `launcher.ps1`, every `::NAME ` payload and every inline `powershell -Command`. The batch discards their error output, so a syntax error there would otherwise look like an ordinary failed setting.
 
 This checker is self-contained and replaces the retired `~/vms/winopt-lab/check.sh --local`, `validate.py`, and `echo_paren.py` scripts. For disposable Windows 11 execution, menu replay, and state comparison on hp-dev, use `winopt-bench` (`./vmlab`, documented in `~/projects/winopt-bench/docs/vm-lab.md`).
 
@@ -32,7 +34,7 @@ On Windows, test the local and published launcher separately, each in a temporar
 powershell -NoProfile -ExecutionPolicy Bypass -File .\launcher.ps1 -VerifyOnly
 ```
 
-It downloads/verifies without launching the batch and reports its source and an informational SHA-256; no hash is pinned. Linux PowerShell parsing is supplementary, not Windows PowerShell 5.1 compatibility proof.
+It downloads/verifies without launching the batch and reports its source and an informational SHA-256; no hash is pinned. Parsing on Linux is a quick local check; the Windows job is the 5.1 proof.
 
 For comment-only edits, compare the effective noncomment batch command stream byte-for-byte, including labels and inline PowerShell. Check comment/continuation boundaries before deletion. Parse PowerShell with its real parser and compare significant tokens and AST structure before/after, including strings and here-strings. `::SAFEPS `, `::SECREGPS `, `::SECTARGETPS `, `::VALPS `, `::PSHOST `, `::TIMERPS `, `::NICPS `, `::HISTPS `, `::BROWSERPS `, `::NPIPS ` and `::TRIMPS ` are executable self-read payload prefixes, not batch comments. Preserve extraction, substring offsets, completeness checks and the unique SECTARGETPS definition. Classify nested comments with the PowerShell parser; preserve executable payloads and data fixtures.
 
@@ -63,6 +65,14 @@ On hp-dev only, use `winopt-bench` (`./vmlab` for disposable Windows 11 menu rep
 - After the Gaming protections profile and a reboot, VBS/HVCI run in the VM and slow it. Account for that before blaming the script for a slow run.
 
 ## Retired settings and registry evidence
+
+Start with what was already tried. Between March and December 2026, 57 of 469 settings went back to a value that an earlier commit had abandoned, some of them five times. This lists every past value change in under a second:
+
+```bash
+git log --first-parent -i -G'<ValueName or powercfg GUID>' --format='%h %ad %s' --date=short origin/main -- "All in One.cmd"
+```
+
+Going back to an earlier value needs evidence that the commit which abandoned it did not have.
 
 Compare the final writers and restorers across every profile with the historical settings. Run `python3 .github/registry-audit.py --inventory origin/main` on a full clone for literal DWORD candidates. Inspect the actual commands and types in Git, including merged branches. Comments, a matching value or a default from one VM cannot establish ownership. Trace PowerShell, aliases, loops, services, tasks, BCD, power settings, storage, network driver properties and the global NVIDIA profile by ID. A change of data at the same address is still an active setting. Review its migration in the owning profile.
 
