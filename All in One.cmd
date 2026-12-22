@@ -1831,15 +1831,20 @@ if "!DESACTIVER_IA_NAV!"=="1" (
 if "!DESACTIVER_UAC!"=="1" (
   call :DESACTIVER_UAC_SECTION
 )
-if "!AIO_BG_JOBS!"=="1" if defined WINOPT_PS_PIPE (
+if "!AIO_BG_JOBS!"=="1" (
     if "!AIO_NIC_ASYNC!"=="1" (
         call :PS_AWAIT NIC_CHAIN
-        if !errorlevel! NEQ 0 set "AIO_NETWORK_RC=1"
+        if !errorlevel! NEQ 0 if defined WINOPT_PS_PIPE (set "AIO_NETWORK_RC=1") else (
+            call :SET_NIC_PROFILE !PROFIL_POWER! !PROFIL_USAGE!
+            if !errorlevel! NEQ 0 set "AIO_NETWORK_RC=1"
+            call :PS_CALL NIC_BINDINGS
+        )
     )
-    if "!AIO_HOSTS_ASYNC!"=="1" call :PS_AWAIT HOSTS_BLOCK
+    if "!AIO_HOSTS_ASYNC!"=="1" if defined WINOPT_PS_PIPE call :PS_AWAIT HOSTS_BLOCK
     call :PS_AWAIT RESV RESV_STORAGE
     if "!AIO_TRIM_IN_PSHOST!"=="1" (
         call :PS_AWAIT TRIM
+        if !errorlevel! NEQ 0 if not defined WINOPT_PS_PIPE call :TRIM_SSD_VOLUMES
         call :SHOW_TRIM_RESULT !errorlevel!
     )
 )
@@ -2194,7 +2199,7 @@ set "HOSTS=%SystemRoot%\System32\drivers\etc\hosts"
 if "!AIO_HOSTS_ASYNC!"=="1" if defined WINOPT_PS_PIPE (
     call :PS_CALL AWAIT_HOSTS
     set "HOSTS_RC=!errorlevel!"
-    goto :HOSTS_APPLIED
+    if defined WINOPT_PS_PIPE goto :HOSTS_APPLIED
 )
 call :PS_CALL HOSTS_BLOCK
 set "HOSTS_RC=!errorlevel!"
