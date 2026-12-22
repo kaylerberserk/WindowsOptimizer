@@ -6596,18 +6596,16 @@ endlocal & set "WINOPT_PS_PIPE=%WINOPT_PS_PIPE%" & exit /b %WINOPT_TIMER_RC%
 ::TIMERPS     }
 ::TIMERPS     return true;
 ::TIMERPS   }
-::TIMERPS   static int Edge(Row[] rows) {
-::TIMERPS     double baseLate = 0, baseCount = 0;
-::TIMERPS     foreach (Row r in rows) if (r.Res >= 5275) { baseLate += r.Late; baseCount += r.Count; }
-::TIMERPS     if (baseCount == 0 || baseLate / baseCount > 0.5) return -1;
-::TIMERPS     bool previous = false;
-::TIMERPS     for (int i = 0; i < rows.Length && rows[i].Res <= 5275; i++) {
-::TIMERPS       double pooled = (rows[i].Late + baseLate) / (rows[i].Count + baseCount);
-::TIMERPS       double error = Math.Sqrt(Math.Max(1e-9, pooled * (1 - pooled)) * (1.0 / rows[i].Count + 1.0 / baseCount));
-::TIMERPS       bool good = ((double)rows[i].Late / rows[i].Count - baseLate / baseCount) / error <= 2;
-::TIMERPS       if (good && previous) return i - 1;
-::TIMERPS       previous = good;
+::TIMERPS   static int Reach(Row[] rows, double limit) {
+::TIMERPS     double[] late = new double[rows.Length], count = new double[rows.Length];
+::TIMERPS     int[] width = new int[rows.Length];
+::TIMERPS     int top = 0;
+::TIMERPS     foreach (Row r in rows) {
+::TIMERPS       late[top] = r.Late; count[top] = r.Count; width[top] = 1;
+::TIMERPS       while (top > 0 && late[top - 1] * count[top] < late[top] * count[top - 1]) { late[top - 1] += late[top]; count[top - 1] += count[top]; width[top - 1] += width[top]; top--; }
+::TIMERPS       top++;
 ::TIMERPS     }
+::TIMERPS     for (int k = 0, first = 0; k < top; first += width[k++]) if (late[k] / count[k] <= limit) return first;
 ::TIMERPS     return -1;
 ::TIMERPS   }
 ::TIMERPS   public static string Run() {
@@ -6616,23 +6614,22 @@ endlocal & set "WINOPT_PS_PIPE=%WINOPT_PS_PIPE%" & exit /b %WINOPT_TIMER_RC%
 ::TIMERPS     try {
 ::TIMERPS       Thread.CurrentThread.Priority = ThreadPriority.Highest;
 ::TIMERPS       if (Current() <= 5500) return "5275;LOCKED;0";
-::TIMERPS       Row[] rows = new Row[51];
-::TIMERPS       for (int i = 0; i < rows.Length; i++) rows[i] = new Row { Res = 5000 + 10 * i };
-::TIMERPS       if (!Sweep(rows, 4, 25, rng)) return "5275;LOCKED;0";
-::TIMERPS       int edge = Edge(rows);
-::TIMERPS       if (edge < 0) return "5275;FALLBACK;0";
+::TIMERPS       List<Row> rows = new List<Row>();
+::TIMERPS       for (int r = 5000; r <= 5280; r += 20) rows.Add(new Row { Res = r });
+::TIMERPS       if (!Sweep(rows.ToArray(), 2, 25, rng)) return "5275;LOCKED;0";
+::TIMERPS       int start = Reach(rows.ToArray(), 0.5);
+::TIMERPS       if (start < 0) return "5275;FALLBACK;0";
 ::TIMERPS       List<Row> near = new List<Row>();
-::TIMERPS       for (int i = Math.Max(0, edge - 1); i <= Math.Min(rows.Length - 1, edge + 9); i++) near.Add(new Row { Res = rows[i].Res });
-::TIMERPS       int nearCount = near.Count;
-::TIMERPS       foreach (int r in new int[] { 5400, 5450, 5500 }) if (r > near[near.Count - 1].Res) near.Add(new Row { Res = r });
+::TIMERPS       for (int r = Math.Max(5000, rows[start].Res - 10); r <= Math.Min(5270, rows[start].Res + 140); r += 10) near.Add(new Row { Res = r });
+::TIMERPS       foreach (int r in new int[] { 5275, 5300, 5350, 5400, 5450, 5500 }) near.Add(new Row { Res = r });
 ::TIMERPS       Row[] last = near.ToArray();
-::TIMERPS       if (!Sweep(last, 4, 100, rng)) return "5275;LOCKED;0";
-::TIMERPS       edge = Edge(last);
-::TIMERPS       if (edge < 0 || edge >= nearCount) return "5275;FALLBACK;0";
-::TIMERPS       int targetRes = last[edge].Res + 30;
-::TIMERPS       int bestIdx = Math.Min(edge + 3, nearCount - 1);
-::TIMERPS       for (int i = edge; i < nearCount; i++) if (last[i].Res >= targetRes) { bestIdx = i; break; }
-::TIMERPS       Row best = last[bestIdx];
+::TIMERPS       if (!Sweep(last, 8, 25, rng)) return "5275;LOCKED;0";
+::TIMERPS       double baseLate = 0, baseCount = 0;
+::TIMERPS       foreach (Row r in last) if (r.Res >= 5275) { baseLate += r.Late; baseCount += r.Count; }
+::TIMERPS       int edge = Reach(last, baseLate / baseCount + 0.05);
+::TIMERPS       if (baseLate / baseCount > 0.5 || edge < 0 || last[edge].Res > 5275) return "5275;FALLBACK;0";
+::TIMERPS       int target = Math.Min(5275, last[edge].Res + 80);
+::TIMERPS       Row best = near.Find(r => r.Res >= target);
 ::TIMERPS       double mean = best.Sum / best.Count;
 ::TIMERPS       return string.Format(CultureInfo.InvariantCulture, "{0};{1:F3};{2:F3}", best.Res, mean, Math.Sqrt(Math.Max(0, best.Squares / best.Count - mean * mean)));
 ::TIMERPS     } finally {
