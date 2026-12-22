@@ -19,6 +19,8 @@ HIVES = {"hkey_local_machine": "hklm", "hkey_current_user": "hkcu", "hkey_users"
 VARIABLE = re.compile(r"%%~?([a-zA-Z])|%([^%]+)%|!([^!]+)!")
 TOKEN = r'"[^"\n]*"|[^\s"&|<>()]+'
 REG_ADD = re.compile(r'\breg(?:\.exe)?"?\s+add\s+(' + TOKEN + r')\s+([^&|<>\n]+)', re.I)
+FSUTIL = re.compile(r'\bfsutil(?:\.exe)?"?\s+behavior\s+set\s+([a-z0-9]+(?:\s+refs)?)\s+(\d+)', re.I)
+BCD_SET = re.compile(r'\bbcdedit(?:\.exe)?"?\s+/set\s+(?:"?\{current\}"?\s+)?([a-z]\w+)\s+([\w!%]+)', re.I)
 FOR = re.compile(r'^[ \t]*@?for\s+(/f\s+(?:"[^"\n]*"\s+)?)?%%([a-z])\s+in\s+\(([\s\S]*?)\)[ \t]+do(?:[ \t]+|(?=\())',
                  re.I | re.M)
 GUID = r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
@@ -103,6 +105,9 @@ def writes(batch):
             if line.lstrip().startswith("("):
                 loops[variable] = (depth + 1, values)
 
+        for tool, pattern in (("fsutil", FSUTIL), ("bcd", BCD_SET)):
+            for name, value in pattern.findall(line):
+                active[f"{tool}\\{' '.join(name.casefold().split())}"].add(value.casefold())
         for path, options in REG_ADD.findall(line):
             tokens = [token.strip('"') for token in re.findall(TOKEN, options)]
             data = next((value for flag, value in zip(tokens, tokens[1:]) if flag.casefold() == "/d"), "")
