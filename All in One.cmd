@@ -2804,7 +2804,7 @@ if errorlevel 1 (
 ::DXPS $saved=(Get-ItemProperty $backup -ErrorAction SilentlyContinue).$name
 ::DXPS if(!$gaming -and $null -eq $saved){return}
 ::DXPS $key=Get-Item $path -ErrorAction SilentlyContinue
-::DXPS $current=if($key){$key.GetValue($name)}
+::DXPS $current=if($key){$key.GetValue($name)}else{$null}
 ::DXPS if($null -ne $current -and $key.GetValueKind($name) -ne 'String'){throw 'Type DirectX inattendu'}
 ::DXPS if($null -eq $saved){
 ::DXPS   $saved=ConvertTo-Json -Compress -InputObject @{original=$current}
@@ -2814,12 +2814,13 @@ if errorlevel 1 (
 ::DXPS $record=$saved | ConvertFrom-Json
 ::DXPS if($record.PSObject.Properties.Name -notcontains 'original'){throw 'Sauvegarde DirectX invalide'}
 ::DXPS $other=Other $current
-::DXPS $next=$record.original
+::DXPS $original=if($record.original -is [string]){$record.original}else{$null}
+::DXPS $next=$original
 ::DXPS if($gaming -or $other -cne (Other $next)){
 ::DXPS   $managed=if($gaming){$target}else{(@($next -split ';' | Where-Object {$_ -match $owned}) -join ';')}
 ::DXPS   $next=(@($other,$managed) -ne '') -join ';'
 ::DXPS   if($next -and !$next.EndsWith(';')){$next+=';'}
-::DXPS   if(!$next -and $null -eq $record.original){$next=$null}
+::DXPS   if(!$next -and $null -eq $original){$next=$null}
 ::DXPS }
 ::DXPS if($null -eq $next){
 ::DXPS   if($null -ne $current){Remove-ItemProperty $path $name}
