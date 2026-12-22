@@ -12,7 +12,7 @@ on:
       - '.gitattributes'
       - '.github/workflows/batch-check.yml'
       - '.github/*.py'
-      - '.github/*retired.json'
+      - '.github/*.json'
       - 'Tools/NVIDIA Inspector/Kaylers_profile.nip'
 
 permissions:

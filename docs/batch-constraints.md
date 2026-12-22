@@ -80,6 +80,7 @@
 ## NVIDIA
 
 - Limit the managed latency values to display class keys whose provider matches NVIDIA. Leave the retired `MaxFrameLatency` value untouched.
+- `GameDVR_FSEBehavior` is `0` since 2026-12-19, `2` before. Windows accepts 0 to 3 and defaults to 0 (`resourcepolicyserver.dll` 10.0.26100.9278, setting table). The change was not compared in a game.
 - Gaming requests VRR in the existing DirectX profile. Windows applies it to eligible games on supported driver/display combinations.
 - Use `Windows\Temp` when elevated user `TEMP` might be unmapped; environment-based PowerShell copies preserve exclamation marks.
 - Use the bundled 2.4.0.29 DRS service for individual DWORD writes. Skip customized IDs. Treat the three latency IDs as a group. Only migrate On to Ultra with an unchanged receipt from this script. Normal only resets unchanged recorded values from the current profile. A failed receipt write after saving requires manual recovery. Never infer ownership of legacy overrides from the value alone.
@@ -101,7 +102,7 @@
 ## Input
 
 - Normal+Eco laptops retain Windows pointer behavior; other historical profiles keep 1:1 motion.
-- Gaming requests 64 entries for both class-driver input queues, up from 20. This change carries no polling-rate or latency claim. Preserve `Win8DpiScaling` and `LogPixels` in both usage profiles. A single observed DPI cannot establish the scaling configuration of every display.
+- Gaming requests 64 entries for both class-driver input queues, up from 20. The class drivers read both values (default 100). The 64 was not compared with 20 in a game. Preserve `Win8DpiScaling` and `LogPixels` in both usage profiles. A single observed DPI cannot establish the scaling configuration of every display.
 - Observed stock (not portable defaults): acceleration `1/6/10`, `KeyboardDataQueueSize=100`, `MouseDataQueueSize` absent, absolute-pointer values `0`, `StickyKeys=510`, `ToggleKeys=62`, `FilterKeys` and HID overrides absent.
 
 ## Energy
