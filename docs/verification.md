@@ -66,6 +66,14 @@ On hp-dev only, use `winopt-bench` (`./vmlab` for disposable Windows 11 menu rep
 
 ## Retired settings and registry evidence
 
+Start with what was already tried. Between March and December 2026, 57 of 469 settings went back to a value that an earlier commit had abandoned, some of them five times. This lists every past value change in under a second:
+
+```bash
+git log --first-parent -i -G'<ValueName or powercfg GUID>' --format='%h %ad %s' --date=short origin/main -- "All in One.cmd"
+```
+
+Going back to an earlier value needs evidence that the commit which abandoned it did not have.
+
 Compare the final writers and restorers across every profile with the historical settings. Run `python3 .github/registry-audit.py --inventory origin/main` on a full clone for literal DWORD candidates. Inspect the actual commands and types in Git, including merged branches. Comments, a matching value or a default from one VM cannot establish ownership. Trace PowerShell, aliases, loops, services, tasks, BCD, power settings, storage, network driver properties and the global NVIDIA profile by ID. A change of data at the same address is still an active setting. Review its migration in the owning profile.
 
 Maintain the single embedded `::HISTPS` catalogue in the same change. Remove a row when its setting returns. On a later retirement reassess all previously shipped values. Each row is `class|path|name|old1,old2|target`. Use R for technical changes, P for preferences and D for detection only. Use an exact value and type, a reviewed fallback, confirmed absence (`absent`), a driver default (`ndi`) or a per-scheme default (`defaut`). Preserve ambiguous data, custom plans, security choices and unowned NVIDIA overrides. Exercise the menu in a disposable Windows 11 session with stock, matching, different and reintroduced settings. Test refusal, repeated cleanup, restoration and conflict recovery. A changed row can invalidate older receipts.
