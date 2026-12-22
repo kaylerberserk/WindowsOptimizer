@@ -20,6 +20,7 @@
 - `INIT_PROFILS` owns normalization and composite flags: usage owns input/I/O/GPU latency; power owns energy/NIC/plan.
 - Gaming+MaxPerf alone gets aggressive Nagle/DelACK and RSC/LSO. MaxPerf disables adapter power saving for both usages (EEE, green Ethernet, selective suspend); Normal keeps Wake-on-LAN and flow control.
 - *Tout optimiser* touches Defender only when the user answers O. If Windows refuses the shutdown (Tamper Protection is on by default) under Performance Max, `:ALLEGER_DEFENDER_SECTION` captures the scan settings, then lightens them (`ScanAvgCPULoadFactor=5`, low priority, no weekly scan, `MsMpEng.exe` priority). Answering N changes nothing. The question and the recap must state both.
+- `Set-MpPreference` fails with `0x800106ba` or `0x80041013` while Defender replaces its platform (event 2014), although `WinDefend` may still report `Running`. Do not add a retry: one lasting a minute still failed in 4 of 14 VM runs (2026-12-22). `:DESACTIVER_DEFENDER_RUN` stops and tells the user to try again later.
 - `:RESTORE_DEFENDER_PERF_SECTION` puts the captured scan settings back. Reactivating Defender calls it before writing its own protections, because the capture may predate a partial shutdown.
 - Default laptops to Eco and desktops to MaxPerf; retain actual detected laptop type.
 - Timer diagnostic BCD overrides are removed for every profile.
