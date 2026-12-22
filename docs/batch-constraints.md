@@ -19,8 +19,8 @@
 
 - `INIT_PROFILS` owns normalization and composite flags: usage owns input/I/O/GPU latency; power owns energy/NIC/plan.
 - Gaming+MaxPerf alone gets aggressive Nagle/DelACK and RSC/LSO. MaxPerf disables adapter power saving for both usages (EEE, green Ethernet, selective suspend); Normal keeps Wake-on-LAN and flow control.
-- The Defender workload profile follows the PERFORMANCE MAX power profile (`PROFIL_POWER=0`), except in *Tout optimiser* when Defender was actually disabled; a refusal (Tamper Protection is on by default) still applies the lighter profile.
-- *Tout optimiser* applies it without confirmation because the usage and energy choice is already asked; the Defender question and recap must show that Performance Max lightens analyses even when Defender itself stays enabled. Windows-default mode restores captured values, or documented defaults when no capture exists.
+- *Tout optimiser* touches Defender only when the user answers O. If Windows refuses the shutdown (Tamper Protection is on by default) under Performance Max, `:ALLEGER_DEFENDER_SECTION` captures the scan settings, then lightens them (`ScanAvgCPULoadFactor=5`, low priority, no weekly scan, `MsMpEng.exe` priority). Answering N changes nothing. The question and the recap must state both.
+- `:RESTORE_DEFENDER_PERF_SECTION` puts the captured scan settings back. Reactivating Defender calls it before writing its own protections, because the capture may predate a partial shutdown.
 - Default laptops to Eco and desktops to MaxPerf; retain actual detected laptop type.
 - Timer diagnostic BCD overrides are removed for every profile.
 - Silently select the target power plan before sections 1–6 write `SCHEME_CURRENT`; section 7 still executes in sequence.
