@@ -1427,14 +1427,18 @@ call :SUBMENU_CHOICE "Gestion Windows" "Valorant [1=Appliquer / 2=Restaurer / M=
 if !errorlevel! EQU 3 goto :MENU_GESTION_WINDOWS
 if !errorlevel! EQU 2 goto :RESTAURER_VALORANT
 if !errorlevel! NEQ 1 goto :MENU_GESTION_WINDOWS
-call :APPLIQUER_VALORANT
+if exist "%LOCALAPPDATA%\VALORANT\Saved\Config\" (
+    call :APPLIQUER_VALORANT
+) else (
+    echo %COLOR_CYAN%[IGNORE]%COLOR_RESET% %COLOR_WHITE%Valorant n'a pas encore ete lance avec ce compte Windows.%COLOR_RESET%
+)
 pause
 goto :MENU_VALORANT
 
 :RESTAURER_VALORANT
 call :ASK_CONFIRM "%STYLE_BOLD%%COLOR_YELLOW%Remplacer les configurations par leur sauvegarde initiale ? [O/N] : %COLOR_RESET%"
 if !errorlevel! NEQ 0 goto :MENU_VALORANT
-powershell -NoProfile -Command "$ErrorActionPreference='Stop';try{if(Get-Process -Name 'VALORANT','VALORANT-Win64-Shipping' -EA SilentlyContinue){throw 'Fermez Valorant avant restauration'};$d=Join-Path $env:LOCALAPPDATA 'VALORANT\Saved\Config';$fs=@(Get-ChildItem -LiteralPath $d -Filter 'GameUserSettings.ini.winopt-backup' -Recurse -File -EA Stop);if(-not$fs.Count){throw 'Aucune sauvegarde Valorant'};foreach($f in $fs){$t=$f.FullName.Substring(0,$f.FullName.Length-14);Copy-Item -LiteralPath $f.FullName -Destination $t -Force;if((Get-FileHash -LiteralPath $t).Hash-ne(Get-FileHash -LiteralPath $f.FullName).Hash){throw 'Verification de restauration echouee'}};Write-Host ('[OK] Configurations restaurees : '+$fs.Count);exit 0}catch{Write-Host ('[ERREUR] '+$_.Exception.Message);exit 1}"
+powershell -NoProfile -Command "$ErrorActionPreference='Stop';try{if(Get-Process -Name 'VALORANT','VALORANT-Win64-Shipping' -EA SilentlyContinue){throw 'Fermez Valorant avant restauration'};$d=Join-Path $env:LOCALAPPDATA 'VALORANT\Saved\Config';$fs=@(Get-ChildItem -LiteralPath $d -Filter 'GameUserSettings.ini.winopt-backup' -Recurse -File -EA SilentlyContinue);if(-not$fs.Count){throw 'Aucune sauvegarde Valorant'};foreach($f in $fs){$t=$f.FullName.Substring(0,$f.FullName.Length-14);Copy-Item -LiteralPath $f.FullName -Destination $t -Force;if((Get-FileHash -LiteralPath $t).Hash-ne(Get-FileHash -LiteralPath $f.FullName).Hash){throw 'Verification de restauration echouee'}};Write-Host ('[OK] Configurations restaurees : '+$fs.Count);exit 0}catch{Write-Host ('[ERREUR] '+$_.Exception.Message);exit 1}"
 pause
 goto :MENU_VALORANT
 
@@ -2800,7 +2804,7 @@ if errorlevel 1 (
 ::DXPS $saved=(Get-ItemProperty $backup -ErrorAction SilentlyContinue).$name
 ::DXPS if(!$gaming -and $null -eq $saved){return}
 ::DXPS $key=Get-Item $path -ErrorAction SilentlyContinue
-::DXPS $current=if($key){$key.GetValue($name)}
+::DXPS $current=if($key){$key.GetValue($name)}else{$null}
 ::DXPS if($null -ne $current -and $key.GetValueKind($name) -ne 'String'){throw 'Type DirectX inattendu'}
 ::DXPS if($null -eq $saved){
 ::DXPS   $saved=ConvertTo-Json -Compress -InputObject @{original=$current}
@@ -2810,12 +2814,13 @@ if errorlevel 1 (
 ::DXPS $record=$saved | ConvertFrom-Json
 ::DXPS if($record.PSObject.Properties.Name -notcontains 'original'){throw 'Sauvegarde DirectX invalide'}
 ::DXPS $other=Other $current
-::DXPS $next=$record.original
+::DXPS $original=if($record.original -is [string]){$record.original}else{$null}
+::DXPS $next=$original
 ::DXPS if($gaming -or $other -cne (Other $next)){
 ::DXPS   $managed=if($gaming){$target}else{(@($next -split ';' | Where-Object {$_ -match $owned}) -join ';')}
 ::DXPS   $next=(@($other,$managed) -ne '') -join ';'
 ::DXPS   if($next -and !$next.EndsWith(';')){$next+=';'}
-::DXPS   if(!$next -and $null -eq $record.original){$next=$null}
+::DXPS   if(!$next -and $null -eq $original){$next=$null}
 ::DXPS }
 ::DXPS if($null -eq $next){
 ::DXPS   if($null -ne $current){Remove-ItemProperty $path $name}
@@ -4835,6 +4840,7 @@ for %%V in (DisableImageCreator DisableCocreator DisableGenerativeFill) do (
     call :DELETE_REG_VALUE_IF_PRESENT "HKLM\Software\Microsoft\Windows\CurrentVersion\Policies\Paint" "%%V"
 )
 call :CORE_REGLAGES_RECALL_COMMUNS
+echo %COLOR_WHITE%Windows retelecharge le composant : comptez 15 minutes ou plus. Laissez la fenetre ouverte.%COLOR_RESET%
 powershell -NoProfile -Command "$ProgressPreference='SilentlyContinue'; $f=Get-WindowsOptionalFeature -Online -FeatureName 'Recall' -ErrorAction SilentlyContinue; if($null -eq $f){exit 2}; try { Enable-WindowsOptionalFeature -Online -FeatureName 'Recall' -NoRestart -ErrorAction Stop *>$null; exit 0 } catch { exit 1 }" >nul 2>&1
 set "AI_FEATURE_RC=!errorlevel!"
 if "!AI_FEATURE_RC!"=="2" (
@@ -5254,7 +5260,6 @@ del /s /q /f "%SystemRoot%\Panther\*.log" >nul 2>&1
 call :CLEAN_PROGRESS "Fichiers de crash et dumps"
 del /s /q /f "%SystemRoot%\Minidump\*.*" >nul 2>&1
 del /q /f "%SystemRoot%\*.dmp" >nul 2>&1
-del /s /q /f "%SystemRoot%\memory.dmp" >nul 2>&1
 del /s /q /f "%SystemRoot%\LiveKernelReports\*.dmp" >nul 2>&1
 del /s /q /f "%SystemRoot%\System32\Sysdata\*.dmp" >nul 2>&1
 del /s /q /f "%LOCALAPPDATA%\CrashDumps\*.*" >nul 2>&1
@@ -5323,8 +5328,8 @@ if exist "%SystemDrive%\Windows.old" (
     )
 )
 
-call :CLEAN_PROGRESS "Optimisation disque TRIM et Defrag"
-defrag %SystemDrive% /O /H >nul 2>&1
+call :CLEAN_PROGRESS "TRIM du disque systeme"
+defrag %SystemDrive% /L /H >nul 2>&1
 
 call :CLEAN_PROGRESS "Nettoyage Windows"
 set "CLEANMGR_RC=0"
@@ -5345,7 +5350,7 @@ powershell -NoProfile -Command "Get-ChildItem 'Registry::HKEY_LOCAL_MACHINE\SOFT
 :CLEAN_STEP_SKIP_CLEANMGR
 set "CLEANMGR_RC="
 
-call :CLEAN_PROGRESS "Nettoyage des composants systeme"
+call :CLEAN_PROGRESS "Composants systeme - plusieurs minutes"
 dism /online /Cleanup-Image /StartComponentCleanup /Quiet >nul 2>&1
 set "CLEAN_DISM_RC=!errorlevel!"
 if not "!CLEAN_DISM_RC!"=="0" if not "!CLEAN_DISM_RC!"=="3010" (
@@ -5987,8 +5992,7 @@ if defined WINOPT_PS_PIPE (
 )
 powershell -NoProfile -Command "$ErrorActionPreference='Stop';$err=0;$power=$env:PROFIL_POWER;$f=$env:WINOPT_FTH_BACKUP;$ram=0;[void][int]::TryParse($env:RAM_GB,[ref]$ram);try{$base=[Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine,[Microsoft.Win32.RegistryView]::Default);try{if($power-eq'0'){$key=$base.OpenSubKey('SOFTWARE\Microsoft\FTH',$true);if(-not$key){$key=$base.CreateSubKey('SOFTWARE\Microsoft\FTH')};try{if(Test-Path -LiteralPath $f){$present=$key.GetValueNames()-contains'Enabled';if(-not($present-and$key.GetValueKind('Enabled')-eq[Microsoft.Win32.RegistryValueKind]::DWord-and[int]$key.GetValue('Enabled')-eq0)){$err=1}}else{$present=$key.GetValueNames()-contains'Enabled';$state=[ordered]@{Present=$present;Kind='None';Value=$null};if($present){$kind=$key.GetValueKind('Enabled');$state.Kind=[string]$kind;$value=$key.GetValue('Enabled',$null,[Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames);if($kind-eq[Microsoft.Win32.RegistryValueKind]::Binary){$state.Value=[Convert]::ToBase64String([byte[]]$value)}elseif($kind-eq[Microsoft.Win32.RegistryValueKind]::MultiString){$state.Value=@($value)}else{$state.Value=$value}};[IO.File]::WriteAllText($f,($state|ConvertTo-Json -Depth 5),[Text.Encoding]::UTF8);$key.SetValue('Enabled',0,[Microsoft.Win32.RegistryValueKind]::DWord);if($key.GetValueKind('Enabled')-ne[Microsoft.Win32.RegistryValueKind]::DWord-or[int]$key.GetValue('Enabled')-ne0){$err=1}}}finally{if($key){$key.Dispose()}}}else{if(-not(Test-Path -LiteralPath $f)){$key=$base.OpenSubKey('SOFTWARE\Microsoft\FTH',$true);if($key){try{$present=$key.GetValueNames()-contains'Enabled';if(-not($present-and$key.GetValueKind('Enabled')-eq[Microsoft.Win32.RegistryValueKind]::DWord-and[int]$key.GetValue('Enabled')-eq1)){if($present){$key.SetValue('Enabled',1,[Microsoft.Win32.RegistryValueKind]::DWord)}else{$key.DeleteValue('Enabled',$false)};if(($key.GetValueNames()-contains'Enabled')-and($key.GetValueKind('Enabled')-ne[Microsoft.Win32.RegistryValueKind]::DWord-or[int]$key.GetValue('Enabled')-ne1)){$err=1}}}finally{$key.Dispose()}}}else{$state=Get-Content -LiteralPath $f -Raw|ConvertFrom-Json;$key=$base.OpenSubKey('SOFTWARE\Microsoft\FTH',$true);try{$present=$key-and($key.GetValueNames()-contains'Enabled');if($present-and($key.GetValueKind('Enabled')-ne[Microsoft.Win32.RegistryValueKind]::DWord-or[int]$key.GetValue('Enabled')-ne0)){$err=1}else{if($state.Present){if(-not$key){$key=$base.CreateSubKey('SOFTWARE\Microsoft\FTH')};$kind=[Microsoft.Win32.RegistryValueKind]::Parse([Microsoft.Win32.RegistryValueKind],[string]$state.Kind);$value=$state.Value;if($kind-eq[Microsoft.Win32.RegistryValueKind]::Binary){$value=[Convert]::FromBase64String([string]$state.Value)}elseif($kind-eq[Microsoft.Win32.RegistryValueKind]::DWord){$value=[uint32]$state.Value}elseif($kind-eq[Microsoft.Win32.RegistryValueKind]::QWord){$value=[uint64]$state.Value}elseif($kind-eq[Microsoft.Win32.RegistryValueKind]::MultiString){$value=@($state.Value)};$key.SetValue('Enabled',$value,$kind)}elseif($key-and$present){$key.DeleteValue('Enabled',$false)};Remove-Item -LiteralPath $f -Force -ErrorAction Stop}}finally{if($key){$key.Dispose()}}}}}finally{$base.Dispose()}}catch{$err=1};if($ram-le0){try{$ram=[int][math]::Round(((Get-CimInstance Win32_PhysicalMemory -Property Capacity -ErrorAction Stop|Measure-Object Capacity -Sum).Sum)/1GB,0)}catch{$ram=0}};if($ram-le0){$err=1};try{if($power-eq'1'-or$ram-le8){Enable-MMAgent -MemoryCompression -ErrorAction Stop}else{Disable-MMAgent -MemoryCompression -ErrorAction Stop}}catch{$err=1};exit $err" >nul 2>&1
 :MEM_POWER_DONE
-if !errorlevel! NEQ 0 set "MEMORY_POWER_ERROR=1"
-if !errorlevel! NEQ 0 set /a "STEP_ERRORS+=1"
+if !errorlevel! NEQ 0 set /a "STEP_ERRORS+=1,MEMORY_POWER_ERROR=1"
 call :STEP_RESULT "Memoire, FTH et compression alignes avec le profil d'energie" "ERREUR" "La convergence du profil memoire est incomplete"
 exit /b !MEMORY_POWER_ERROR!
 
