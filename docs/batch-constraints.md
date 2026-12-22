@@ -208,6 +208,8 @@
 
 ## Sources
 
+- [BCDEdit /deletevalue](https://learn.microsoft.com/en-us/windows-hardware/drivers/devtest/bcdedit--deletevalue) (2026-12-21). Removing a boot option can involve BitLocker or Secure Boot. The historical diagnostic leaves boot entries intact.
+
 Audit of PR #55 (consulted 2026-12-19):
 
 - [Microsoft RSS processor reservation](https://learn.microsoft.com/en-us/windows-hardware/drivers/network/reserving-processors-for-applications), [RSS driver profiles](https://learn.microsoft.com/en-us/windows-hardware/drivers/network/standardized-inf-keywords-for-rss) and [RTL8125 discussion on Blur Busters](https://forums.blurbusters.com/viewtopic.php?p=107012). The community example is tied to a specific adapter and queue configuration.
