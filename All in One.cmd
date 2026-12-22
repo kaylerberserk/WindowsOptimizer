@@ -936,7 +936,6 @@ goto :RECUPERATION_HISTORIQUE
 ::HISTPS 'P|HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced|Start_TrackProgs|0,1|absent'
 ::HISTPS 'P|HKCU\SOFTWARE\Microsoft\Windows\DWM|Animations|1,0|absent'
 ::HISTPS 'P|HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile|Priority|2,6|absent'
-::HISTPS 'P|HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore|RPSessionInterval|1|0'
 ::HISTPS 'P|HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Audio|ImmersiveAudio|0|absent'
 ::HISTPS 'P|HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\DriverSearching|SearchOrderConfig|0|1'
 ::HISTPS 'P|HKLM\SOFTWARE\Microsoft\Windows\Windows Error Reporting|Disabled|1|absent'
@@ -960,10 +959,9 @@ goto :RECUPERATION_HISTORIQUE
 ::HISTPS 'D|HKCU\Control Panel\Mouse|RawMouseThrottleEnabled|0|absent'
 ::HISTPS 'D|HKCU\Software\Microsoft\Windows\CurrentVersion\Policies\Attachments|SaveZoneInformation|2,1|absent'
 ::HISTPS 'D|HKCU\Software\Microsoft\Windows\CurrentVersion\Policies\Explorer|NoRecentDocsHistory|1|absent'
-::HISTPS 'D|HKCU\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy|01|1|absent'
 ::HISTPS 'D|HKCU\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy|04|1|absent'
 ::HISTPS 'D|HKCU\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy|08|1|absent'
-::HISTPS 'D|HKCU\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy|2048|7|absent'
+::HISTPS 'D|HKCU\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy|2048|7|0'
 ::HISTPS 'D|HKCU\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy|32|1|absent'
 ::HISTPS 'D|HKCU\Software\Policies\Google\Chrome|StartupBoostEnabled|1|absent'
 ::HISTPS 'D|HKCU\Software\Policies\Microsoft\Edge|EdgeCollectionsEnabled|0|absent'
@@ -1000,7 +998,6 @@ goto :RECUPERATION_HISTORIQUE
 ::HISTPS 'D|HKLM\SYSTEM\CurrentControlSet\Services\hidparse\Parameters|EnableBufferedInput|0|absent'
 ::HISTPS 'D|HKLM\SYSTEM\CurrentControlSet\Services\hidparse\Parameters|EnableInputDelayOptimization|1|absent'
 ::HISTPS 'D|HKLM\SYSTEM\CurrentControlSet\Services\mouclass\Parameters|MouseTransmitTimeout|0|absent'
-::HISTPS 'D|HKLM\SYSTEM\CurrentControlSet\Services\ssh-agent|Start|4|absent'
 ::HISTPS 'D|HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces\*|TCPNoDelay|1|absent'
 ::HISTPS 'D|HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters|SackOpts|1|absent'
 ::HISTPS 'D|HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters|TCPNoDelay|1|absent'
@@ -1029,9 +1026,10 @@ goto :RECUPERATION_HISTORIQUE
 ::HISTPS 'D|NV\Base Profile|983227|1|absent'
 ::HISTPS 'D|NV\Base Profile|983295|AAAAQAAAAAA=|absent'
 ::HISTPS )
+::HISTPS $annulables=$rows+@('P|HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore|RPSessionInterval|1|0')
 ::HISTPS $mode=if($env:WINOPT_HISTORY_COUNT){'count'}elseif($env:WINOPT_HISTORY_MODE){$env:WINOPT_HISTORY_MODE}else{'audit'}
 ::HISTPS $backup='SOFTWARE\WindowsOptimizer\Recuperation\'+[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-::HISTPS $labels=@{R='Technique';P='Preference';D='Diagnostic seul'}
+::HISTPS $labels=@{R='Technique';P='Preference';D='Origine incertaine'}
 ::HISTPS $schemes='SYSTEM\CurrentControlSet\Control\Power\User\PowerSchemes'
 ::HISTPS $builtin='381b4222-f694-41f0-9685-ff5bb260df2e','8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c','a1841308-3541-4fab-bc81-f71556f20b4a','e9a42b02-d5df-448d-aa00-03f14749eb61','ded574b5-45a0-4f42-8737-46345c09c238','99999999-9999-9999-9999-999999999999'
 ::HISTPS $guid='[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}'
@@ -1188,9 +1186,9 @@ goto :RECUPERATION_HISTORIQUE
 ::HISTPS                 if($now -ceq $goal){continue}
 ::HISTPS                 $kind=Get-Kind $p $name
 ::HISTPS                 $id=Get-Identity $p
-::HISTPS                 $group=$class
-::HISTPS                 if(!$goal -or $kind -ne (Expected-Kind $p $name $target) -or ($p -match '\\Class\\' -and !$id)){$group='D'}
-::HISTPS                 [pscustomobject]@{Classe=$group;Chemin=$p;Nom=$name;Type=$kind;Actuel=$now;Cible=$goal;Ligne=$row;Carte=$id;Etat='prevu'}
+::HISTPS                 $group=$class;$choix=$path -match '^HK' -and $old -ne '*'
+::HISTPS                 if(!$goal -or $kind -ne (Expected-Kind $p $name $target) -or ($p -match '\\Class\\' -and !$id)){$group='D';$choix=$false}
+::HISTPS                 [pscustomobject]@{Classe=$group;Chemin=$p;Nom=$name;Type=$kind;Actuel=$now;Cible=$goal;Ligne=$row;Carte=$id;Etat='prevu';Choix=$choix}
 ::HISTPS             }catch{
 ::HISTPS                 if($path -like 'NV\*'){$cache.NvFailed=$true}
 ::HISTPS                 Write-Warning "$p : $name : $_"
@@ -1199,7 +1197,7 @@ goto :RECUPERATION_HISTORIQUE
 ::HISTPS     }
 ::HISTPS }
 ::HISTPS function Show-Item($r){
-::HISTPS     $effet=if($r.Classe -eq 'D'){'conserver'}elseif($r.Cible -eq 'absent'){'supprimer'}else{'remettre a '+$r.Cible}
+::HISTPS     $effet=if($r.Classe -eq 'D' -and !$r.Choix){'conserver'}elseif($r.Cible -eq 'absent'){'supprimer'}else{'remettre a '+$r.Cible}
 ::HISTPS     Write-Host ('  ['+$labels[$r.Classe]+'] '+$r.Chemin+' : '+$r.Nom+' = '+$r.Actuel+' -> '+$effet)
 ::HISTPS }
 ::HISTPS function Save-Batch{
@@ -1241,7 +1239,7 @@ goto :RECUPERATION_HISTORIQUE
 ::HISTPS             if($restore -and $r.Etat -in 'prevu','restaure'){continue}
 ::HISTPS             try{
 ::HISTPS                 $class,$path,$name,$old,$target=$r.Ligne.Split('|')
-::HISTPS                 if($rows -cnotcontains $r.Ligne -or $class -notin 'R','P' -or $name -cne $r.Nom -or
+::HISTPS                 if($(if($restore){$annulables}else{$rows}) -cnotcontains $r.Ligne -or $path -match '^(BCD|NV)\\' -or $name -cne $r.Nom -or
 ::HISTPS                     $old.Split(',') -cnotcontains $r.Actuel -or @(Get-Paths $path) -cnotcontains $r.Chemin -or
 ::HISTPS                     (Expected-Kind $path $name $target) -ne $r.Type -or !$r.Cible){throw 'Reglage incompatible ou peripherique absent'}
 ::HISTPS                 if((Get-Identity $r.Chemin) -ne $r.Carte){throw 'Carte modifiee'}
@@ -1306,23 +1304,37 @@ goto :RECUPERATION_HISTORIQUE
 ::HISTPS     try{$o=Get-CimInstance Win32_Process -Filter "Name='explorer.exe'" | Select-Object -First 1 | Invoke-CimMethod -MethodName GetOwner;if($o.User -and $o.User -ne $env:USERNAME){$notes+=('Reglages utilisateur lus pour '+$env:USERNAME+', session ouverte par '+$o.User+' : lancez le script depuis cette session.')}}catch{}
 ::HISTPS     foreach($n in $notes){Write-Host ('[A VERIFIER] '+$n)}
 ::HISTPS }
+::HISTPS function Write-Ntfs{
+::HISTPS     $gaming=@();$stock=@();$now=@()
+::HISTPS     foreach($row in 'NtfsDisableLastAccessUpdate|2147483649|absent,2147483650,2147483651','NtfsDisable8dot3NameCreation|1|absent,2','NtfsDisableCompression|1|absent,0','NtfsMemoryUsage|2|absent,0,1','NtfsMftZoneReservation|2|absent,0,1'){
+::HISTPS         $name,$fast,$base=$row.Split('|')
+::HISTPS         $v=Get-State 'HKLM\SYSTEM\CurrentControlSet\Control\FileSystem' $name
+::HISTPS         $now+="$name=$v";$gaming+=$fast.Split(',') -contains $v;$stock+=$base.Split(',') -contains $v
+::HISTPS     }
+::HISTPS     if($gaming -notcontains $false){Write-Host '[OK] NTFS : reglages Gaming en place.'}
+::HISTPS     elseif($stock -notcontains $false){Write-Host '[INFO] NTFS : valeurs de Windows, comme le profil Normal. Gaming les accelere dans [3] Disques.'}
+::HISTPS     else{Write-Host ('[A VERIFIER] NTFS : ni Gaming ni Windows ('+($now -join ', ')+'). Relancez [3] Disques.')}
+::HISTPS }
 ::HISTPS if($mode -eq 'restore'){Invoke-Batch $true;return}
 ::HISTPS $list=@(Find-Old)
-::HISTPS $found=$list.Count
+::HISTPS $found=@($list | Where-Object Classe -ne 'D').Count
 ::HISTPS if($mode -eq 'count'){exit (100+$found)}
 ::HISTPS if($mode -eq 'audit'){
-::HISTPS     foreach($r in $list){Show-Item $r}
+::HISTPS     $sure=@($list | Where-Object Classe -ne 'D');$autres=@($list | Where-Object Classe -eq 'D')
+::HISTPS     if($sure.Count){foreach($r in $sure){Show-Item $r}}else{Write-Host '[OK] Aucun reste d une ancienne version a corriger.'}
+::HISTPS     if($autres.Count){
+::HISTPS         Write-Host ''
+::HISTPS         Write-Host 'Valeurs conservees : origine incertaine, peut-etre votre choix. Le choix [4] peut retirer celles du registre.'
+::HISTPS         foreach($r in $autres){Write-Host ('  '+$r.Nom+' = '+$r.Actuel+'  ('+$r.Chemin+')')}
+::HISTPS         Write-Host ''
+::HISTPS     }
 ::HISTPS     try{Get-Plans}catch{Write-Warning $_}
 ::HISTPS     Write-Checks
-::HISTPS     foreach($n in 'disable8dot3','disablecompression','disablelastaccess','memoryusage','mftzone'){
-::HISTPS         fsutil behavior query $n
-::HISTPS         if($LASTEXITCODE){Write-Warning "Lecture NTFS impossible : $n"}
-::HISTPS     }
-::HISTPS     Write-Host 'Les reglages NTFS sont geres dans [3] Disques.'
+::HISTPS     Write-Ntfs
 ::HISTPS     try{if(Get-NetFirewallRule -ErrorAction Stop | Where-Object DisplayName -eq 'Block MS Telemetry Out'){Write-Host '[A VERIFIER] Regle de pare-feu Block MS Telemetry Out conservee.'}}catch{Write-Warning 'Pare-feu non lu.'}
 ::HISTPS }else{
 ::HISTPS     $items=@(foreach($r in $list){
-::HISTPS         if($r.Classe -notin 'R','P' -or ($mode -eq 'clean' -and $r.Classe -ne 'R')){continue}
+::HISTPS         if(($r.Classe -eq 'D' -and ($mode -ne 'one' -or !$r.Choix)) -or ($mode -eq 'clean' -and $r.Classe -ne 'R')){continue}
 ::HISTPS         Show-Item $r
 ::HISTPS         if($mode -in 'all','clean' -or ($mode -eq 'one' -and (Read-Host 'Inclure cette valeur ? [O/N, Entree = conserver]') -eq 'O')){$r}
 ::HISTPS     })
@@ -1331,7 +1343,7 @@ goto :RECUPERATION_HISTORIQUE
 ::HISTPS         Invoke-Batch $false
 ::HISTPS     }else{Write-Host 'Rien n a ete modifie.'}
 ::HISTPS }
-::HISTPS Write-Host "Correspondances historiques avant intervention : $found"
+::HISTPS Write-Host "Correspondances a corriger avant intervention : $found"
 
 :RECUPERATION_PROTECTIONS
 echo Restaure la capture des protections ou applique la base Windows mesuree.
@@ -2473,29 +2485,37 @@ exit /b !MEMORY_POWER_PROFILE_RC!
 call :INIT_PROFILS
 call :SCREEN_HEADER " SECTION 3 : OPTIMISATIONS DISQUES ET STOCKAGE"
 echo %COLOR_WHITE%  Cette section conserve le TRIM et la maintenance Windows,%COLOR_RESET%
-echo %COLOR_WHITE%  puis adapte les chemins longs au profil choisi.%COLOR_RESET%
+echo %COLOR_WHITE%  puis adapte NTFS et les chemins longs au profil choisi.%COLOR_RESET%
 echo.
 echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
 echo.
 
 REM  3.1 - TRIM et restauration des heuristiques NTFS
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Activation du TRIM et retour des reglages NTFS a Windows...%COLOR_RESET%
+set "NTFS_RC=0"
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Activation du TRIM et reglages NTFS du profil...%COLOR_RESET%
 fsutil behavior set disabledeletenotify 0 >nul 2>&1
 fsutil behavior set disabledeletenotify refs 0 >nul 2>&1
 if "!PROFIL_USAGE!"=="0" (
-    reg delete "HKLM\SYSTEM\CurrentControlSet\Control\FileSystem" /v NtfsDisableLastAccessUpdate /f >nul 2>&1
-    reg delete "HKLM\SYSTEM\CurrentControlSet\Control\FileSystem" /v NtfsDisable8dot3NameCreation /f >nul 2>&1
-    reg delete "HKLM\SYSTEM\CurrentControlSet\Control\FileSystem" /v NtfsMemoryUsage /f >nul 2>&1
-    reg delete "HKLM\SYSTEM\CurrentControlSet\Control\FileSystem" /v NtfsMftZoneReservation /f >nul 2>&1
-    reg delete "HKLM\SYSTEM\CurrentControlSet\Control\FileSystem" /v NtfsDisableCompression /f >nul 2>&1
+    reg add "HKLM\SYSTEM\CurrentControlSet\Control\FileSystem" /v NtfsDisableLastAccessUpdate /t REG_DWORD /d 0x80000001 /f >nul 2>&1 || set "NTFS_RC=1"
+    reg add "HKLM\SYSTEM\CurrentControlSet\Control\FileSystem" /v NtfsDisable8dot3NameCreation /t REG_DWORD /d 1 /f >nul 2>&1 || set "NTFS_RC=1"
+    reg add "HKLM\SYSTEM\CurrentControlSet\Control\FileSystem" /v NtfsMemoryUsage /t REG_DWORD /d 2 /f >nul 2>&1 || set "NTFS_RC=1"
+    reg add "HKLM\SYSTEM\CurrentControlSet\Control\FileSystem" /v NtfsMftZoneReservation /t REG_DWORD /d 2 /f >nul 2>&1 || set "NTFS_RC=1"
+    reg add "HKLM\SYSTEM\CurrentControlSet\Control\FileSystem" /v NtfsDisableCompression /t REG_DWORD /d 1 /f >nul 2>&1 || set "NTFS_RC=1"
 ) else (
-    reg add "HKLM\SYSTEM\CurrentControlSet\Control\FileSystem" /v NtfsDisableLastAccessUpdate /t REG_DWORD /d 0x80000002 /f >nul 2>&1
-    reg add "HKLM\SYSTEM\CurrentControlSet\Control\FileSystem" /v NtfsDisable8dot3NameCreation /t REG_DWORD /d 2 /f >nul 2>&1
-    reg add "HKLM\SYSTEM\CurrentControlSet\Control\FileSystem" /v NtfsMemoryUsage /t REG_DWORD /d 0 /f >nul 2>&1
-    reg add "HKLM\SYSTEM\CurrentControlSet\Control\FileSystem" /v NtfsMftZoneReservation /t REG_DWORD /d 0 /f >nul 2>&1
-    reg add "HKLM\SYSTEM\CurrentControlSet\Control\FileSystem" /v NtfsDisableCompression /t REG_DWORD /d 0 /f >nul 2>&1
+    reg add "HKLM\SYSTEM\CurrentControlSet\Control\FileSystem" /v NtfsDisableLastAccessUpdate /t REG_DWORD /d 0x80000002 /f >nul 2>&1 || set "NTFS_RC=1"
+    reg add "HKLM\SYSTEM\CurrentControlSet\Control\FileSystem" /v NtfsDisable8dot3NameCreation /t REG_DWORD /d 2 /f >nul 2>&1 || set "NTFS_RC=1"
+    reg add "HKLM\SYSTEM\CurrentControlSet\Control\FileSystem" /v NtfsMemoryUsage /t REG_DWORD /d 0 /f >nul 2>&1 || set "NTFS_RC=1"
+    reg add "HKLM\SYSTEM\CurrentControlSet\Control\FileSystem" /v NtfsMftZoneReservation /t REG_DWORD /d 0 /f >nul 2>&1 || set "NTFS_RC=1"
+    reg add "HKLM\SYSTEM\CurrentControlSet\Control\FileSystem" /v NtfsDisableCompression /t REG_DWORD /d 0 /f >nul 2>&1 || set "NTFS_RC=1"
 )
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%TRIM actif et reglages NTFS confies a Windows%COLOR_RESET%
+if not "!NTFS_RC!"=="0" (
+    echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Windows a refuse un reglage NTFS.%COLOR_RESET%
+) else if "!PROFIL_USAGE!"=="0" (
+    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%NTFS allege pour Gaming : dates d'acces, noms courts et compression coupes, caches doubles%COLOR_RESET%
+) else (
+    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Reglages NTFS rendus a Windows%COLOR_RESET%
+)
+set "NTFS_RC="
 
 REM  3.2 - Chemins longs NTFS
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Activation des chemins longs de plus de 260 caracteres...%COLOR_RESET%

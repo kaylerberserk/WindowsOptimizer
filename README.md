@@ -61,13 +61,13 @@ Sur un PC déjà modifié par une version précédente du script, la capture con
 
 | Choix | Effet |
 |---|---|
-| **[1] Diagnostic** | Affiche les correspondances et vérifie aussi le plan d’alimentation, le démarrage du timer et les réglages NTFS. Sur NVIDIA, le script peut télécharger temporairement Profile Inspector pour lire le profil global. |
+| **[1] Diagnostic** | Affiche d’abord les restes à corriger, puis à part les valeurs d’origine incertaine. Vérifie aussi le plan d’alimentation, le démarrage du timer et dit si NTFS suit le profil Gaming ou Windows. Sur NVIDIA, le script peut télécharger temporairement Profile Inspector pour lire le profil global. |
 | **[2] Technique** | Présente les corrections techniques, dont le stockage, TCP et l’alimentation. |
 | **[3] Avec préférences** | Inclut aussi les choix personnels et certaines propriétés des cartes réseau, selon les valeurs par défaut du pilote. |
-| **[4] Au cas par cas** | Sélectionnez les valeurs reconnues avec **O**. Entrée conserve la valeur. |
+| **[4] Au cas par cas** | Sélectionnez chaque valeur avec **O**, y compris celles du registre dont l’origine est incertaine. Entrée conserve la valeur. |
 | **[5] Annuler** | Rétablit le dernier lot sauvegardé sur ce PC avec ce compte. Une modification ultérieure différente est préservée. |
 
-Avant de confirmer **[2]**, **[3]** ou **[4]**, vérifiez chaque cible proposée. En cas de doute, répondez **N**. Les options de démarrage (BCD), les profils NVIDIA, les plans potentiellement dupliqués et les entrées « Diagnostic seul » restent intacts. Le contrôle ne couvre pas tous les pilotes ni les autres sessions.
+Avant de confirmer **[2]**, **[3]** ou **[4]**, vérifiez chaque cible proposée. En cas de doute, répondez **N**. Les options de démarrage (BCD), les profils NVIDIA, et les plans potentiellement dupliqués restent intacts. Le contrôle ne couvre pas tous les pilotes ni les autres sessions.
 
 Le script sauvegarde le lot avant écriture sous `HKLM\SOFTWARE\WindowsOptimizer\Recuperation`, par compte, puis relit les valeurs. **[5]** revient à l’état juste avant le nettoyage. En cas de conflit, la sauvegarde reste disponible pour réessayer. Les anciens fichiers `.reg` restent indépendants de ce menu. Redémarrez après une correction ou une annulation.
 
@@ -120,7 +120,7 @@ Choisissez un usage et un niveau d'énergie. Les sections **[1] à [7]** ne dema
 | **[O]** | Tout optimiser | Pose les questions d’usage, d’énergie et d’options Windows, puis demande confirmation. |
 | **[1]** | Système, avancé | Réglages système, confidentialité, services et suggestions Windows. |
 | **[2]** | Mémoire | Gestion de la RAM et de la compression mémoire selon les profils. |
-| **[3]** | Disques | Réglages de stockage ; entretien des SSD et maintenance Windows conservés. |
+| **[3]** | Disques | Gaming : dates d’accès, noms courts 8.3 et compression NTFS coupés, caches NTFS doublés. Normal : valeurs de Windows. Entretien des SSD et maintenance Windows conservés. |
 | **[4]** | GPU | Réglages graphiques et de latence compatibles avec le matériel. |
 | **[5]** | Réseau | Réglages de connexion et de la carte réseau selon l'usage et l'énergie. |
 | **[6]** | Input | Réglages clavier, souris et contrôleurs compatibles. |
