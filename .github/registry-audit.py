@@ -12,6 +12,8 @@ import xml.etree.ElementTree as ET
 BATCH = "All in One.cmd"
 PROFILE = "Tools/NVIDIA Inspector/Kaylers_profile.nip"
 DECISIONS = (".github/retired.json", ".github/nvidia-retired.json", ".github/browser-retired.json")
+CHANGES = ".github/changed.json"
+EVIDENCE = re.compile(r"(?:Measured|Unread|Author): \S")
 IDENT_BYTES = set(b"0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_")
 HIVES = {"hkey_local_machine": "hklm", "hkey_current_user": "hkcu", "hkey_users": "hku"}
 VARIABLE = re.compile(r"%%~?([a-zA-Z])|%([^%]+)%|!([^!]+)!")
@@ -70,12 +72,13 @@ def writes(batch):
     batch = re.sub(r"\^\n[ \t]*", "", batch.replace("\r\n", "\n"))
     variables = collections.defaultdict(set)
     assignments = re.findall(r'(?im)^[ \t]*@?set[ \t]+("[^\n]+"|[\w.]+=[^&|<>\n]*)[ \t]*$', batch)
+    assignments += re.findall(r'(?im)^[ \t]*@?if\b[^\n]*?\bset[ \t]+("[^"\n]+")', batch)
     for assignment in assignments:
         name, sep, value = assignment.strip('"').partition("=")
         if sep:
             variables[name.casefold()].update(expand(value, variables, {}))
 
-    loops, active = {}, set()
+    loops, active = {}, collections.defaultdict(set)
     depth = 0
     for line in FOR.sub(lambda m: m[0].replace("\n", " "), batch).splitlines():
         if re.match(r"\s*(?:::|@?(?:rem|echo|set)\b)", line, re.I):
@@ -102,6 +105,7 @@ def writes(batch):
 
         for path, options in REG_ADD.findall(line):
             tokens = [token.strip('"') for token in re.findall(TOKEN, options)]
+            data = next((value for flag, value in zip(tokens, tokens[1:]) if flag.casefold() == "/d"), "")
             for flag, name in zip(tokens, tokens[1:]):
                 if flag.casefold() != "/v" or not name or name.startswith("/"):
                     continue
@@ -109,7 +113,7 @@ def writes(batch):
                                     expand(name, variables, bindings)):
                     key = registry_key(k, v)
                     if key and not re.search(r"[%!]", key):
-                        active.add(key)
+                        active[key].update(list(expand(data, variables, bindings)) or [data])
                 break
 
         structure = re.sub(r'"[^"]*"|\^.', "", line)
@@ -197,28 +201,41 @@ def history_rows(batch):
 def settings(data):
     encoding = "utf-16" if data.startswith((b"\xff\xfe", b"\xfe\xff")) else "utf-8-sig"
     root = ET.fromstring(data.decode(encoding))
-    return {"nip:" + str(int(item.text)) for item in root.iter("SettingID")}
+    return {"nip:" + str(int(item.findtext("SettingID"))): {item.findtext("SettingValue")}
+            for item in root.iter("ProfileSetting")}
 
 
 def check(base, batch, current, rows, errors):
     def previous(path):
         return subprocess.check_output(["git", "show", f"{base}:{path}"])
 
-    old = writes(previous(BATCH).decode("ascii")) | settings(previous(PROFILE))
-    current = current | settings(Path(PROFILE).read_bytes())
-    legacy = {key for key, (group, _) in rows.items() if group != "D"}
-    covered, retired = set(), set()
-    for file in DECISIONS:
+    def decided(file):
         if not Path(file).is_file():
-            continue
+            return {}, {}
         decisions = json.loads(Path(file).read_text(encoding="utf-8"))
         prior = {}
         if subprocess.run(["git", "cat-file", "-e", f"{base}:{file}"], stderr=subprocess.DEVNULL).returncode == 0:
             prior = json.loads(previous(file))
-        valid = {key for key, reason in decisions.items() if isinstance(reason, str) and reason.strip()}
-        retired.update(valid)
-        covered.update(key for key in valid if prior.get(key) != decisions[key])
-    for key in sorted(old - current - covered):
+        fresh = {key: reason for key, reason in decisions.items() if prior.get(key) != reason}
+        for key, reason in fresh.items():
+            if not isinstance(reason, str) or not EVIDENCE.match(reason):
+                errors.append(f"Preuve absente (Measured:, Unread: ou Author:) {key}")
+        return decisions, fresh
+
+    old = writes(previous(BATCH).decode("ascii")) | settings(previous(PROFILE))
+    current = current | settings(Path(PROFILE).read_bytes())
+    _, changed = decided(CHANGES)
+    for key in sorted(old.keys() & current.keys() - changed.keys()):
+        if old[key] != current[key]:
+            errors.append(f"Valeur modifiée sans preuve {key} : "
+                          f"{','.join(sorted(old[key]))} -> {','.join(sorted(current[key]))}")
+    legacy = {key for key, (group, _) in rows.items() if group != "D"}
+    covered, retired = set(), set()
+    for file in DECISIONS:
+        decisions, fresh = decided(file)
+        retired.update(decisions)
+        covered.update(fresh)
+    for key in sorted(old.keys() - current.keys() - covered):
         if key not in legacy and (r"\*" + "\\" in key or
                                   not any(overlaps(key, historic) for historic in legacy)):
             errors.append(f"Retrait sans décision de récupération {key}")
@@ -378,7 +395,7 @@ if __name__ == "__main__":
         else:
             print(json.dumps(report, indent=2))
     else:
-        targets = active | history
+        targets = active.keys() | history
         if args.catalogue:
             for item in json.loads(args.catalogue.read_text(encoding="utf-8-sig"))["candidates"]:
                 targets.add((item["path"] + "\\" + item["name"]).casefold())
