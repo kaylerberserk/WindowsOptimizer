@@ -1627,7 +1627,7 @@ echo %COLOR_WHITE% Le desactiver coupe l'analyse en temps reel et SmartScreen.%C
 echo.
 echo %COLOR_RED% [ATTENTION]%COLOR_RESET% %COLOR_WHITE%Ne le desactivez que si un autre antivirus protege le PC.%COLOR_RESET%
 echo %COLOR_YELLOW% [INFO]%COLOR_RESET% %COLOR_WHITE%Vous pourrez reactiver Defender depuis Gestion Windows.%COLOR_RESET%
-echo %COLOR_WHITE% Le profil energie ne change pas les analyses Defender.%COLOR_RESET%
+echo %COLOR_WHITE% Avec [O], si Windows bloque l'arret, Performance max allege les analyses.%COLOR_RESET%
 echo.
 echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
 echo %COLOR_RED% [O] DESACTIVER%COLOR_RESET%        - Couper Defender et les protections associees
@@ -1809,7 +1809,14 @@ if "!PROFIL_POWER!"=="0" (
 if "!APPLIQUER_SECURITE!"=="1" (
     call :APPLIQUER_PROFIL_SECURITE
 )
-if "!DESACTIVER_DEFENDER!"=="1" call :DESACTIVER_DEFENDER_SECTION
+set "AIO_DEFENDER_PERF_RC="
+if "!DESACTIVER_DEFENDER!"=="1" (
+    call :DESACTIVER_DEFENDER_SECTION
+    if !errorlevel! NEQ 0 if "!PROFIL_POWER!"=="0" (
+        call :ALLEGER_DEFENDER_SECTION
+        set "AIO_DEFENDER_PERF_RC=!errorlevel!"
+    )
+)
 if "!DESACTIVER_ANIMATIONS!"=="1" (
     call :DESACTIVER_ANIMATIONS_SECTION
 )
@@ -1920,6 +1927,8 @@ if "!APPLIQUER_SECURITE!"=="1" (
 )
 if "!DESACTIVER_DEFENDER!"=="1" (
     echo %COLOR_YELLOW%[DEMANDE]%COLOR_RESET% %COLOR_WHITE%Desactivation de Windows Defender demandee.%COLOR_RESET%
+    if "!AIO_DEFENDER_PERF_RC!"=="0" echo %COLOR_GREEN%[OK]%COLOR_RESET% %COLOR_WHITE%Defender reste actif : ses analyses sont allegees.%COLOR_RESET%
+    if "!AIO_DEFENDER_PERF_RC!"=="1" echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Defender reste actif et ses analyses n'ont pas pu etre allegees.%COLOR_RESET%
 ) else (
     echo %COLOR_CYAN%[INCHANGE]%COLOR_RESET% %COLOR_WHITE%Defender et SmartScreen conserves.%COLOR_RESET%
 )
@@ -4141,6 +4150,8 @@ reg add "HKLM\SOFTWARE\Microsoft\Windows Defender" /v SmartLockerMode /t REG_DWO
 call :RESTORE_SMARTSCREEN_DEFAULT_EXTRA
 
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Reactivation des protections principales...%COLOR_RESET%
+call :RESTORE_DEFENDER_PERF_SECTION
+if !errorlevel! NEQ 0 set "DEFENDER_ACTION_ERROR=1"
 powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop';try{Set-MpPreference -DisableRealtimeMonitoring $false -DisableBehaviorMonitoring $false -DisableBlockAtFirstSeen $false -DisableIOAVProtection $false -DisableScriptScanning $false -DisableArchiveScanning $false -DisableEmailScanning $false -DisableRemovableDriveScanning $false -PUAProtection Enabled -MAPSReporting Advanced -SubmitSamplesConsent SendSafeSamples -EnableNetworkProtection Enabled -ErrorAction Stop;exit 0}catch{exit 1}" >nul 2>&1
 if !errorlevel! NEQ 0 set "DEFENDER_ACTION_ERROR=1"
 
@@ -4247,6 +4258,17 @@ exit /b 1
 :DEFENDER_SECTION_END
 exit /b 1
 
+:ALLEGER_DEFENDER_SECTION
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Defender reste actif : allegement de ses analyses...%COLOR_RESET%
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop';try{$k='HKLM:\SOFTWARE\WindowsOptimizer\DefenderPerf';$cap=(Get-ItemProperty -Path $k -Name Captured -ErrorAction SilentlyContinue).Captured;if($cap -ne 1){$p=Get-MpPreference;New-Item -Path $k -Force|Out-Null;$t=$p.ScanScheduleQuickScanTime;if($t -is [datetime]){$q=$t.ToString('HH:mm:ss')}else{$q=$t.ToString()};$m=[ordered]@{ScanAvgCPULoadFactor=[int]$p.ScanAvgCPULoadFactor;EnableLowCpuPriority=[int]$p.EnableLowCpuPriority;DisableCpuThrottleOnIdleScans=[int]$p.DisableCpuThrottleOnIdleScans;ScanScheduleDay=[int]$p.ScanScheduleDay;DisableEmailScanning=[int]$p.DisableEmailScanning;DisableRemovableDriveScanning=[int]$p.DisableRemovableDriveScanning;DisableScanningNetworkFiles=[int]$p.DisableScanningNetworkFiles;DisableScanningMappedNetworkDrivesForFullScan=[int]$p.DisableScanningMappedNetworkDrivesForFullScan;EnableFileHashComputation=[int]$p.EnableFileHashComputation};foreach($n in $m.Keys){New-ItemProperty -Path $k -Name $n -Value $m[$n] -PropertyType DWord -Force|Out-Null};New-ItemProperty -Path $k -Name QuickScan -Value $q -PropertyType String -Force|Out-Null;New-ItemProperty -Path $k -Name Captured -Value 1 -PropertyType DWord -Force|Out-Null};Set-MpPreference -ScanAvgCPULoadFactor 5 -EnableLowCpuPriority $true -DisableCpuThrottleOnIdleScans $false -ScanScheduleDay 8 -DisableEmailScanning $true -DisableRemovableDriveScanning $true -DisableScanningNetworkFiles $true -DisableScanningMappedNetworkDrivesForFullScan $true -EnableFileHashComputation $false -ErrorAction Stop;$p=Get-MpPreference;if($p.ScanAvgCPULoadFactor -eq 5 -and $p.EnableLowCpuPriority -eq $true -and $p.DisableCpuThrottleOnIdleScans -eq $false -and $p.ScanScheduleDay -eq 8 -and $p.DisableScanningNetworkFiles -eq $true -and $p.DisableScanningMappedNetworkDrivesForFullScan -eq $true -and $p.DisableEmailScanning -eq $true -and $p.DisableRemovableDriveScanning -eq $true -and $p.EnableFileHashComputation -eq $false){exit 0};exit 1}catch{exit 1}" >nul 2>&1
+if !errorlevel! NEQ 0 (
+    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Allegement Defender partiel ou refuse par Windows.%COLOR_RESET%
+    exit /b 1
+)
+reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\MsMpEng.exe\PerfOptions" /v CpuPriorityClass /t REG_DWORD /d 1 /f >nul 2>&1
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Analyses Defender allegees et relues.%COLOR_RESET%
+exit /b 0
+
 :RESTORE_DEFENDER_PERF_SECTION
 powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop';try{$k='HKLM:\SOFTWARE\WindowsOptimizer\DefenderPerf';if(-not(Test-Path -LiteralPath $k)){exit 2};$r=Get-ItemProperty -LiteralPath $k;if($r.Captured -ne 1){exit 1};$m=@{};foreach($n in 'ScanAvgCPULoadFactor','ScanScheduleDay','EnableLowCpuPriority','DisableCpuThrottleOnIdleScans','DisableEmailScanning','DisableRemovableDriveScanning','DisableScanningNetworkFiles','DisableScanningMappedNetworkDrivesForFullScan','EnableFileHashComputation'){if($null -eq $r.$n){exit 1};$m[$n]=[int]$r.$n};$m.ScanAvgCPULoadFactor=[byte]$m.ScanAvgCPULoadFactor;$m.ScanScheduleDay=[int]$m.ScanScheduleDay;foreach($n in @($m.Keys)){if($n -ne 'ScanAvgCPULoadFactor' -and $n -ne 'ScanScheduleDay'){if($m[$n] -notin 0,1){exit 1};$m[$n]=[bool]$m[$n]}};Set-MpPreference @m;$p=Get-MpPreference;foreach($n in $m.Keys){if($null -eq $p.$n -or [int]$p.$n -ne [int]$m[$n]){exit 1}};Remove-Item -LiteralPath $k;exit 0}catch{exit 1}" >nul 2>&1
 if !errorlevel! EQU 2 exit /b 0
@@ -4254,6 +4276,7 @@ if !errorlevel! NEQ 0 (
     echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Restauration Defender incomplete ou refusee. Capture conservee.%COLOR_RESET%
     exit /b 1
 )
+reg delete "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\MsMpEng.exe\PerfOptions" /v CpuPriorityClass /f >nul 2>&1
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Valeurs Defender precedentes restaurees et relues.%COLOR_RESET%
 exit /b 0
 
