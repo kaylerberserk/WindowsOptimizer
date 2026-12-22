@@ -201,12 +201,8 @@ if defined WINOPT_STARTUP_HW_FILE if exist "!WINOPT_STARTUP_HW_FILE!" (
     goto :DETECT_HARDWARE_PARSE
 )
 set "WINOPT_HW_FILE=%TEMP%\hw_info_%RANDOM%_%RANDOM%.tmp"
-if defined WINOPT_PS_PIPE (
-    set "WINOPT_PS_ARG1=!WINOPT_HW_FILE!"
-    call :PS_CALL DETECT_HARDWARE
-    if !errorlevel! EQU 0 goto :DETECT_HARDWARE_PARSE
-)
-powershell -NoProfile -Command "$ErrorActionPreference='SilentlyContinue'; $o=Get-CimInstance Win32_OperatingSystem -Property Caption,Version; $c=(Get-ItemProperty 'HKLM:\HARDWARE\DESCRIPTION\System\CentralProcessor\0' -EA SilentlyContinue).ProcessorNameString; if(-not $c){$c=@(Get-CimInstance Win32_Processor -Property Name)[0].Name}; $v=Get-CimInstance Win32_VideoController -Property Name; $m=Get-CimInstance Win32_PhysicalMemory -Property Capacity; $cs=$null; if(-not $m){$cs=Get-CimInstance Win32_ComputerSystem -Property TotalPhysicalMemory,Model; $m=$cs}; $b=0; $lc=8,9,10,11,14,30,31,32; $enc=Get-CimInstance Win32_SystemEnclosure -Property ChassisTypes -EA SilentlyContinue; if($enc -and $enc.ChassisTypes){foreach($t in $enc.ChassisTypes){if($lc -contains $t){$b=1;break}}}; if(-not $b -and (Get-CimInstance Win32_Battery -Property DeviceID -EA SilentlyContinue)){$b=1}; $res=@(); $cap=$o.Caption; if(-not $cap){$pn=(Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').ProductName; if($pn){$cap=$pn}else{$cap='Windows'}}; $res+='OS:'+$cap+' ('+$o.Version+')'; if($c){$res+='CPU:'+$c.Trim()}; if($v){$gn=@($v|Where-Object{$_.Name -and $_.Name -notmatch 'Parsec|Virtual Display|Microsoft Basic|Remote|Indirect|Mirror'}|ForEach-Object{$_.Name.Trim()}|Select-Object -Unique); if(-not $gn.Count){$gn=@($v|ForEach-Object{$_.Name.Trim()})}; $res+='GPU:'+($gn -join ' / ')}; if($m.Capacity){$t=($m|Measure-Object Capacity -Sum).Sum; $res+='RAM:'+[math]::Round($t/1GB,0)}elseif($m.TotalPhysicalMemory){$res+='RAM:'+[math]::Round($m.TotalPhysicalMemory/1GB,0)}; $res+='LAPTOP:'+$b; $nv=0; if(@($v|Where-Object{$_.Name -match 'NVIDIA' -and $_.Name -notmatch 'Virtual|Parsec|Remote|Indirect|Mirror|Microsoft Basic'}).Count -gt 0){if(-not $cs){$cs=Get-CimInstance Win32_ComputerSystem -Property Model}; if($cs.Model -notmatch 'Virtual|VMware|VirtualBox|KVM|QEMU|Xen|Parallels'){$nv=1}}; $res+='NVIDIA:'+$nv; $res=@($res|ForEach-Object{$_ -replace [string][char]0x2019,[string][char]39}); [System.IO.File]::WriteAllLines($env:WINOPT_HW_FILE, $res, [Console]::OutputEncoding)" >nul 2>&1
+set "WINOPT_PS_ARG1=!WINOPT_HW_FILE!"
+call :PS_CALL DETECT_HARDWARE
 if !errorlevel! NEQ 0 (
     echo %COLOR_RED%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Detection du materiel impossible.%COLOR_RESET%
     echo %COLOR_WHITE%Les valeurs par defaut seront utilisees.%COLOR_RESET%
@@ -786,16 +782,8 @@ pause
 goto :MENU_RECUPERATION
 
 :COUNT_HISTORY
-if not defined WINOPT_PS_PIPE goto :COUNT_HISTORY_FB
 call :PS_CALL COUNT_HISTORY
-set "WINOPT_HC_RC=!errorlevel!"
-if defined WINOPT_PS_PIPE exit /b !WINOPT_HC_RC!
-:COUNT_HISTORY_FB
-setlocal DisableDelayedExpansion
-set "WINOPT_HISTORY_SOURCE=%~f0"
-set "WINOPT_HISTORY_COUNT=1"
-powershell -NoProfile -Command "$ErrorActionPreference='Stop';try{$c=@([IO.File]::ReadAllLines($env:WINOPT_HISTORY_SOURCE)|Where-Object{$_.StartsWith('::HISTPS ')}|ForEach-Object{$_.Substring(9)});if($c[-1] -notlike 'Write-Host *Correspondances*'){throw 'Inventaire incomplet'};& ([scriptblock]::Create($c-join[Environment]::NewLine))}catch{Write-Host ('[ERREUR] '+$_.Exception.Message);exit 1}" >nul 2>&1
-endlocal & exit /b %errorlevel%
+exit /b !errorlevel!
 
 :RECUPERATION_HISTORIQUE
 call :SCREEN_HEADER " ANCIENNES VERSIONS : DIAGNOSTIC ET NETTOYAGE"
@@ -1446,14 +1434,8 @@ goto :MENU_VALORANT
 setlocal
 set "WINOPT_TASK_NAME=%~1"
 set "WINOPT_TASK_ENABLED=%~2"
-if not defined WINOPT_PS_PIPE goto :SET_TASK_ENABLED_FB
 call :PS_CALL TASKS SHOW
 set "WINOPT_TASK_RC=!errorlevel!"
-if defined WINOPT_PS_PIPE goto :SET_TASK_ENABLED_END
-:SET_TASK_ENABLED_FB
-powershell -NoProfile -Command "$ErrorActionPreference='Stop';try{$names=@($env:WINOPT_TASK_NAME.Split(';',[StringSplitOptions]::RemoveEmptyEntries));if(-not$names.Count){throw 'Liste de taches vide'};$svc=New-Object -ComObject Schedule.Service;$svc.Connect();$want=$env:WINOPT_TASK_ENABLED-eq'true';$confirmed=0;$absent=0;$failed=0;foreach($n in $names){try{$idx=$n.LastIndexOf('\');$fp=if($idx-ge0){'\'+$n.Substring(0,$idx)}else{'\'};$leaf=if($idx-ge0){$n.Substring($idx+1)}else{$n};$task=$null;try{$folder=$svc.GetFolder($fp);$task=$folder.GetTask($leaf)}catch{$hr=$_.Exception.HResult;if($hr-eq-2147024894-or$hr-eq-2147024893-or$_.Exception-is[IO.FileNotFoundException]-or$_.Exception-is[IO.DirectoryNotFoundException]){$absent++;Write-Host ('[IGNORE] Tache absente : '+$n);continue};throw};if([bool]$task.Enabled-ne$want){$task.Enabled=$want};$task=$folder.GetTask($leaf);if([bool]$task.Enabled-ne$want){throw 'Etat final different'};$confirmed++}catch{$failed++;Write-Host ('[ERREUR] Tache '+$n+' : '+$_.Exception.Message)}};Write-Host ('[INFO] Taches confirmees='+$confirmed+' absentes='+$absent+' en echec='+$failed);if($failed){exit 1};exit 0}catch{Write-Host ('[ERREUR] Taches : '+$_.Exception.Message);exit 1}"
-set "WINOPT_TASK_RC=!errorlevel!"
-:SET_TASK_ENABLED_END
 endlocal & set "WINOPT_PS_PIPE=%WINOPT_PS_PIPE%" & exit /b %WINOPT_TASK_RC%
 
 
@@ -1855,7 +1837,7 @@ if "!AIO_BG_JOBS!"=="1" if defined WINOPT_PS_PIPE (
         if !errorlevel! NEQ 0 set "AIO_NETWORK_RC=1"
     )
     if "!AIO_HOSTS_ASYNC!"=="1" call :PS_AWAIT HOSTS_BLOCK
-    call :PS_AWAIT RESV
+    call :PS_AWAIT RESV RESV_STORAGE
     if "!AIO_TRIM_IN_PSHOST!"=="1" (
         call :PS_AWAIT TRIM
         call :SHOW_TRIM_RESULT !errorlevel!
@@ -2214,12 +2196,7 @@ if "!AIO_HOSTS_ASYNC!"=="1" if defined WINOPT_PS_PIPE (
     set "HOSTS_RC=!errorlevel!"
     goto :HOSTS_APPLIED
 )
-if defined WINOPT_PS_PIPE (
-    call :PS_CALL HOSTS_BLOCK
-    set "HOSTS_RC=!errorlevel!"
-    goto :HOSTS_APPLIED
-)
-powershell -NoProfile -Command "$c=@(foreach($line in [IO.File]::ReadAllLines($env:WINOPT_SELF_BACKUP_SOURCE)){if($line.StartsWith('::PSHOST ')){$line.Substring(9)}});$i=[array]::IndexOf($c,'$sbHosts = {');$j=[array]::IndexOf($c,'$sbMemProfile = {');if($i -lt 0 -or $j -le $i){exit 1};. ([scriptblock]::Create(($c[$i..($j-1)] -join [Environment]::NewLine)));exit (& $sbHosts $env:HOSTS $env:WINOPT_BACKUP_DIR)" >nul 2>&1
+call :PS_CALL HOSTS_BLOCK
 set "HOSTS_RC=!errorlevel!"
 :HOSTS_APPLIED
 if "!HOSTS_RC!"=="2" (
@@ -2248,12 +2225,7 @@ if "!IS_NORMAL_ECO_LAPTOP!"=="1" (
   set "WINOPT_SVC_4=!WINOPT_SVC_4!;SEMgrSvc"
 )
 set "WINOPT_SVC_RES=%TEMP%\winopt_svc_%RANDOM%_%RANDOM%.tmp"
-if defined WINOPT_PS_PIPE (
-    call :PS_CALL SERVICES SHOW
-    goto :SERVICES_APPLIED
-)
-powershell -NoProfile -Command "$ErrorActionPreference='Stop';$sk=0;$fa=0;$base=[Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine','Default');try{foreach($st in @(2,3,4)){$list=@([Environment]::GetEnvironmentVariable('WINOPT_SVC_'+$st).Split(';',[StringSplitOptions]::RemoveEmptyEntries));foreach($s in $list){$path='SYSTEM\CurrentControlSet\Services\'+$s;$k=$base.OpenSubKey($path,$false);if($null-eq$k){$sk++;continue};$cur=$k.GetValue('Start',$null);$k.Dispose();if($cur-is[int]-and$cur-eq$st){continue};try{$kw=$base.OpenSubKey($path,$true);if($null-eq$kw){throw 'open'};try{$kw.SetValue('Start',$st,[Microsoft.Win32.RegistryValueKind]::DWord)}finally{$kw.Dispose()};$kr=$base.OpenSubKey($path,$false);$chk=if($kr){try{$kr.GetValue('Start',$null)}finally{$kr.Dispose()}}else{$null};if(-not($chk-is[int]-and$chk-eq$st)){throw 'verify'}}catch{$fa++;Write-Host ('[ERREUR] Demarrage du service '+$s+' non confirme : Start attendu '+$st+'.')}}}}finally{$base.Dispose()};[IO.File]::WriteAllText($env:WINOPT_SVC_RES,($sk.ToString()+'|'+$fa.ToString()),[Text.Encoding]::ASCII);if($fa-gt0){exit 1};exit 0"
-:SERVICES_APPLIED
+call :PS_CALL SERVICES SHOW
 if !errorlevel! NEQ 0 set "SYSTEM_SECTION_ERROR=1"
 if exist "%WINOPT_SVC_RES%" (
   for /f "usebackq tokens=1,2 delims=^|" %%A in ("%WINOPT_SVC_RES%") do (
@@ -2384,10 +2356,8 @@ echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Desactivation du stockag
 reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\ReserveManager" /v PassedPolicy /t REG_DWORD /d 0 /f >nul 2>&1
 if "!AIO_BG_JOBS!"=="1" if defined WINOPT_PS_PIPE (
     rem RESV runs in parallel and is awaited before AIO summary
-) else if defined WINOPT_PS_PIPE (
-    call :PS_CALL RESV_STORAGE
 ) else (
-    powershell -NoProfile -Command "try { Set-WindowsReservedStorageState -State Disabled -ErrorAction SilentlyContinue } catch {}" >nul 2>&1
+    call :PS_CALL RESV_STORAGE
 )
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Desactivation du stockage reserve demandee.%COLOR_RESET%
 echo %COLOR_WHITE%Windows appliquera ce reglage selon son etat.%COLOR_RESET%
@@ -3119,12 +3089,8 @@ REM  5.10 - Nettoyage des protocoles reseau
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Configuration des composants reseau...%COLOR_RESET%
 if "!AIO_NIC_ASYNC!"=="1" (
     rem NIC_BINDINGS runs in AIO_NIC_CHAIN after NICPS
-) else if defined WINOPT_PS_PIPE (
-    call :PS_CALL NIC_BINDINGS
-) else if "!PROFIL_USAGE!"=="0" (
-    powershell -NoProfile -Command "Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' -and $_.Virtual -eq $false } | ForEach-Object { Disable-NetAdapterBinding -Name $_.Name -ComponentID 'ms_lldp','ms_implat' -ErrorAction SilentlyContinue }" >nul 2>&1
 ) else (
-    powershell -NoProfile -Command "Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' -and $_.Virtual -eq $false } | ForEach-Object { Enable-NetAdapterBinding -Name $_.Name -ComponentID 'ms_lldp' -ErrorAction SilentlyContinue; Disable-NetAdapterBinding -Name $_.Name -ComponentID 'ms_implat' -ErrorAction SilentlyContinue }" >nul 2>&1
+    call :PS_CALL NIC_BINDINGS
 )
 if "!PROFIL_USAGE!"=="0" (echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%LLDP et Microsoft Network Adapter Multiplexor desactives.%COLOR_RESET%) else (echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Bindings reseau rendus au stock mesure.%COLOR_RESET%)
 
@@ -3442,15 +3408,8 @@ REM WINOPT_REG_END RBLK_17
 :REG_DONE_RBLK_17
 set "STR_TIMER_ERROR=0"
 set "WINOPT_DTICK_WAS_ON=0"
-set "WINOPT_DTICK_RC=2"
-if defined WINOPT_PS_PIPE (
-    call :PS_CALL BCD_DTICK
-    set "WINOPT_DTICK_RC=!errorlevel!"
-)
-if not defined WINOPT_PS_PIPE (
-    powershell -NoProfile -Command "$ErrorActionPreference='Stop';try{$s=([wmiclass]'root\wmi:BcdStore').OpenStore('');if(-not $s.ReturnValue){exit 2};$o=$s.Store.OpenObject('{fa926493-6f1c-4193-a414-58f0b2456d1e}');if(-not $o.ReturnValue){exit 2};$e=$o.Object.EnumerateElements();if(-not $e.ReturnValue){exit 2};if($e.Elements|Where-Object{$_.Type -eq 0x260000a5 -and $_.Boolean}){exit 0};exit 1}catch{exit 2}" >nul 2>&1
-    set "WINOPT_DTICK_RC=!errorlevel!"
-)
+call :PS_CALL BCD_DTICK
+set "WINOPT_DTICK_RC=!errorlevel!"
 if "!WINOPT_DTICK_RC!"=="0" set "WINOPT_DTICK_WAS_ON=1"
 if "!WINOPT_DTICK_RC!"=="2" echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Etat precedent de Dynamic Tick inconnu.%COLOR_RESET%
 set "WINOPT_DTICK_RC="
@@ -3663,15 +3622,8 @@ if "!POWER_PLAN_ALREADY_ACTIVE!"=="1" (
 set "POWER_PLAN_ALREADY_ACTIVE="
 set "POWER_MODE_ERROR=0"
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Retour au mode d'alimentation Equilibre...%COLOR_RESET%
-set "WINOPT_OVR_RC=1"
-if defined WINOPT_PS_PIPE (
-    call :PS_CALL ECO_POWER_OVERLAY
-    set "WINOPT_OVR_RC=!errorlevel!"
-)
-if not defined WINOPT_PS_PIPE (
-    powershell -NoProfile -Command "$ErrorActionPreference='SilentlyContinue'; $p='HKLM:\SYSTEM\CurrentControlSet\Control\Power\User\PowerSchemes'; $z='00000000-0000-0000-0000-000000000000'; foreach($n in 'ActiveOverlayAcPowerScheme','ActiveOverlayDcPowerScheme'){ $cur=(Get-ItemProperty -LiteralPath $p -Name $n -ErrorAction SilentlyContinue).$n; if($cur -ne $z){ if($null -eq $cur){ New-ItemProperty -LiteralPath $p -Name $n -PropertyType String -Value $z -Force | Out-Null } else { Set-ItemProperty -LiteralPath $p -Name $n -Value $z -ErrorAction SilentlyContinue } } }; $rc=0; try { Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class WOPwr { [DllImport(\"powrprof.dll\")] public static extern uint PowerSetUserConfiguredACPowerMode(ref Guid g); [DllImport(\"powrprof.dll\")] public static extern uint PowerSetUserConfiguredDCPowerMode(ref Guid g); }'; $g=[Guid]::Empty; if([WOPwr]::PowerSetUserConfiguredACPowerMode([ref]$g) -ne 0){$rc=1}; if([WOPwr]::PowerSetUserConfiguredDCPowerMode([ref]$g) -ne 0){$rc=1} } catch {$rc=1}; powercfg /setactive SCHEME_CURRENT; if($LASTEXITCODE -ne 0){$rc=1}; exit $rc" >nul 2>&1
-    set "WINOPT_OVR_RC=!errorlevel!"
-)
+call :PS_CALL ECO_POWER_OVERLAY
+set "WINOPT_OVR_RC=!errorlevel!"
 if not "!WINOPT_OVR_RC!"=="0" (
     set "POWER_MODE_ERROR=1"
     echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Mode d'alimentation Equilibre non confirme.%COLOR_RESET%
@@ -3713,8 +3665,7 @@ REM WINOPT_REG_END RBLK_18
 :REG_DONE_RBLK_18
 call :RESET_BCD_TIMER_OVERRIDES
 bcdedit /deletevalue disabledynamictick >nul 2>&1
-if defined WINOPT_PS_PIPE call :PS_CALL ECO_HPET
-if not defined WINOPT_PS_PIPE powershell -NoProfile -Command "Get-PnpDevice -ErrorAction SilentlyContinue | Where-Object { $_.InstanceId -like 'ACPI\PNP0103\*' -and $_.Problem -eq 22 } | Enable-PnpDevice -Confirm:$false -ErrorAction SilentlyContinue" >nul 2>&1
+call :PS_CALL ECO_HPET
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Timer Coalescing, BCD des timers et HPET rendus a Windows.%COLOR_RESET%
 
 REM  7.5 - SetTimerResolution de la connexion
@@ -5502,11 +5453,7 @@ exit /b 0
 :WAIT_AIO_RUNTIMES
 if not defined AIO_RUNTIME_PID goto :AIO_RUNTIME_FALLBACK_DONE
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Fin des runtimes et du TRIM avant les reglages reseau...%COLOR_RESET%
-if defined WINOPT_PS_PIPE (
-    call :PS_CALL WAIT_PID
-) else (
-    powershell -NoProfile -Command "$ErrorActionPreference='Stop';try{$p=Get-Process -Id ([int]$env:AIO_RUNTIME_PID) -ErrorAction SilentlyContinue;if($p){$p.WaitForExit()};exit 0}catch{exit 1}" >nul 2>&1
-)
+call :PS_CALL WAIT_PID
 if errorlevel 1 (
     ping -n 3 127.0.0.1 >nul
     goto :WAIT_AIO_RUNTIMES
@@ -5850,12 +5797,8 @@ exit /b 0
 
 
 :BACKUP_SELF_BEFORE_EXECUTION
-if defined WINOPT_STARTUP_BACKUP_RC (
-    set "WINOPT_TMP_BRC=!WINOPT_STARTUP_BACKUP_RC!"
-    set "WINOPT_STARTUP_BACKUP_RC="
-    exit /b !WINOPT_TMP_BRC!
-)
-powershell -NoProfile -Command "$ErrorActionPreference='Stop';try{$d=$env:WINOPT_BACKUP_DIR;$s=$env:WINOPT_SELF_BACKUP_SOURCE;if([string]::IsNullOrWhiteSpace($s)-or-not(Test-Path -LiteralPath $s)){exit 1};New-Item -ItemType Directory -Path $d -Force|Out-Null;$dst=Join-Path $d ('All in One_'+[guid]::NewGuid().ToString('N')+'.cmd');Copy-Item -LiteralPath $s -Destination $dst -Force;if(-not(Test-Path -LiteralPath $dst)-or((Get-Item -LiteralPath $dst).Length-ne(Get-Item -LiteralPath $s).Length)){exit 1};$k=@(Get-ChildItem -LiteralPath $d -Filter 'All in One_*.cmd' -Force -EA SilentlyContinue|Sort-Object CreationTime -Descending);if($k.Count-gt 5){$k[5..($k.Count-1)]|Remove-Item -Force -EA SilentlyContinue};exit 0}catch{exit 1}" >nul 2>&1
+if defined WINOPT_STARTUP_BACKUP_RC exit /b !WINOPT_STARTUP_BACKUP_RC!
+call :PS_CALL SELF_BACKUP
 exit /b !errorlevel!
 
 :BACKUP_HOSTS_BEFORE_CHANGE
@@ -5867,15 +5810,11 @@ set "WINOPT_HOSTS_SOURCE="
 exit /b !WINOPT_HOSTS_BACKUP_RC!
 
 :CAPTURE_RUNAS_VERB
-if defined WINOPT_PS_PIPE (
-    call :PS_CALL CAPTURE_RUNAS
-    exit /b !errorlevel!
-)
-powershell -NoProfile -Command "$ErrorActionPreference='Stop';$tmp=$null;$rows=@(@('*\shell\runas',$env:WINOPT_RUNAS_BACKUP),@('Directory\shell\runas',$env:WINOPT_DIR_RUNAS_BACKUP));$proof=$env:WINOPT_RUNAS_BACKUP+'.capture.json';function Scope($p,$k){$s=[IO.File]::ReadAllText($p);$root='HKEY_CLASSES_ROOT\'+$k;$seen=$false;if(-not$s.StartsWith('Windows Registry Editor Version 5.00'+[Environment]::NewLine)){throw 'Export header invalid'};foreach($line in ($s-split'[\r\n]+')){$v=$line.Trim();if($v.StartsWith('[')){if($v-notmatch'^\[(.+)\]$'){throw 'Export section invalid'};$section=$Matches[1];if([string]::Equals($section,$root,[StringComparison]::OrdinalIgnoreCase)){$seen=$true}elseif(-not$section.StartsWith($root+'\',[StringComparison]::OrdinalIgnoreCase)){throw 'Foreign export section'}}};if(-not$seen){throw 'Export root missing'}};function ReadProof{if(-not[IO.File]::Exists($proof)){return $null};$j=[IO.File]::ReadAllText($proof)|ConvertFrom-Json;$n=@($j.entries).Count;if($j.v-ne1-or$j.phase-notin@('capturing','captured','restored')-or$n-lt1-or$n-gt2-or($j.phase-eq'capturing'-and$n-ne1)-or($j.phase-ne'capturing'-and$n-ne2)){throw 'Capture receipt invalid'};for($i=0;$i-lt$n;$i++){$e=$j.entries[$i];if($e.key-cne$rows[$i][0]-or$e.path-cne$rows[$i][1]-or$e.kind-notin@('file','absent')-or$e.hash-cnotmatch'^[A-F0-9]{64}$'){throw 'Capture receipt entry invalid'}};return $j};function Check($e,$missing){$p=$e.path;if($e.kind-eq'absent'){$p+='.absent';$other=$e.path}else{$other=$p+'.absent'};if(Test-Path -LiteralPath $other){throw 'Conflicting capture'};if(-not(Test-Path -LiteralPath $p)){if($missing){return};throw 'Capture missing'};if((Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash-cne$e.hash){throw 'Capture integrity mismatch'};if($e.kind-eq'file'){Scope $p $e.key}elseif([IO.File]::ReadAllText($p)-cne'absent'){throw 'Absence marker invalid'};return $p};function Save($j){$t=$proof+'.pending-'+[guid]::NewGuid().ToString('N');try{[IO.File]::WriteAllText($t,($j|ConvertTo-Json -Depth 5 -Compress),[Text.Encoding]::UTF8);if([IO.File]::Exists($proof)){[IO.File]::Replace($t,$proof,[NullString]::Value)}else{Move-Item -LiteralPath $t -Destination $proof -ErrorAction Stop}}finally{if(Test-Path -LiteralPath $t){Remove-Item -LiteralPath $t -Force -ErrorAction SilentlyContinue}}};try{foreach($row in $rows){if([string]::IsNullOrWhiteSpace($row[1])){throw 'Backup path missing'}};$j=ReadProof;if($j){if($j.phase-eq'restored'){throw 'Restore cleanup pending'}}else{foreach($row in $rows){if((Test-Path -LiteralPath $row[1])-or(Test-Path -LiteralPath ($row[1]+'.absent'))){throw 'Unproven legacy capture retained'}};$j=@{v=1;phase='capturing';entries=@()}};for($i=0;$i-lt2;$i++){$k=$rows[$i][0];$p=$rows[$i][1];if($i-lt@($j.entries).Count){$null=Check $j.entries[$i] $false;continue};if((Test-Path -LiteralPath $p)-or(Test-Path -LiteralPath ($p+'.absent'))){throw 'Unproven partial capture retained'};$key=[Microsoft.Win32.Registry]::ClassesRoot.OpenSubKey($k);try{$present=$null-ne$key;if($present-and$key.GetValue('')-eq'Devenir Proprietaire'){exit 3}}finally{if($key){$key.Dispose()}};$tmp=$p+'.pending-'+[guid]::NewGuid().ToString('N');if($present){& reg.exe export ('HKCR\'+$k) $tmp /y *> $null;if($LASTEXITCODE-ne0-or-not[IO.File]::Exists($tmp)){throw 'Export failed'};Scope $tmp $k;$dst=$p;$kind='file'}else{[IO.File]::WriteAllText($tmp,'absent',[Text.Encoding]::ASCII);if([IO.File]::ReadAllText($tmp)-cne'absent'){throw 'Marker write failed'};$dst=$p+'.absent';$kind='absent'};$hash=(Get-FileHash -LiteralPath $tmp -Algorithm SHA256).Hash;Move-Item -LiteralPath $tmp -Destination $dst -ErrorAction Stop;$tmp=$null;$j.entries+=@{key=$k;path=$p;kind=$kind;hash=$hash};if(@($j.entries).Count-eq2){$j.phase='captured'};Save $j};exit 0}catch{exit 1}finally{if($tmp){Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue}}" >nul 2>&1
+call :PS_CALL CAPTURE_RUNAS
 exit /b !errorlevel!
 
 :RESTORE_RUNAS_VERB
-powershell -NoProfile -Command "$ErrorActionPreference='Stop';$tmp=$null;$rows=@(@('*\shell\runas',$env:WINOPT_RUNAS_BACKUP),@('Directory\shell\runas',$env:WINOPT_DIR_RUNAS_BACKUP));$proof=$env:WINOPT_RUNAS_BACKUP+'.capture.json';function Scope($p,$k){$s=[IO.File]::ReadAllText($p);$root='HKEY_CLASSES_ROOT\'+$k;$seen=$false;if(-not$s.StartsWith('Windows Registry Editor Version 5.00'+[Environment]::NewLine)){throw 'Export header invalid'};foreach($line in ($s-split'[\r\n]+')){$v=$line.Trim();if($v.StartsWith('[')){if($v-notmatch'^\[(.+)\]$'){throw 'Export section invalid'};$section=$Matches[1];if([string]::Equals($section,$root,[StringComparison]::OrdinalIgnoreCase)){$seen=$true}elseif(-not$section.StartsWith($root+'\',[StringComparison]::OrdinalIgnoreCase)){throw 'Foreign export section'}}};if(-not$seen){throw 'Export root missing'}};function ReadProof{if(-not[IO.File]::Exists($proof)){return $null};$j=[IO.File]::ReadAllText($proof)|ConvertFrom-Json;$n=@($j.entries).Count;if($j.v-ne1-or$j.phase-notin@('capturing','captured','restored')-or$n-lt1-or$n-gt2-or($j.phase-eq'capturing'-and$n-ne1)-or($j.phase-ne'capturing'-and$n-ne2)){throw 'Capture receipt invalid'};for($i=0;$i-lt$n;$i++){$e=$j.entries[$i];if($e.key-cne$rows[$i][0]-or$e.path-cne$rows[$i][1]-or$e.kind-notin@('file','absent')-or$e.hash-cnotmatch'^[A-F0-9]{64}$'){throw 'Capture receipt entry invalid'}};return $j};function Check($e,$missing){$p=$e.path;if($e.kind-eq'absent'){$p+='.absent';$other=$e.path}else{$other=$p+'.absent'};if(Test-Path -LiteralPath $other){throw 'Conflicting capture'};if(-not(Test-Path -LiteralPath $p)){if($missing){return};throw 'Capture missing'};if((Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash-cne$e.hash){throw 'Capture integrity mismatch'};if($e.kind-eq'file'){Scope $p $e.key}elseif([IO.File]::ReadAllText($p)-cne'absent'){throw 'Absence marker invalid'};return $p};function Save($j){$t=$proof+'.pending-'+[guid]::NewGuid().ToString('N');try{[IO.File]::WriteAllText($t,($j|ConvertTo-Json -Depth 5 -Compress),[Text.Encoding]::UTF8);if([IO.File]::Exists($proof)){[IO.File]::Replace($t,$proof,[NullString]::Value)}else{Move-Item -LiteralPath $t -Destination $proof -ErrorAction Stop}}finally{if(Test-Path -LiteralPath $t){Remove-Item -LiteralPath $t -Force -ErrorAction SilentlyContinue}}};try{$j=ReadProof;if(-not$j){foreach($row in $rows){if((Test-Path -LiteralPath $row[1])-or(Test-Path -LiteralPath ($row[1]+'.absent'))){throw 'Unproven legacy capture retained'}};exit 2};if($j.phase-eq'capturing'){throw 'Incomplete capture'};if($j.phase-eq'captured'){foreach($e in $j.entries){$null=Check $e $false};foreach($e in $j.entries){$k=$e.key;$p=$e.path;if($e.kind-eq'file'){$rc=& {$ErrorActionPreference='Continue';& reg.exe import $p *> $null;$LASTEXITCODE};if($rc-ne0){throw 'Import refused'}};[Microsoft.Win32.Registry]::ClassesRoot.DeleteSubKeyTree($k,$false);$key=[Microsoft.Win32.Registry]::ClassesRoot.OpenSubKey($k);if($key){$key.Dispose();throw 'Delete not verified'};if($e.kind-eq'file'){$rc=& {$ErrorActionPreference='Continue';& reg.exe import $p *> $null;$LASTEXITCODE};if($rc-ne0){throw 'Restore failed'};$tmp=$p+'.verify-'+[guid]::NewGuid().ToString('N');& reg.exe export ('HKCR\'+$k) $tmp /y *> $null;if($LASTEXITCODE-ne0){throw 'Readback failed'};$expected=[IO.File]::ReadAllText($p).Replace([string][char]13,'').TrimEnd();$actual=[IO.File]::ReadAllText($tmp).Replace([string][char]13,'').TrimEnd();if(-not[string]::Equals($expected,$actual,[StringComparison]::Ordinal)){throw 'Restore mismatch'};Remove-Item -LiteralPath $tmp -Force;$tmp=$null}};$j.phase='restored';Save $j};foreach($e in $j.entries){$p=Check $e $true;if($p){Remove-Item -LiteralPath $p -Force -ErrorAction Stop}};Remove-Item -LiteralPath $proof -Force -ErrorAction Stop;exit 0}catch{exit 1}finally{if($tmp){Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue}}" >nul 2>&1
+call :PS_CALL RESTORE_RUNAS
 exit /b !errorlevel!
 
 :CAPTURE_SECURITY_BASELINE
@@ -5983,14 +5922,10 @@ reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management
 if !errorlevel! NEQ 0 set "MEMORY_POWER_ERROR=1"
 set "PAGING_EXECUTIVE="
 if "!AIO_BG_JOBS!"=="1" if defined WINOPT_PS_PIPE (
-    call :PS_AWAIT MEM
+    call :PS_AWAIT MEM MEM_PROFILE
     goto :MEM_POWER_DONE
 )
-if defined WINOPT_PS_PIPE (
-    call :PS_CALL MEM_PROFILE
-    goto :MEM_POWER_DONE
-)
-powershell -NoProfile -Command "$ErrorActionPreference='Stop';$err=0;$power=$env:PROFIL_POWER;$f=$env:WINOPT_FTH_BACKUP;$ram=0;[void][int]::TryParse($env:RAM_GB,[ref]$ram);try{$base=[Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine,[Microsoft.Win32.RegistryView]::Default);try{if($power-eq'0'){$key=$base.OpenSubKey('SOFTWARE\Microsoft\FTH',$true);if(-not$key){$key=$base.CreateSubKey('SOFTWARE\Microsoft\FTH')};try{if(Test-Path -LiteralPath $f){$present=$key.GetValueNames()-contains'Enabled';if(-not($present-and$key.GetValueKind('Enabled')-eq[Microsoft.Win32.RegistryValueKind]::DWord-and[int]$key.GetValue('Enabled')-eq0)){$err=1}}else{$present=$key.GetValueNames()-contains'Enabled';$state=[ordered]@{Present=$present;Kind='None';Value=$null};if($present){$kind=$key.GetValueKind('Enabled');$state.Kind=[string]$kind;$value=$key.GetValue('Enabled',$null,[Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames);if($kind-eq[Microsoft.Win32.RegistryValueKind]::Binary){$state.Value=[Convert]::ToBase64String([byte[]]$value)}elseif($kind-eq[Microsoft.Win32.RegistryValueKind]::MultiString){$state.Value=@($value)}else{$state.Value=$value}};[IO.File]::WriteAllText($f,($state|ConvertTo-Json -Depth 5),[Text.Encoding]::UTF8);$key.SetValue('Enabled',0,[Microsoft.Win32.RegistryValueKind]::DWord);if($key.GetValueKind('Enabled')-ne[Microsoft.Win32.RegistryValueKind]::DWord-or[int]$key.GetValue('Enabled')-ne0){$err=1}}}finally{if($key){$key.Dispose()}}}else{if(-not(Test-Path -LiteralPath $f)){$key=$base.OpenSubKey('SOFTWARE\Microsoft\FTH',$true);if($key){try{$present=$key.GetValueNames()-contains'Enabled';if(-not($present-and$key.GetValueKind('Enabled')-eq[Microsoft.Win32.RegistryValueKind]::DWord-and[int]$key.GetValue('Enabled')-eq1)){if($present){$key.SetValue('Enabled',1,[Microsoft.Win32.RegistryValueKind]::DWord)}else{$key.DeleteValue('Enabled',$false)};if(($key.GetValueNames()-contains'Enabled')-and($key.GetValueKind('Enabled')-ne[Microsoft.Win32.RegistryValueKind]::DWord-or[int]$key.GetValue('Enabled')-ne1)){$err=1}}}finally{$key.Dispose()}}}else{$state=Get-Content -LiteralPath $f -Raw|ConvertFrom-Json;$key=$base.OpenSubKey('SOFTWARE\Microsoft\FTH',$true);try{$present=$key-and($key.GetValueNames()-contains'Enabled');if($present-and($key.GetValueKind('Enabled')-ne[Microsoft.Win32.RegistryValueKind]::DWord-or[int]$key.GetValue('Enabled')-ne0)){$err=1}else{if($state.Present){if(-not$key){$key=$base.CreateSubKey('SOFTWARE\Microsoft\FTH')};$kind=[Microsoft.Win32.RegistryValueKind]::Parse([Microsoft.Win32.RegistryValueKind],[string]$state.Kind);$value=$state.Value;if($kind-eq[Microsoft.Win32.RegistryValueKind]::Binary){$value=[Convert]::FromBase64String([string]$state.Value)}elseif($kind-eq[Microsoft.Win32.RegistryValueKind]::DWord){$value=[uint32]$state.Value}elseif($kind-eq[Microsoft.Win32.RegistryValueKind]::QWord){$value=[uint64]$state.Value}elseif($kind-eq[Microsoft.Win32.RegistryValueKind]::MultiString){$value=@($state.Value)};$key.SetValue('Enabled',$value,$kind)}elseif($key-and$present){$key.DeleteValue('Enabled',$false)};Remove-Item -LiteralPath $f -Force -ErrorAction Stop}}finally{if($key){$key.Dispose()}}}}}finally{$base.Dispose()}}catch{$err=1};if($ram-le0){try{$ram=[int][math]::Round(((Get-CimInstance Win32_PhysicalMemory -Property Capacity -ErrorAction Stop|Measure-Object Capacity -Sum).Sum)/1GB,0)}catch{$ram=0}};if($ram-le0){$err=1};try{if($power-eq'1'-or$ram-le8){Enable-MMAgent -MemoryCompression -ErrorAction Stop}else{Disable-MMAgent -MemoryCompression -ErrorAction Stop}}catch{$err=1};exit $err" >nul 2>&1
+call :PS_CALL MEM_PROFILE
 :MEM_POWER_DONE
 if !errorlevel! NEQ 0 set /a "STEP_ERRORS+=1,MEMORY_POWER_ERROR=1"
 call :STEP_RESULT "Memoire, FTH et compression alignes avec le profil d'energie" "ERREUR" "La convergence du profil memoire est incomplete"
@@ -6022,14 +5957,8 @@ exit /b 0
 :SET_BROWSER_POLICIES
 setlocal EnableDelayedExpansion
 set "WINOPT_BROWSER_MODE=%~1"
-if not defined WINOPT_PS_PIPE goto :SET_BROWSER_POLICIES_FB
 call :PS_CALL BROWSER_POLICIES
 set "WINOPT_BR_RC=!errorlevel!"
-if defined WINOPT_PS_PIPE goto :SET_BROWSER_POLICIES_END
-:SET_BROWSER_POLICIES_FB
-powershell -NoProfile -Command "$ErrorActionPreference='Stop';try{$c=@([IO.File]::ReadAllLines($env:WINOPT_SELF_BACKUP_SOURCE)|Where-Object{$_.StartsWith('::BROWSERPS ')}|ForEach-Object{$_.Substring(12)});& ([scriptblock]::Create($c-join[Environment]::NewLine))}catch{Write-Host ('[ERREUR] Strategies des navigateurs : '+$_.Exception.Message);exit 1}"
-set "WINOPT_BR_RC=!errorlevel!"
-:SET_BROWSER_POLICIES_END
 endlocal & set "WINOPT_PS_PIPE=%WINOPT_PS_PIPE%" & exit /b %WINOPT_BR_RC%
 
 ::BROWSERPS $mode=$env:WINOPT_BROWSER_MODE
@@ -6114,13 +6043,8 @@ endlocal & set "WINOPT_PS_PIPE=%WINOPT_PS_PIPE%" & exit /b %WINOPT_BR_RC%
 ::BROWSERPS }
 
 :SET_UI_ANIMATIONS
-if not defined WINOPT_PS_PIPE goto :SET_UI_ANIMATIONS_FB
 set "WINOPT_PS_ARG1=%~1"
 call :PS_CALL UI_ANIMATIONS
-set "WINOPT_UI_RC=!errorlevel!"
-if defined WINOPT_PS_PIPE exit /b !WINOPT_UI_RC!
-:SET_UI_ANIMATIONS_FB
-powershell -NoProfile -Command "$s=Add-Type -PassThru -Name U -Namespace W -MemberDefinition '[DllImport(\"user32.dll\")] public static extern bool SystemParametersInfo(uint a,uint b,IntPtr c,uint d);'; $f=0; foreach($a in 0x1003,0x1005,0x1007,0x1013,0x1015,0x1017,0x1043){ if(-not $s::SystemParametersInfo($a,0,[IntPtr]%~1,3)){$f=1} }; exit $f" >nul 2>&1
 exit /b !errorlevel!
 
 :REMOVE_COPILOT_HOSTS_BLOCK
@@ -6159,21 +6083,13 @@ echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Pas d'identifiant c
 exit /b 1
 
 :SET_NAGLE_PROFILE
-if defined WINOPT_PS_PIPE (
-    set "WINOPT_PS_ARG1=%~1"
-    set "WINOPT_PS_ARG2=%~2"
-    call :PS_CALL NAGLE_SET
-    exit /b
-)
-powershell -NoLogo -NoProfile -Command "$ack=[int]'%~1'; $delAck=[int]'%~2'; foreach($base in 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces','HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters\Interfaces'){ Get-ChildItem $base -ErrorAction SilentlyContinue | ForEach-Object { $p=$_.PSPath; New-ItemProperty -Path $p -Name TcpAckFrequency -PropertyType DWord -Value $ack -Force -ErrorAction SilentlyContinue | Out-Null; New-ItemProperty -Path $p -Name TcpDelAckTicks -PropertyType DWord -Value $delAck -Force -ErrorAction SilentlyContinue | Out-Null } }" >nul 2>&1
+set "WINOPT_PS_ARG1=%~1"
+set "WINOPT_PS_ARG2=%~2"
+call :PS_CALL NAGLE_SET
 exit /b
 
 :RESET_NAGLE_PROFILE
-if defined WINOPT_PS_PIPE (
-    call :PS_CALL NAGLE_RESET
-    exit /b
-)
-powershell -NoLogo -NoProfile -Command "foreach($base in 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces','HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters\Interfaces'){ Get-ChildItem $base -ErrorAction SilentlyContinue | ForEach-Object { Remove-ItemProperty -LiteralPath $_.PSPath -Name TcpAckFrequency,TcpDelAckTicks -ErrorAction SilentlyContinue } }" >nul 2>&1
+call :PS_CALL NAGLE_RESET
 exit /b
 
 :FOR_STORAGE_CLASS
@@ -6412,18 +6328,10 @@ set "STR_TMP=%STR_DIR%\SetTimerResolution.exe.download"
 set "STR_DOWNLOAD_URL=%WINOPT_RELEASE_BASE_URL%/Tools/Timer%%20%%26%%20Interrupt/SetTimerResolution.exe"
 if exist "%STR_TMP%" del /f /q "%STR_TMP%" >nul 2>&1
 if exist "%WINOPT_SOURCE_DIR%Tools\Timer & Interrupt\SetTimerResolution.exe" (
-    if defined WINOPT_PS_PIPE (
-        call :PS_CALL STR_COPY_VERIFY
-        if !errorlevel! EQU 0 goto :INSTALL_STR_COMMIT
-        if exist "%STR_TMP%" del /f /q "%STR_TMP%" >nul 2>&1
-        goto :INSTALL_STR_DOWNLOAD
-    )
-    powershell -NoProfile -Command "$ErrorActionPreference='Stop';try{$src=Join-Path $env:WINOPT_SOURCE_DIR 'Tools\Timer & Interrupt\SetTimerResolution.exe';if([IO.File]::Exists($src)){Copy-Item -LiteralPath $src -Destination $env:STR_TMP -Force;exit 0};exit 1}catch{exit 1}" >nul 2>&1
-    call :VALIDATE_STR_BINARY
+    call :PS_CALL STR_COPY_VERIFY
     if !errorlevel! EQU 0 goto :INSTALL_STR_COMMIT
     if exist "%STR_TMP%" del /f /q "%STR_TMP%" >nul 2>&1
 )
-:INSTALL_STR_DOWNLOAD
 where curl.exe >nul 2>&1
 if !errorlevel! NEQ 0 goto :INSTALL_STR_BITS
 curl.exe --fail --location --retry 3 --retry-delay 2 --connect-timeout 15 --max-time 45 --silent --show-error --output "%STR_TMP%" "%STR_DOWNLOAD_URL%"
@@ -6455,11 +6363,7 @@ exit /b 0
 :VALIDATE_STR_BINARY
 if not exist "%STR_TMP%" exit /b 1
 for %%A in ("%STR_TMP%") do if %%~zA LSS 10000 exit /b 1
-if defined WINOPT_PS_PIPE (
-    call :PS_CALL STR_VALIDATE
-    exit /b !errorlevel!
-)
-powershell -NoProfile -Command "$p=$env:STR_TMP;try{$b=[IO.File]::ReadAllBytes($p);if($b.Length -lt 10000 -or $b[0] -ne 77 -or $b[1] -ne 90){exit 1};$o=[BitConverter]::ToInt32($b,60);if($o -lt 64 -or $o+4 -gt $b.Length -or $b[$o] -ne 80 -or $b[$o+1] -ne 69 -or $b[$o+2] -ne 0 -or $b[$o+3] -ne 0){exit 1};exit 0}catch{exit 1}" >nul 2>&1
+call :PS_CALL STR_VALIDATE
 exit /b !errorlevel!
 
 :REMOVE_STR_AUTOSTART_TASK
@@ -6492,18 +6396,8 @@ exit /b 0
 :RUN_STR_TIMER_PS
 setlocal EnableDelayedExpansion
 set "WINOPT_TIMER_MODE=%~1"
-if not defined WINOPT_PS_PIPE goto :RUN_STR_TIMER_PS_FB
 call :PS_CALL TIMER_PS
 set "WINOPT_TIMER_RC=!errorlevel!"
-if defined WINOPT_PS_PIPE goto :RUN_STR_TIMER_PS_END
-:RUN_STR_TIMER_PS_FB
-setlocal DisableDelayedExpansion
-set "WINOPT_TIMER_SOURCE=%~f0"
-set "WINOPT_TIMER_MODE=%~1"
-powershell -NoProfile -Command "$ErrorActionPreference='Stop';try{$c=@([IO.File]::ReadAllLines($env:WINOPT_TIMER_SOURCE)|Where-Object{$_.StartsWith('::TIMERPS ')}|ForEach-Object{$_.Substring(10)});if($c.Count-lt 20){exit 7};& ([scriptblock]::Create($c-join[Environment]::NewLine))}catch{exit 7}" 2>nul
-set "WINOPT_TIMER_RC=%errorlevel%"
-endlocal & set "WINOPT_TIMER_RC=%WINOPT_TIMER_RC%"
-:RUN_STR_TIMER_PS_END
 endlocal & set "WINOPT_PS_PIPE=%WINOPT_PS_PIPE%" & exit /b %WINOPT_TIMER_RC%
 
 ::TIMERPS $ErrorActionPreference='Stop'
@@ -6744,26 +6638,16 @@ echo %COLOR_RED%[ERREUR]%COLOR_RESET% Demarrage du service %~1 non confirme : St
 exit /b 1
 
 :SET_DEVICE_MSI_PROFILE
-if defined WINOPT_PS_PIPE (
-    set "WINOPT_PS_ARG1=%~1"
-    set "WINOPT_PS_ARG2=%~2"
-    call :PS_CALL MSI_PROFILE
-    exit /b !errorlevel!
-)
-powershell -NoProfile -Command "$ErrorActionPreference='Stop';$class='%~1';$gaming=('%~2'-eq'0');$dir=Join-Path $env:ProgramData 'WindowsOptimizer';$file=Join-Path $dir ('msi_'+$class+'_baseline.clixml');$devices=@(Get-PnpDevice -Class $class -ErrorAction Stop);if($gaming){New-Item -ItemType Directory -Path $dir -Force|Out-Null;$items=if(Test-Path -LiteralPath $file){@(Import-Clixml -LiteralPath $file)}else{@()};$known=@{};foreach($item in $items){$known[[string]$item.Path]=$true};foreach($d in $devices){$p='HKLM:\SYSTEM\CurrentControlSet\Enum\'+$d.InstanceId+'\Device Parameters\Interrupt Management\MessageSignaledInterruptProperties';if(-not(Test-Path -LiteralPath $p)-or$known.ContainsKey($p)){continue};$k=Get-Item -LiteralPath $p;$present=$k.GetValueNames()-contains'MSISupported';$items+=[pscustomobject]@{Path=$p;Present=$present;Kind=if($present){[string]$k.GetValueKind('MSISupported')}else{$null};Value=if($present){$k.GetValue('MSISupported',$null,[Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)}else{$null}};$known[$p]=$true};$items|Export-Clixml -LiteralPath $file -Force;foreach($d in $devices){$p='HKLM:\SYSTEM\CurrentControlSet\Enum\'+$d.InstanceId+'\Device Parameters\Interrupt Management\MessageSignaledInterruptProperties';if(Test-Path -LiteralPath $p){New-ItemProperty -LiteralPath $p -Name MSISupported -PropertyType DWord -Value 1 -Force|Out-Null}};exit 0};if(-not(Test-Path -LiteralPath $file)){exit 0};$items=@(Import-Clixml -LiteralPath $file);foreach($item in $items){if(-not(Test-Path -LiteralPath $item.Path)){continue};if($item.Present){New-ItemProperty -LiteralPath $item.Path -Name MSISupported -PropertyType ([string]$item.Kind) -Value $item.Value -Force|Out-Null}else{Remove-ItemProperty -LiteralPath $item.Path -Name MSISupported -ErrorAction SilentlyContinue}};Remove-Item -LiteralPath $file -Force;exit 0" >nul 2>&1
+set "WINOPT_PS_ARG1=%~1"
+set "WINOPT_PS_ARG2=%~2"
+call :PS_CALL MSI_PROFILE
 exit /b !errorlevel!
 
 :SET_TCP_PROFILE
 setlocal
 set "WINOPT_TCP_MODE=%~1"
-if not defined WINOPT_PS_PIPE goto :SET_TCP_PROFILE_FB
 call :PS_CALL NETSH_TCP "%~1"
 set "WINOPT_TCP_RESULT=!errorlevel!"
-if defined WINOPT_PS_PIPE goto :SET_TCP_PROFILE_DONE
-:SET_TCP_PROFILE_FB
-powershell -NoProfile -Command "$c=@(foreach($line in [IO.File]::ReadAllLines($env:WINOPT_SELF_BACKUP_SOURCE)){if($line.StartsWith('::TCPPS ')){$line.Substring(8)}});if($c[-1] -ne '#TCPPS_END'){exit 1};exit (& ([scriptblock]::Create($c-join[Environment]::NewLine)) $env:PROFIL_POWER $env:PROFIL_USAGE $env:IS_NORMAL_ECO_LAPTOP ($env:WINOPT_TCP_MODE -eq 'RESTORE'))" >nul 2>&1
-set "WINOPT_TCP_RESULT=!errorlevel!"
-:SET_TCP_PROFILE_DONE
 endlocal & set "WINOPT_PS_PIPE=%WINOPT_PS_PIPE%" & exit /b %WINOPT_TCP_RESULT%
 
 ::NETSTATEPS function Enter-NetState {
@@ -6900,14 +6784,8 @@ endlocal & set "WINOPT_PS_PIPE=%WINOPT_PS_PIPE%" & exit /b %WINOPT_TCP_RESULT%
 setlocal
 set "WINOPT_NIC_POWER=%~1"
 set "WINOPT_NIC_USAGE=%~2"
-if not defined WINOPT_PS_PIPE goto :SET_NIC_PROFILE_FB
 call :PS_CALL NIC_PROFILE
 set "NIC_RESULT=!errorlevel!"
-if defined WINOPT_PS_PIPE goto :SET_NIC_PROFILE_DONE
-:SET_NIC_PROFILE_FB
-powershell -NoProfile -Command "$c=@(foreach($line in [IO.File]::ReadAllLines($env:WINOPT_SELF_BACKUP_SOURCE)){if($line.StartsWith('::NICPS ')){$line.Substring(8)}});if($c[-1] -ne 'exit 0'){exit 1};& ([scriptblock]::Create($c-join[Environment]::NewLine))" >nul 2>&1
-set "NIC_RESULT=!errorlevel!"
-:SET_NIC_PROFILE_DONE
 set "NIC_CONVERGENCE=0"
 if "!NIC_RESULT!"=="3" set "NIC_CONVERGENCE=1"
 if "!NIC_RESULT!"=="2" (set "NIC_CONVERGENCE=1" & set "NIC_RESULT=0")
@@ -7229,12 +7107,8 @@ endlocal & set "WINOPT_PS_PIPE=%WINOPT_PS_PIPE%" & set "NIC_CONVERGENCE=%NIC_CON
 set "USB_POWER_ERROR=0"
 set "USB_ERRORS_BEFORE=!STEP_ERRORS!"
 if "%~1"=="1" (
-    if defined WINOPT_PS_PIPE (
-        set "WINOPT_PS_ARG1=1"
-        call :PS_CALL USB_POWER
-    ) else (
-        powershell -NoProfile -Command "$ErrorActionPreference='SilentlyContinue'; $usb=(Get-PNPDevice -Class USB -ErrorAction SilentlyContinue).InstanceId; Get-CimInstance -ClassName MSPower_DeviceEnable -Namespace root\wmi -Filter 'Enable=false' -ErrorAction SilentlyContinue | Where-Object { $_.InstanceName -replace '_0$' -in $usb } | Set-CimInstance -Property @{Enable = $true} -ErrorAction SilentlyContinue" >nul 2>&1
-    )
+    set "WINOPT_PS_ARG1=1"
+    call :PS_CALL USB_POWER
     call :SET_POWERCFG_ACDC 2a737441-1930-4402-8d77-b2bebba308a3 48e6b7a6-50f5-4782-a5d4-53bb8f07e226 1
     call :SET_POWERCFG_ACDC 2a737441-1930-4402-8d77-b2bebba308a3 d4e98f31-5ffe-4ce1-be31-1b38b384c009 2
     reg delete "HKLM\SYSTEM\CurrentControlSet\Services\USB" /v DisableSelectiveSuspend /f >nul 2>&1
@@ -7243,12 +7117,8 @@ if "%~1"=="1" (
     powercfg /setactive SCHEME_CURRENT >nul 2>&1
     goto :SET_USB_POWER_END
 )
-if defined WINOPT_PS_PIPE (
-    set "WINOPT_PS_ARG1=0"
-    call :PS_CALL USB_POWER
-) else (
-    powershell -NoProfile -Command "$ErrorActionPreference='SilentlyContinue'; $usb=(Get-PNPDevice -Class USB -ErrorAction SilentlyContinue).InstanceId; Get-CimInstance -ClassName MSPower_DeviceEnable -Namespace root\wmi -Filter 'Enable=true' -ErrorAction SilentlyContinue | Where-Object { $_.InstanceName -replace '_0$' -in $usb } | Set-CimInstance -Property @{Enable = $false} -ErrorAction SilentlyContinue" >nul 2>&1
-)
+set "WINOPT_PS_ARG1=0"
+call :PS_CALL USB_POWER
 call :SET_POWERCFG_ACDC 2a737441-1930-4402-8d77-b2bebba308a3 48e6b7a6-50f5-4782-a5d4-53bb8f07e226 0
 call :SET_POWERCFG_ACDC 2a737441-1930-4402-8d77-b2bebba308a3 d4e98f31-5ffe-4ce1-be31-1b38b384c009 0
 reg add "HKLM\SYSTEM\CurrentControlSet\Services\USB" /v DisableSelectiveSuspend /t REG_DWORD /d 1 /f >nul 2>&1
@@ -7418,7 +7288,8 @@ if not defined WINOPT_SELF_BACKUP_SOURCE exit /b 1
 set "WINOPT_PS_ID=%RANDOM%_%RANDOM%_%RANDOM%"
 set "WINOPT_PS_DIR=%TEMP%\winopt_ps_%WINOPT_PS_ID%"
 mkdir "%WINOPT_PS_DIR%" >nul 2>&1
-if errorlevel 1 exit /b 1
+if not exist "%WINOPT_PS_DIR%\" set "WINOPT_PS_DIR=%SystemRoot%\Temp\winopt_ps_%WINOPT_PS_ID%"
+if not exist "%WINOPT_PS_DIR%\" mkdir "%WINOPT_PS_DIR%" >nul 2>&1
 start "" /b "%WINOPT_PS_EXE%" -NoProfile -ExecutionPolicy Bypass -Command "$c=@(foreach($line in [IO.File]::ReadAllLines($env:WINOPT_SELF_BACKUP_SOURCE)){if($line.StartsWith('::PSHOST ')){$line.Substring(9)}});if($c[-1] -ne '#PSHOST_END'){exit 1};& ([scriptblock]::Create($c-join[Environment]::NewLine))" <nul >nul 2>&1
 set "WINOPT_PS_WAIT=0"
 :PS_START_WAIT
@@ -7429,9 +7300,6 @@ if !WINOPT_PS_WAIT! LSS 6008 (
     ping -n 2 127.0.0.1 >nul
     goto :PS_START_WAIT
 )
-rd /s /q "%WINOPT_PS_DIR%" >nul 2>&1
-set "WINOPT_PS_DIR="
-set "WINOPT_PS_ID="
 set "WINOPT_PS_WAIT="
 exit /b 1
 :PS_START_READY
@@ -7454,11 +7322,11 @@ call :PS_REQUEST ASYNC "%~2" "%~1"
 exit /b !errorlevel!
 
 :PS_AWAIT
-call :PS_REQUEST AWAIT "" "%~1"
+call :PS_REQUEST AWAIT "%~2" "%~1"
 exit /b !errorlevel!
 
 :PS_REQUEST
-if not defined WINOPT_PS_PIPE exit /b 1
+if not defined WINOPT_PS_DIR exit /b 1
 set "WINOPT_PS_RC="
 ver >nul
 (
@@ -7492,15 +7360,24 @@ ver >nul
     echo ARG1=!WINOPT_PS_ARG1!
     echo ARG2=!WINOPT_PS_ARG2!
     echo ARG3=!WINOPT_PS_ARG3!
-) >"%WINOPT_PS_DIR%\req.txt" || goto :PS_DISCONNECTED
+) >"%WINOPT_PS_DIR%\req.txt" || exit /b 1
+if not defined WINOPT_PS_PIPE goto :PS_ONCE
 <%WINOPT_PS_PIPE% set /p WINOPT_PS_RC= 2>nul
 if not defined WINOPT_PS_RC goto :PS_DISCONNECTED
+:PS_REPLY
 if /i "%~4"=="SHOW" if exist "%WINOPT_PS_DIR%\out.txt" type "%WINOPT_PS_DIR%\out.txt"
 exit /b !WINOPT_PS_RC!
 
 :PS_DISCONNECTED
 set "WINOPT_PS_PIPE="
-exit /b 1
+:PS_ONCE
+if "%~1"=="ASYNC" exit /b 1
+if "%~2"=="" exit /b 1
+set "WINOPT_PS_ONCE=1"
+"%WINOPT_PS_EXE%" -NoProfile -ExecutionPolicy Bypass -Command "$c=@(foreach($line in [IO.File]::ReadAllLines($env:WINOPT_SELF_BACKUP_SOURCE)){if($line.StartsWith('::PSHOST ')){$line.Substring(9)}});if($c[-1] -ne '#PSHOST_END'){exit 1};& ([scriptblock]::Create($c-join[Environment]::NewLine))" <nul >nul 2>&1
+set "WINOPT_PS_RC=!errorlevel!"
+set "WINOPT_PS_ONCE="
+goto :PS_REPLY
 
 :PS_STOP
 if defined WINOPT_PS_PIPE call :PS_REQUEST QUIT "" ""
@@ -7532,6 +7409,7 @@ exit /b 0
 ::PSHOST $script:batchLines = [IO.File]::ReadAllLines($env:WINOPT_SELF_BACKUP_SOURCE)
 ::PSHOST 
 ::PSHOST # Parent-PID watchdog so daemon exits if cmd.exe is closed unexpectedly
+::PSHOST if (-not $env:WINOPT_PS_ONCE) {
 ::PSHOST $wd = [powershell]::Create(); $wd.RunspacePool = $pool
 ::PSHOST [void]$wd.AddScript({
 ::PSHOST     param($myPid, $workDir)
@@ -7548,6 +7426,7 @@ exit /b 0
 ::PSHOST     } catch {}
 ::PSHOST }).AddArgument($PID).AddArgument($dir)
 ::PSHOST [void]$wd.BeginInvoke()
+::PSHOST }
 ::PSHOST 
 ::PSHOST function Invoke-DetectHardware([string]$targetPath) {
 ::PSHOST     $ErrorActionPreference = 'SilentlyContinue'
@@ -7598,9 +7477,7 @@ exit /b 0
 ::PSHOST     return 0
 ::PSHOST }
 ::PSHOST 
-::PSHOST # Startup parallel init: self backup + hardware detect + internet check
-::PSHOST $jBak = [powershell]::Create(); $jBak.RunspacePool = $pool
-::PSHOST [void]$jBak.AddScript({
+::PSHOST $sbBackup = {
 ::PSHOST     param($d, $s)
 ::PSHOST     $ErrorActionPreference = 'Stop'
 ::PSHOST     try {
@@ -7613,7 +7490,12 @@ exit /b 0
 ::PSHOST         if ($k.Count -gt 5) { $k[5..($k.Count - 1)] | Remove-Item -Force -EA SilentlyContinue }
 ::PSHOST         return 0
 ::PSHOST     } catch { return 1 }
-::PSHOST }).AddArgument($env:WINOPT_BACKUP_DIR).AddArgument($env:WINOPT_SELF_BACKUP_SOURCE)
+::PSHOST }
+::PSHOST 
+::PSHOST if (-not $env:WINOPT_PS_ONCE) {
+::PSHOST # Startup parallel init: self backup + hardware detect + internet check
+::PSHOST $jBak = [powershell]::Create(); $jBak.RunspacePool = $pool
+::PSHOST [void]$jBak.AddScript($sbBackup.ToString()).AddArgument($env:WINOPT_BACKUP_DIR).AddArgument($env:WINOPT_SELF_BACKUP_SOURCE)
 ::PSHOST $hBak = $jBak.BeginInvoke()
 ::PSHOST 
 ::PSHOST $jNet = [powershell]::Create(); $jNet.RunspacePool = $pool
@@ -7638,6 +7520,7 @@ exit /b 0
 ::PSHOST [void](Invoke-DetectHardware $hwFile)
 ::PSHOST $bakRc = @($jBak.EndInvoke($hBak))[0]; $jBak.Dispose()
 ::PSHOST [IO.File]::WriteAllLines($startupFile, @("BACKUP_RC=$bakRc"), [Text.Encoding]::ASCII)
+::PSHOST }
 ::PSHOST 
 ::PSHOST $sbHosts = {
 ::PSHOST     param($h, $backupDir)
@@ -7752,6 +7635,56 @@ exit /b 0
 ::PSHOST     return $err
 ::PSHOST }
 ::PSHOST 
+::PSHOST $sbMsi = {
+::PSHOST     param($class, $usage)
+::PSHOST     $ErrorActionPreference = 'Stop'
+::PSHOST     try {
+::PSHOST         $gaming = ($usage -eq '0')
+::PSHOST         $pdir = Join-Path $env:ProgramData 'WindowsOptimizer'
+::PSHOST         $file = Join-Path $pdir ('msi_' + $class + '_baseline.clixml')
+::PSHOST         $devices = @(Get-PnpDevice -Class $class -ErrorAction Stop)
+::PSHOST         if ($gaming) {
+::PSHOST             New-Item -ItemType Directory -Path $pdir -Force | Out-Null
+::PSHOST             $items = if (Test-Path -LiteralPath $file) { @(Import-Clixml -LiteralPath $file) } else { @() }
+::PSHOST             $known = @{}; foreach ($item in $items) { $known[[string]$item.Path] = $true }
+::PSHOST             foreach ($d in $devices) {
+::PSHOST                 $p = 'HKLM:\SYSTEM\CurrentControlSet\Enum\' + $d.InstanceId + '\Device Parameters\Interrupt Management\MessageSignaledInterruptProperties'
+::PSHOST                 if (-not (Test-Path -LiteralPath $p) -or $known.ContainsKey($p)) { continue }
+::PSHOST                 $k = Get-Item -LiteralPath $p; $present = $k.GetValueNames() -contains 'MSISupported'
+::PSHOST                 $items += [pscustomobject]@{Path=$p;Present=$present;Kind=if($present){[string]$k.GetValueKind('MSISupported')}else{$null};Value=if($present){$k.GetValue('MSISupported',$null,[Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)}else{$null}}
+::PSHOST                 $known[$p] = $true
+::PSHOST             }
+::PSHOST             $items | Export-Clixml -LiteralPath $file -Force
+::PSHOST             foreach ($d in $devices) {
+::PSHOST                 $p = 'HKLM:\SYSTEM\CurrentControlSet\Enum\' + $d.InstanceId + '\Device Parameters\Interrupt Management\MessageSignaledInterruptProperties'
+::PSHOST                 if (Test-Path -LiteralPath $p) { New-ItemProperty -LiteralPath $p -Name MSISupported -PropertyType DWord -Value 1 -Force | Out-Null }
+::PSHOST             }
+::PSHOST             return 0
+::PSHOST         }
+::PSHOST         if (-not (Test-Path -LiteralPath $file)) { return 0 }
+::PSHOST         $items = @(Import-Clixml -LiteralPath $file)
+::PSHOST         foreach ($item in $items) {
+::PSHOST             if (-not (Test-Path -LiteralPath $item.Path)) { continue }
+::PSHOST             if ($item.Present) { New-ItemProperty -LiteralPath $item.Path -Name MSISupported -PropertyType ([string]$item.Kind) -Value $item.Value -Force | Out-Null }
+::PSHOST             else { Remove-ItemProperty -LiteralPath $item.Path -Name MSISupported -ErrorAction SilentlyContinue }
+::PSHOST         }
+::PSHOST         Remove-Item -LiteralPath $file -Force
+::PSHOST         return 0
+::PSHOST     } catch { return 1 }
+::PSHOST }
+::PSHOST 
+::PSHOST $sbNative = {
+::PSHOST     if (-not ('WinOptNative' -as [type])) {
+::PSHOST         Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class WinOptNative { [DllImport("powrprof.dll")] public static extern uint PowerGetActiveScheme(IntPtr UserRootPowerKey, out IntPtr ActivePolicyGuid); [DllImport("powrprof.dll")] public static extern uint PowerWriteACValueIndex(IntPtr RootPowerKey, ref Guid SchemeGuid, ref Guid SubGroupOfPowerSettingsGuid, ref Guid PowerSettingGuid, uint AcValueIndex); [DllImport("powrprof.dll")] public static extern uint PowerWriteDCValueIndex(IntPtr RootPowerKey, ref Guid SchemeGuid, ref Guid SubGroupOfPowerSettingsGuid, ref Guid PowerSettingGuid, uint DcValueIndex); [DllImport("powrprof.dll")] public static extern uint PowerSetUserConfiguredACPowerMode(ref Guid g); [DllImport("powrprof.dll")] public static extern uint PowerSetUserConfiguredDCPowerMode(ref Guid g); [DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint a, uint b, IntPtr c, uint d); [DllImport("kernel32.dll")] public static extern IntPtr LocalFree(IntPtr hMem); }' -ErrorAction SilentlyContinue
+::PSHOST     }
+::PSHOST }
+::PSHOST 
+::PSHOST function Test-Native {
+::PSHOST     if ($hNat) { [void]$hNat.AsyncWaitHandle.WaitOne(30000) }
+::PSHOST     if (-not ('WinOptNative' -as [type])) { & $sbNative }
+::PSHOST     return [bool]('WinOptNative' -as [type])
+::PSHOST }
+::PSHOST 
 ::PSHOST $sbResvStorage = {
 ::PSHOST     try { Set-WindowsReservedStorageState -State Disabled -ErrorAction SilentlyContinue } catch {}
 ::PSHOST     return 0
@@ -7799,7 +7732,8 @@ exit /b 0
 ::PSHOST         }
 ::PSHOST         'HOSTS_BLOCK' { return (& $sbHosts $v['HOSTS'] $env:WINOPT_BACKUP_DIR) }
 ::PSHOST         'AWAIT_HOSTS' {
-::PSHOST             if (-not $jobs.ContainsKey('HOSTS_BLOCK') -or -not $shared.HostsEvent.Wait(60000)) { return 1 }
+::PSHOST             if (-not $jobs.ContainsKey('HOSTS_BLOCK')) { return (& $sbHosts $v['HOSTS'] $env:WINOPT_BACKUP_DIR) }
+::PSHOST             if (-not $shared.HostsEvent.Wait(60000)) { return 1 }
 ::PSHOST             return [int]$shared.HostsRc
 ::PSHOST         }
 ::PSHOST         'SERVICES' {
@@ -7830,7 +7764,7 @@ exit /b 0
 ::PSHOST             if ($lines.Count) { [IO.File]::WriteAllLines($outFile, $lines, [Text.Encoding]::ASCII) }
 ::PSHOST             if ($fa -gt 0) { return 1 }; return 0
 ::PSHOST         }
-::PSHOST         'CAPTURE_RUNAS' {
+::PSHOST         { $_ -in 'CAPTURE_RUNAS','RESTORE_RUNAS' } {
 ::PSHOST             $ErrorActionPreference = 'Stop'; $tmp = $null
 ::PSHOST             $rows = @(@('*\shell\runas', $env:WINOPT_RUNAS_BACKUP), @('Directory\shell\runas', $env:WINOPT_DIR_RUNAS_BACKUP))
 ::PSHOST             $proof = $env:WINOPT_RUNAS_BACKUP + '.capture.json'
@@ -7875,6 +7809,45 @@ exit /b 0
 ::PSHOST                     if ([IO.File]::Exists($proof)) { [IO.File]::Replace($t, $proof, [NullString]::Value) } else { Move-Item -LiteralPath $t -Destination $proof -ErrorAction Stop }
 ::PSHOST                 } finally { if (Test-Path -LiteralPath $t) { Remove-Item -LiteralPath $t -Force -ErrorAction SilentlyContinue } }
 ::PSHOST             }
+::PSHOST             function Import-Verb($file) {
+::PSHOST                 $ErrorActionPreference = 'Continue'
+::PSHOST                 & reg.exe import $file *> $null
+::PSHOST                 return $LASTEXITCODE
+::PSHOST             }
+::PSHOST             if ($action -eq 'RESTORE_RUNAS') {
+::PSHOST                 try {
+::PSHOST                     $j = ReadProof
+::PSHOST                     if (-not $j) {
+::PSHOST                         foreach ($row in $rows) { if ((Test-Path -LiteralPath $row[1]) -or (Test-Path -LiteralPath ($row[1] + '.absent'))) { throw 'Unproven legacy capture retained' } }
+::PSHOST                         return 2
+::PSHOST                     }
+::PSHOST                     if ($j.phase -eq 'capturing') { throw 'Incomplete capture' }
+::PSHOST                     if ($j.phase -eq 'captured') {
+::PSHOST                         foreach ($e in $j.entries) { $null = Check $e $false }
+::PSHOST                         foreach ($e in $j.entries) {
+::PSHOST                             $k = $e.key; $p = $e.path
+::PSHOST                             if ($e.kind -eq 'file' -and (Import-Verb $p) -ne 0) { throw 'Import refused' }
+::PSHOST                             [Microsoft.Win32.Registry]::ClassesRoot.DeleteSubKeyTree($k, $false)
+::PSHOST                             $key = [Microsoft.Win32.Registry]::ClassesRoot.OpenSubKey($k)
+::PSHOST                             if ($key) { $key.Dispose(); throw 'Delete not verified' }
+::PSHOST                             if ($e.kind -eq 'file') {
+::PSHOST                                 if ((Import-Verb $p) -ne 0) { throw 'Restore failed' }
+::PSHOST                                 $tmp = $p + '.verify-' + [guid]::NewGuid().ToString('N')
+::PSHOST                                 & reg.exe export ('HKCR\' + $k) $tmp /y *> $null
+::PSHOST                                 if ($LASTEXITCODE -ne 0) { throw 'Readback failed' }
+::PSHOST                                 $expected = [IO.File]::ReadAllText($p).Replace([string][char]13, '').TrimEnd()
+::PSHOST                                 $actual = [IO.File]::ReadAllText($tmp).Replace([string][char]13, '').TrimEnd()
+::PSHOST                                 if (-not [string]::Equals($expected, $actual, [StringComparison]::Ordinal)) { throw 'Restore mismatch' }
+::PSHOST                                 Remove-Item -LiteralPath $tmp -Force; $tmp = $null
+::PSHOST                             }
+::PSHOST                         }
+::PSHOST                         $j.phase = 'restored'; Save $j
+::PSHOST                     }
+::PSHOST                     foreach ($e in $j.entries) { $p = Check $e $true; if ($p) { Remove-Item -LiteralPath $p -Force -ErrorAction Stop } }
+::PSHOST                     Remove-Item -LiteralPath $proof -Force -ErrorAction Stop
+::PSHOST                     return 0
+::PSHOST                 } catch { return 1 } finally { if ($tmp) { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue } }
+::PSHOST             }
 ::PSHOST             try {
 ::PSHOST                 foreach ($row in $rows) { if ([string]::IsNullOrWhiteSpace($row[1])) { throw 'Backup path missing' } }
 ::PSHOST                 $j = ReadProof
@@ -7910,42 +7883,8 @@ exit /b 0
 ::PSHOST         }
 ::PSHOST         'RESV_STORAGE' { return (& $sbResvStorage) }
 ::PSHOST         'MEM_PROFILE' { return (& $sbMemProfile $v['PROFIL_POWER'] $env:WINOPT_FTH_BACKUP $v['RAM_GB']) }
-::PSHOST         'MSI_PROFILE' {
-::PSHOST             $ErrorActionPreference = 'Stop'
-::PSHOST             try {
-::PSHOST                 $class = $v['ARG1']; $gaming = ($v['ARG2'] -eq '0')
-::PSHOST                 $pdir = Join-Path $env:ProgramData 'WindowsOptimizer'
-::PSHOST                 $file = Join-Path $pdir ('msi_' + $class + '_baseline.clixml')
-::PSHOST                 $devices = @(Get-PnpDevice -Class $class -ErrorAction Stop)
-::PSHOST                 if ($gaming) {
-::PSHOST                     New-Item -ItemType Directory -Path $pdir -Force | Out-Null
-::PSHOST                     $items = if (Test-Path -LiteralPath $file) { @(Import-Clixml -LiteralPath $file) } else { @() }
-::PSHOST                     $known = @{}; foreach ($item in $items) { $known[[string]$item.Path] = $true }
-::PSHOST                     foreach ($d in $devices) {
-::PSHOST                         $p = 'HKLM:\SYSTEM\CurrentControlSet\Enum\' + $d.InstanceId + '\Device Parameters\Interrupt Management\MessageSignaledInterruptProperties'
-::PSHOST                         if (-not (Test-Path -LiteralPath $p) -or $known.ContainsKey($p)) { continue }
-::PSHOST                         $k = Get-Item -LiteralPath $p; $present = $k.GetValueNames() -contains 'MSISupported'
-::PSHOST                         $items += [pscustomobject]@{Path=$p;Present=$present;Kind=if($present){[string]$k.GetValueKind('MSISupported')}else{$null};Value=if($present){$k.GetValue('MSISupported',$null,[Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)}else{$null}}
-::PSHOST                         $known[$p] = $true
-::PSHOST                     }
-::PSHOST                     $items | Export-Clixml -LiteralPath $file -Force
-::PSHOST                     foreach ($d in $devices) {
-::PSHOST                         $p = 'HKLM:\SYSTEM\CurrentControlSet\Enum\' + $d.InstanceId + '\Device Parameters\Interrupt Management\MessageSignaledInterruptProperties'
-::PSHOST                         if (Test-Path -LiteralPath $p) { New-ItemProperty -LiteralPath $p -Name MSISupported -PropertyType DWord -Value 1 -Force | Out-Null }
-::PSHOST                     }
-::PSHOST                     return 0
-::PSHOST                 }
-::PSHOST                 if (-not (Test-Path -LiteralPath $file)) { return 0 }
-::PSHOST                 $items = @(Import-Clixml -LiteralPath $file)
-::PSHOST                 foreach ($item in $items) {
-::PSHOST                     if (-not (Test-Path -LiteralPath $item.Path)) { continue }
-::PSHOST                     if ($item.Present) { New-ItemProperty -LiteralPath $item.Path -Name MSISupported -PropertyType ([string]$item.Kind) -Value $item.Value -Force | Out-Null }
-::PSHOST                     else { Remove-ItemProperty -LiteralPath $item.Path -Name MSISupported -ErrorAction SilentlyContinue }
-::PSHOST                 }
-::PSHOST                 Remove-Item -LiteralPath $file -Force
-::PSHOST                 return 0
-::PSHOST             } catch { return 1 }
-::PSHOST         }
+::PSHOST         'MSI_PROFILE' { return (& $sbMsi $v['ARG1'] $v['ARG2']) }
+::PSHOST         'SELF_BACKUP' { return (& $sbBackup $env:WINOPT_BACKUP_DIR $env:WINOPT_SELF_BACKUP_SOURCE) }
 ::PSHOST         'WAIT_PID' {
 ::PSHOST             try {
 ::PSHOST                 $p = Get-Process -Id ([int]$v['AIO_RUNTIME_PID']) -ErrorAction SilentlyContinue
@@ -8175,7 +8114,7 @@ exit /b 0
 ::PSHOST             return (& $script:tcpCompiled $v['PROFIL_POWER'] $v['PROFIL_USAGE'] $v['IS_NORMAL_ECO_LAPTOP'] ($v['ARG1'] -eq 'RESTORE'))
 ::PSHOST         }
 ::PSHOST         'POWERCFG_ACDC' {
-::PSHOST             if (-not ('WinOptNative' -as [type])) { return 1 }
+::PSHOST             if (-not (Test-Native)) { return 1 }
 ::PSHOST             try {
 ::PSHOST                 $sgStr = $v['ARG1']; $stStr = $v['ARG2']; $valStr = $v['ARG3']
 ::PSHOST                 if ($sgStr -eq 'SUB_PROCESSOR') { $sgStr = '54533251-82be-4824-96c1-47b60b740d00' }
@@ -8292,7 +8231,7 @@ exit /b 0
 ::PSHOST             }
 ::PSHOST             $rc = 0
 ::PSHOST             try {
-::PSHOST                 if (-not ('WinOptNative' -as [type])) { return 1 }
+::PSHOST                 if (-not (Test-Native)) { return 1 }
 ::PSHOST                 $g = [Guid]::Empty
 ::PSHOST                 if ([WinOptNative]::PowerSetUserConfiguredACPowerMode([ref]$g) -ne 0) { $rc = 1 }
 ::PSHOST                 if ([WinOptNative]::PowerSetUserConfiguredDCPowerMode([ref]$g) -ne 0) { $rc = 1 }
@@ -8306,7 +8245,7 @@ exit /b 0
 ::PSHOST             return 0
 ::PSHOST         }
 ::PSHOST         'UI_ANIMATIONS' {
-::PSHOST             if (-not ('WinOptNative' -as [type])) { return 1 }
+::PSHOST             if (-not (Test-Native)) { return 1 }
 ::PSHOST             $f = 0; $val = [IntPtr][int]$v['ARG1']
 ::PSHOST             foreach ($a in 0x1003,0x1005,0x1007,0x1013,0x1015,0x1017,0x1043) {
 ::PSHOST                 if (-not [WinOptNative]::SystemParametersInfo($a, 0, $val, 3)) { $f = 1 }
@@ -8417,43 +8356,7 @@ exit /b 0
 ::PSHOST             }).AddArgument($env:WINOPT_SELF_BACKUP_SOURCE)
 ::PSHOST         }
 ::PSHOST         'MSI_PROFILE' {
-::PSHOST             [void]$ps.AddScript({
-::PSHOST                 param($class, $usage)
-::PSHOST                 $ErrorActionPreference = 'Stop'
-::PSHOST                 try {
-::PSHOST                     $gaming = ($usage -eq '0')
-::PSHOST                     $pdir = Join-Path $env:ProgramData 'WindowsOptimizer'
-::PSHOST                     $file = Join-Path $pdir ('msi_' + $class + '_baseline.clixml')
-::PSHOST                     $devices = @(Get-PnpDevice -Class $class -ErrorAction Stop)
-::PSHOST                     if ($gaming) {
-::PSHOST                         New-Item -ItemType Directory -Path $pdir -Force | Out-Null
-::PSHOST                         $items = if (Test-Path -LiteralPath $file) { @(Import-Clixml -LiteralPath $file) } else { @() }
-::PSHOST                         $known = @{}; foreach ($item in $items) { $known[[string]$item.Path] = $true }
-::PSHOST                         foreach ($d in $devices) {
-::PSHOST                             $p = 'HKLM:\SYSTEM\CurrentControlSet\Enum\' + $d.InstanceId + '\Device Parameters\Interrupt Management\MessageSignaledInterruptProperties'
-::PSHOST                             if (-not (Test-Path -LiteralPath $p) -or $known.ContainsKey($p)) { continue }
-::PSHOST                             $k = Get-Item -LiteralPath $p; $present = $k.GetValueNames() -contains 'MSISupported'
-::PSHOST                             $items += [pscustomobject]@{Path=$p;Present=$present;Kind=if($present){[string]$k.GetValueKind('MSISupported')}else{$null};Value=if($present){$k.GetValue('MSISupported',$null,[Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)}else{$null}}
-::PSHOST                             $known[$p] = $true
-::PSHOST                         }
-::PSHOST                         $items | Export-Clixml -LiteralPath $file -Force
-::PSHOST                         foreach ($d in $devices) {
-::PSHOST                             $p = 'HKLM:\SYSTEM\CurrentControlSet\Enum\' + $d.InstanceId + '\Device Parameters\Interrupt Management\MessageSignaledInterruptProperties'
-::PSHOST                             if (Test-Path -LiteralPath $p) { New-ItemProperty -LiteralPath $p -Name MSISupported -PropertyType DWord -Value 1 -Force | Out-Null }
-::PSHOST                         }
-::PSHOST                         return 0
-::PSHOST                     }
-::PSHOST                     if (-not (Test-Path -LiteralPath $file)) { return 0 }
-::PSHOST                     $items = @(Import-Clixml -LiteralPath $file)
-::PSHOST                     foreach ($item in $items) {
-::PSHOST                         if (-not (Test-Path -LiteralPath $item.Path)) { continue }
-::PSHOST                         if ($item.Present) { New-ItemProperty -LiteralPath $item.Path -Name MSISupported -PropertyType ([string]$item.Kind) -Value $item.Value -Force | Out-Null }
-::PSHOST                         else { Remove-ItemProperty -LiteralPath $item.Path -Name MSISupported -ErrorAction SilentlyContinue }
-::PSHOST                     }
-::PSHOST                     Remove-Item -LiteralPath $file -Force
-::PSHOST                     return 0
-::PSHOST                 } catch { return 1 }
-::PSHOST             }).AddArgument($v['ARG1']).AddArgument($v['ARG2'])
+::PSHOST             [void]$ps.AddScript($sbMsi.ToString()).AddArgument($v['ARG1']).AddArgument($v['ARG2'])
 ::PSHOST         }
 ::PSHOST         'AIO_HOSTS' {
 ::PSHOST             $shared.HostsEvent.Reset(); $shared.HostsRc = 1
@@ -8475,18 +8378,7 @@ exit /b 0
 ::PSHOST     return 0
 ::PSHOST }
 ::PSHOST 
-::PSHOST $cur = New-Object IO.Pipes.NamedPipeServerStream($pipeName, [IO.Pipes.PipeDirection]::Out, 4)
-::PSHOST [IO.File]::WriteAllText($readyFile, '1', [Text.Encoding]::ASCII)
-::PSHOST $jNat = [powershell]::Create(); $jNat.RunspacePool = $pool
-::PSHOST [void]$jNat.AddScript({
-::PSHOST     if (-not ('WinOptNative' -as [type])) {
-::PSHOST         Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class WinOptNative { [DllImport("powrprof.dll")] public static extern uint PowerGetActiveScheme(IntPtr UserRootPowerKey, out IntPtr ActivePolicyGuid); [DllImport("powrprof.dll")] public static extern uint PowerWriteACValueIndex(IntPtr RootPowerKey, ref Guid SchemeGuid, ref Guid SubGroupOfPowerSettingsGuid, ref Guid PowerSettingGuid, uint AcValueIndex); [DllImport("powrprof.dll")] public static extern uint PowerWriteDCValueIndex(IntPtr RootPowerKey, ref Guid SchemeGuid, ref Guid SubGroupOfPowerSettingsGuid, ref Guid PowerSettingGuid, uint DcValueIndex); [DllImport("powrprof.dll")] public static extern uint PowerSetUserConfiguredACPowerMode(ref Guid g); [DllImport("powrprof.dll")] public static extern uint PowerSetUserConfiguredDCPowerMode(ref Guid g); [DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint a, uint b, IntPtr c, uint d); [DllImport("kernel32.dll")] public static extern IntPtr LocalFree(IntPtr hMem); }' -ErrorAction SilentlyContinue
-::PSHOST     }
-::PSHOST })
-::PSHOST [void]$jNat.BeginInvoke()
-::PSHOST while ($true) {
-::PSHOST     $cur.WaitForConnection()
-::PSHOST     $next = New-Object IO.Pipes.NamedPipeServerStream($pipeName, [IO.Pipes.PipeDirection]::Out, 4)
+::PSHOST function Read-Request {
 ::PSHOST     $v = @{}
 ::PSHOST     if ([IO.File]::Exists($reqFile)) {
 ::PSHOST         foreach ($line in [IO.File]::ReadAllLines($reqFile, [Console]::OutputEncoding)) {
@@ -8494,6 +8386,23 @@ exit /b 0
 ::PSHOST             if ($eq -gt 0) { $v[$line.Substring(0, $eq)] = $line.Substring($eq + 1) }
 ::PSHOST         }
 ::PSHOST     }
+::PSHOST     return $v
+::PSHOST }
+::PSHOST 
+::PSHOST if ($env:WINOPT_PS_ONCE) {
+::PSHOST     try { $v = Read-Request; $rc = [int]@(Invoke-Action $v['ACTION'] $v)[-1] } catch { $rc = 1 }
+::PSHOST     exit $rc
+::PSHOST }
+::PSHOST 
+::PSHOST $cur = New-Object IO.Pipes.NamedPipeServerStream($pipeName, [IO.Pipes.PipeDirection]::Out, 4)
+::PSHOST [IO.File]::WriteAllText($readyFile, '1', [Text.Encoding]::ASCII)
+::PSHOST $jNat = [powershell]::Create(); $jNat.RunspacePool = $pool
+::PSHOST [void]$jNat.AddScript($sbNative.ToString())
+::PSHOST $hNat = $jNat.BeginInvoke()
+::PSHOST while ($true) {
+::PSHOST     $cur.WaitForConnection()
+::PSHOST     $next = New-Object IO.Pipes.NamedPipeServerStream($pipeName, [IO.Pipes.PipeDirection]::Out, 4)
+::PSHOST     $v = Read-Request
 ::PSHOST     $op = $v['OP']; $rc = 0
 ::PSHOST     if ($op -eq 'QUIT') {
 ::PSHOST         $sw = New-Object IO.StreamWriter($cur, [Text.Encoding]::ASCII, 1024, $true)

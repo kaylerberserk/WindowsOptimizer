@@ -12,6 +12,7 @@ on:
       - '.gitattributes'
       - '.github/workflows/batch-check.yml'
       - '.github/*.py'
+      - '.github/*.ps1'
       - '.github/*.json'
       - 'Tools/NVIDIA Inspector/Kaylers_profile.nip'
 
@@ -40,12 +41,6 @@ jobs:
         run: python3 .github/registry-audit.py --base "$(git merge-base "$BASE_SHA" HEAD)"
       - run: python3 .github/check-batch.py "All in One.cmd"
       - run: python3 -B -m unittest discover -s .github -p 'test_*.py' -v
-      - name: Parse launcher.ps1
-        shell: pwsh
-        run: |
-          $e = $null
-          [void][System.Management.Automation.Language.Parser]::ParseFile("launcher.ps1", [ref]$null, [ref]$e)
-          if ($e) { $e; exit 1 }
   windows-verify:
     if: github.event_name != 'pull_request' || (!github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: windows-latest
@@ -54,9 +49,15 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          sparse-checkout: launcher.ps1
+          sparse-checkout: |
+            /launcher.ps1
+            /All in One.cmd
+            /.github/check-powershell.ps1
           sparse-checkout-cone-mode: false
           persist-credentials: false
+      - name: Parse every embedded PowerShell payload with Windows PowerShell 5.1
+        shell: powershell
+        run: .\.github\check-powershell.ps1
       - name: Verify launcher.ps1 against exact commit
         shell: powershell
         env:

@@ -124,6 +124,33 @@ def check_structure(lines):
     return problems
 
 
+def check_engine(lines):
+    """Batch and embedded PowerShell engine must agree: an unknown action or a variable never sent fails without a message."""
+    calls, sent, actions, read = {}, {"OP", "ACTION", "JOB"}, {"PS_CALL": set(), "PS_ASYNC": set()}, {}
+    table = None
+    for n, line in enumerate(lines, 1):
+        if line.startswith("::PSHOST "):
+            code = line[9:]
+            if code.startswith("function "):
+                table = {"Invoke-Action": "PS_CALL", "Start-AsyncJob": "PS_ASYNC"}.get(re.split(r"[ (]", code)[1])
+            case = re.match(r" {8}(?:\{ \$_ -in )?((?:'[A-Z_]+',?)+)(?: \})? \{", code)
+            if table and case:
+                actions[table].update(re.findall(r"[A-Z_]+", case.group(1)))
+            for name in re.findall(r"\$v\['(\w+)'\]", code):
+                read.setdefault(name, n)
+        elif not COMMENT.match(line):
+            call = re.search(r"call :(PS_CALL|PS_ASYNC \w+|PS_AWAIT \w+) ([A-Z_]+)", line)
+            if call:
+                calls.setdefault((call.group(1).split()[0], call.group(2)), n)
+            sent.update(re.findall(r"^\s*echo ([A-Z_]\w*)=!", line))
+    problems = [f"L{n}: {verb} action {name} does not exist in ::PSHOST"
+                for (verb, name), n in calls.items() if name not in actions["PS_ASYNC" if verb == "PS_ASYNC" else "PS_CALL"]]
+    problems += [f"L{n}: ::PSHOST reads {name}, which :PS_REQUEST never sends" for name, n in read.items() if name not in sent]
+    called = {name for _, name in calls}
+    problems += [f"::PSHOST action {name} is never called" for name in sorted((actions["PS_CALL"] | actions["PS_ASYNC"]) - called)]
+    return len(calls), problems
+
+
 def main(path):
     try:
         data = Path(path).read_bytes()
@@ -137,13 +164,15 @@ def main(path):
     lines = data.decode("ascii").split("\r\n")
     count, problems = check_labels(lines)
     struct_problems = check_structure(lines)
-    all_problems = problems + struct_problems
+    calls, engine_problems = check_engine(lines)
+    all_problems = problems + struct_problems + engine_problems
     for problem in all_problems:
         print(f"[FAIL] {problem}")
     if all_problems:
         return 1
     print(f"[OK] labels: {count} unique, every goto/call target exists, every label reachable")
     print("[OK] structure: paren depth 0, no orphan ')', no label/unsafe echo in block")
+    print(f"[OK] engine: {calls} PowerShell calls, every action and variable known to both sides")
     return 0
 
 
