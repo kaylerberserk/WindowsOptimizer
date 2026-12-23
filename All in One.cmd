@@ -497,6 +497,7 @@ if "%HAS_INTERNET%"=="pending" (
 echo.
 echo %STYLE_BOLD%%COLOR_BLUE%--- OPTIMISATION DU PC ---%COLOR_RESET%
 echo %COLOR_YELLOW%[O]%COLOR_RESET% %STYLE_BOLD%%COLOR_GREEN%Tout optimiser - questions puis recapitulatif%COLOR_RESET%
+echo %COLOR_YELLOW%[V]%COLOR_RESET% %STYLE_BOLD%%COLOR_GREEN%Verifier mon PC et corriger%COLOR_RESET%
 echo.
 echo %STYLE_BOLD%%COLOR_BLUE%--- OPTIMISATIONS PAR SECTION - AVANCE ---%COLOR_RESET%
 echo %COLOR_YELLOW%[1]%COLOR_RESET% %COLOR_GREEN%Optimisations Systeme%COLOR_RESET%    %COLOR_YELLOW%[2]%COLOR_RESET% %COLOR_GREEN%Optimisations Memoire%COLOR_RESET%
@@ -514,8 +515,9 @@ echo %COLOR_YELLOW%[W]%COLOR_RESET% %COLOR_MAGENTA%Activation Windows et Office 
 echo %COLOR_YELLOW%[T]%COLOR_RESET% %COLOR_MAGENTA%WinUtil, utilitaire Windows de Chris Titus Tech%COLOR_RESET%
 echo %COLOR_YELLOW%[Q]%COLOR_RESET% %STYLE_BOLD%%COLOR_RED%Quitter le script%COLOR_RESET%
 echo.
-call :AZCHOICE 12345678ONRGWTQ "%STYLE_BOLD%%COLOR_YELLOW%Choisissez une option [1-8, O, N, R, G, W, T, Q] : %COLOR_RESET%"
+call :AZCHOICE 12345678ONRGWTQV "%STYLE_BOLD%%COLOR_YELLOW%Choisissez une option [1-8, O, N, R, G, W, T, Q, V] : %COLOR_RESET%"
 
+if !errorlevel! EQU 16 goto :VERIFIER_PC
 if !errorlevel! EQU 15 goto :END_SCRIPT
 if !errorlevel! EQU 14 goto :OUTIL_CHRIS_TITUS
 if !errorlevel! EQU 13 goto :OUTIL_ACTIVATION
@@ -542,6 +544,7 @@ if !errorlevel! NEQ 0 goto :MENU_PRINCIPAL
 call :CHOISIR_PROFILS "CONFIGURATION PROFILS : PERIPHERIQUES" "USAGE"
 if !errorlevel! NEQ 0 goto :MENU_PRINCIPAL
 call :OPTIMISATIONS_PERIPHERIQUES
+call :SUIVI_PROFIL suivi
 goto :MENU_PRINCIPAL
 
 :DO_RESEAU
@@ -550,6 +553,7 @@ if !errorlevel! NEQ 0 goto :MENU_PRINCIPAL
 call :CHOISIR_PROFILS "CONFIGURATION PROFILS : RESEAU" "BOTH"
 if !errorlevel! NEQ 0 goto :MENU_PRINCIPAL
 call :OPTIMISATIONS_RESEAU
+call :SUIVI_PROFIL suivi
 goto :MENU_PRINCIPAL
 
 :DO_GPU
@@ -558,6 +562,7 @@ if !errorlevel! NEQ 0 goto :MENU_PRINCIPAL
 call :CHOISIR_PROFILS "CONFIGURATION PROFILS : GPU" "USAGE"
 if !errorlevel! NEQ 0 goto :MENU_PRINCIPAL
 call :OPTIMISATIONS_GPU
+call :SUIVI_PROFIL suivi
 goto :MENU_PRINCIPAL
 
 :DO_DISQUES
@@ -566,6 +571,7 @@ if !errorlevel! NEQ 0 goto :MENU_PRINCIPAL
 call :CHOISIR_PROFILS "CONFIGURATION PROFILS : DISQUES" "USAGE"
 if !errorlevel! NEQ 0 goto :MENU_PRINCIPAL
 call :OPTIMISATIONS_DISQUES
+call :SUIVI_PROFIL suivi
 goto :MENU_PRINCIPAL
 
 :DO_MEMOIRE
@@ -574,6 +580,7 @@ if !errorlevel! NEQ 0 goto :MENU_PRINCIPAL
 call :CHOISIR_PROFILS "CONFIGURATION PROFILS : MEMOIRE" "BOTH"
 if !errorlevel! NEQ 0 goto :MENU_PRINCIPAL
 call :OPTIMISATIONS_MEMOIRE
+call :SUIVI_PROFIL suivi
 goto :MENU_PRINCIPAL
 
 :DO_SYSTEME
@@ -582,6 +589,7 @@ if !errorlevel! NEQ 0 goto :MENU_PRINCIPAL
 call :CHOISIR_PROFILS "CONFIGURATION PROFILS : SYSTEME" "USAGE"
 if !errorlevel! NEQ 0 goto :MENU_PRINCIPAL
 call :OPTIMISATIONS_SYSTEME
+call :SUIVI_PROFIL suivi
 goto :MENU_PRINCIPAL
 
 :MENU_GESTION_WINDOWS
@@ -762,11 +770,11 @@ echo     Ce sont des corrections ciblees, pas la restauration de leur etat initi
 echo %COLOR_YELLOW%[3]%COLOR_RESET% %COLOR_GREEN%Restaurer les protections noyau et les anciennes analyses Defender%COLOR_RESET%
 echo %COLOR_YELLOW%[4]%COLOR_RESET% %COLOR_GREEN%Reactiver Defender et SmartScreen - action distincte de la restauration%COLOR_RESET%
 echo %COLOR_YELLOW%[5]%COLOR_RESET% %COLOR_GREEN%Reactiver UAC - redemarrage requis%COLOR_RESET%
-echo %COLOR_YELLOW%[H]%COLOR_RESET% %COLOR_GREEN%Anciennes versions : diagnostic et nettoyage%COLOR_RESET%
+echo %COLOR_YELLOW%[H]%COLOR_RESET% %COLOR_GREEN%Verifier mon PC et corriger les restes des anciennes versions%COLOR_RESET%
 echo %COLOR_YELLOW%[6]%COLOR_RESET% %COLOR_GREEN%Retirer l'exclusion Defender du fichier hosts%COLOR_RESET%
 call :SUBMENU_CHOICE "Gestion Windows" "Recuperation [1-6, H, M] : " 123456HM
 if !errorlevel! EQU 8 goto :MENU_GESTION_WINDOWS
-if !errorlevel! EQU 7 goto :RECUPERATION_HISTORIQUE
+if !errorlevel! EQU 7 goto :VERIFIER_PC
 if !errorlevel! EQU 6 goto :RECUPERATION_HOSTS
 if !errorlevel! EQU 5 goto :RECUPERATION_UAC
 if !errorlevel! EQU 4 goto :RECUPERATION_DEFENDER
@@ -781,42 +789,73 @@ if !errorlevel! NEQ 0 echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% Restaurati
 pause
 goto :MENU_RECUPERATION
 
-:COUNT_HISTORY
-call :PS_CALL COUNT_HISTORY
+:SUIVI_PROFIL
+set "WINOPT_PS_ARG1=%~1"
+call :PS_CALL SUIVI_PROFIL
 exit /b !errorlevel!
 
-:RECUPERATION_HISTORIQUE
-call :SCREEN_HEADER " ANCIENNES VERSIONS : DIAGNOSTIC ET NETTOYAGE"
-echo Cherche les valeurs utilisees par d'anciennes versions dans le registre,
-echo les cartes reseau, TCP/IP, l'energie, le BCD et le profil NVIDIA.
-echo Une correspondance peut etre personnelle. Verifiez la liste avant de confirmer.
-echo Les changements machine concernent tous les comptes. En cas de doute, choisissez [4].
-echo %COLOR_YELLOW%[1]%COLOR_RESET% %COLOR_GREEN%Diagnostic sans changer les reglages%COLOR_RESET%
-echo %COLOR_YELLOW%[2]%COLOR_RESET% %COLOR_GREEN%Nettoyer les restes techniques%COLOR_RESET%
-echo %COLOR_YELLOW%[3]%COLOR_RESET% %COLOR_GREEN%Inclure les preferences dans le nettoyage%COLOR_RESET%
-echo %COLOR_YELLOW%[4]%COLOR_RESET% %COLOR_GREEN%Choisir valeur par valeur%COLOR_RESET%
-echo %COLOR_YELLOW%[5]%COLOR_RESET% %COLOR_GREEN%Annuler le dernier nettoyage%COLOR_RESET%
-call :SUBMENU_CHOICE "Recuperation" "Anciennes versions [1-5, M] : " 12345M
-set "WINOPT_HISTORY_CHOICE=!errorlevel!"
-if !WINOPT_HISTORY_CHOICE! LSS 1 goto :MENU_RECUPERATION
-if !WINOPT_HISTORY_CHOICE! GEQ 6 goto :MENU_RECUPERATION
-for /f "tokens=%WINOPT_HISTORY_CHOICE%" %%A in ("audit clean all one restore") do set "WINOPT_HISTORY_MODE=%%A"
-set "WINOPT_HISTORY_COUNT="
-set "WINOPT_HISTORY_CHOICE="
-set "WINOPT_HISTORY_NV="
+:VERIFIER_PC
+call :SCREEN_HEADER " VERIFIER MON PC ET CORRIGER"
+echo Analyse en cours. Rien n'est modifie sans votre accord.
+echo.
+set "WINOPT_HISTORY_MODE=bilan"
+call :EXECUTER_HISTORIQUE
+set "VERIF_RC=!errorlevel!"
+if !VERIF_RC! LSS 100 set "VERIF_RC=101"
+set /a "VERIF_RC-=100"
+set /a "VERIF_RESTES=VERIF_RC&1"
+set /a "VERIF_ECARTS=(VERIF_RC>>1)&1"
+set /a "VERIF_USAGE=(VERIF_RC>>2)&1"
+set /a "VERIF_ENERGIE=(VERIF_RC>>3)&1"
+echo.
+echo %COLOR_YELLOW%[1]%COLOR_RESET% %STYLE_BOLD%%COLOR_GREEN%Corriger ce qui doit l'etre - conseille%COLOR_RESET%
+echo %COLOR_YELLOW%[2]%COLOR_RESET% %COLOR_GREEN%Corriger aussi les anciennes preferences%COLOR_RESET%
+echo %COLOR_YELLOW%[3]%COLOR_RESET% %COLOR_GREEN%Choisir valeur par valeur%COLOR_RESET%
+echo %COLOR_YELLOW%[4]%COLOR_RESET% %COLOR_GREEN%Annuler la derniere correction%COLOR_RESET%
+echo %COLOR_YELLOW%[5]%COLOR_RESET% %COLOR_GREEN%Voir tous les details, NVIDIA compris%COLOR_RESET%
+call :SUBMENU_CHOICE "principal" "Verifier mon PC [1-5, M] : " 12345M
+set "VERIF_CHOIX=!errorlevel!"
+if !VERIF_CHOIX! LSS 1 goto :MENU_PRINCIPAL
+if !VERIF_CHOIX! GEQ 6 goto :MENU_PRINCIPAL
+echo.
+if not "!VERIF_CHOIX!"=="1" goto :VERIFIER_PC_ACTION
+if "!VERIF_RESTES!!VERIF_ECARTS!"=="00" (
+    echo %COLOR_GREEN%[OK]%COLOR_RESET% Rien a corriger.
+    pause
+    goto :VERIFIER_PC
+)
+if "!VERIF_RESTES!"=="0" goto :VERIFIER_PC_PROFIL
+:VERIFIER_PC_ACTION
+for /f "tokens=%VERIF_CHOIX%" %%A in ("clean all one restore audit") do set "WINOPT_HISTORY_MODE=%%A"
+if not "!WINOPT_HISTORY_MODE!"=="audit" goto :VERIFIER_PC_LANCER
 for /f "tokens=*" %%K in ('%WINOPT_QUERY_GPU_CLASS%') do reg query "%%K" /v ProviderName 2>nul | findstr /i "NVIDIA" >nul 2>&1 && set "WINOPT_HISTORY_NV=1"
-if not "!WINOPT_HISTORY_MODE!"=="audit" set "WINOPT_HISTORY_NV="
 if defined WINOPT_HISTORY_NV call :PREPARER_NPI ""
-setlocal DisableDelayedExpansion
-set "WINOPT_HISTORY_SOURCE=%~f0"
-powershell -NoProfile -Command "$ErrorActionPreference='Stop';try{$c=@([IO.File]::ReadAllLines($env:WINOPT_HISTORY_SOURCE)|Where-Object{$_.StartsWith('::HISTPS ')}|ForEach-Object{$_.Substring(9)});if($c[-1] -notlike 'Write-Host *Correspondances*'){throw 'Inventaire incomplet'};& ([scriptblock]::Create($c-join[Environment]::NewLine))}catch{Write-Host ('[ERREUR] '+$_.Exception.Message);exit 1}"
-if errorlevel 1 echo [ERREUR] Operation interrompue. Les sauvegardes deja creees sont conservees.
-endlocal
+:VERIFIER_PC_LANCER
+call :EXECUTER_HISTORIQUE
 if defined WINOPT_HISTORY_NV call :NETTOYER_NPI
 set "WINOPT_HISTORY_NV="
-set "WINOPT_HISTORY_MODE="
-pause
-goto :RECUPERATION_HISTORIQUE
+if not "!VERIF_CHOIX!!VERIF_ECARTS!"=="11" (
+    pause
+    goto :VERIFIER_PC
+)
+:VERIFIER_PC_PROFIL
+echo.
+echo Des reglages de votre profil ont change. Le reappliquer les remet en place.
+echo Defender, UAC, protections, animations et IA ne seront pas modifies.
+call :ASK_CONFIRM "%STYLE_BOLD%%COLOR_YELLOW%Reappliquer mon profil ? [O/N] : %COLOR_RESET%"
+if !errorlevel! NEQ 0 goto :VERIFIER_PC
+set "PROFIL_USAGE=!VERIF_USAGE!"
+set "PROFIL_POWER=!VERIF_ENERGIE!"
+call :INIT_PROFILS
+call :AIO_CHOIX_NEUTRES
+goto :TOUT_OPTIMISER_RECAPITULATIF
+
+:EXECUTER_HISTORIQUE
+setlocal DisableDelayedExpansion
+powershell -NoProfile -Command "$ErrorActionPreference='Stop';try{$c=@([IO.File]::ReadAllLines($env:WINOPT_SELF_BACKUP_SOURCE)|Where-Object{$_.StartsWith('::HISTPS ')}|ForEach-Object{$_.Substring(9)});if($c[-1] -cne 'exit $bilan.Code'){throw 'Inventaire incomplet'};& ([scriptblock]::Create($c-join[Environment]::NewLine))}catch{Write-Host ('[ERREUR] '+$_.Exception.Message);exit 1}"
+set "HISTORY_RC=%errorlevel%"
+if "%HISTORY_RC%"=="1" echo [ERREUR] Operation interrompue. Les sauvegardes deja creees sont conservees.
+endlocal & set "WINOPT_HISTORY_MODE=" & exit /b %HISTORY_RC%
 
 ::HISTPS $ErrorActionPreference='Stop'
 ::HISTPS $rows=@(
@@ -907,10 +946,10 @@ goto :RECUPERATION_HISTORIQUE
 ::HISTPS 'R|HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\MsMpEng.exe\PerfOptions|CpuPriorityClass|1|absent'
 ::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\*|LOWLATENCY|1|absent'
 ::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\*|Node3DLowLatency|1|absent'
-::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\*|PerfLevelSrc|8738,2222|absent'
-::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\*|PowerMizerEnable|0,1|absent'
-::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\*|PowerMizerLevel|1|absent'
-::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\*|PowerMizerLevelAC|1|absent'
+::HISTPS 'D|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\*|PerfLevelSrc|8738,2222|absent'
+::HISTPS 'D|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\*|PowerMizerEnable|0,1|absent'
+::HISTPS 'D|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\*|PowerMizerLevel|1|absent'
+::HISTPS 'D|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\*|PowerMizerLevelAC|1|absent'
 ::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control|CoalescingTimerInterval|0|absent'
 ::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Power\ModernSleep|CoalescingTimerInterval|0|absent'
 ::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Session Manager|CoalescingTimerInterval|0|absent'
@@ -981,6 +1020,55 @@ goto :RECUPERATION_HISTORIQUE
 ::HISTPS 'P|HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters|TcpAckFrequency|1|absent'
 ::HISTPS 'P|HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters|TcpDelAckTicks|0|absent'
 ::HISTPS 'P|HKU\.DEFAULT\Control Panel\Keyboard|InitialKeyboardIndicators|2|2147483648'
+::HISTPS 'S|HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management|EnableGdsMitigation|0|absent'
+::HISTPS 'S|HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management|EnableKvashadow|0|absent'
+::HISTPS 'S|HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management|EnableRetpoline|0|absent'
+::HISTPS 'S|HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management|KvaOpt|0|absent'
+::HISTPS 'S|HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management|MoveImages|0|absent'
+::HISTPS 'S|HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management|PerformMmioMitigation|0|absent'
+::HISTPS 'S|HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management|RestrictIndirectBranchPrediction|0|absent'
+::HISTPS 'S|HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management|DisableBranchPrediction|0|absent'
+::HISTPS 'S|HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management|DisableStibp|1|absent'
+::HISTPS 'S|HKLM\SYSTEM\CurrentControlSet\Control\CI\Policy|WHQLSettings|1|absent'
+::HISTPS 'S|HKLM\SYSTEM\CurrentControlSet\Control\Lsa|RunAsPPL|0|2'
+::HISTPS 'S|HKLM\SYSTEM\CurrentControlSet\Control\Lsa|RunAsPPLBoot|0|absent'
+::HISTPS 'S|HKLM\SOFTWARE\Policies\Microsoft\Windows\DeviceGuard|EnableVirtualizationBasedSecurity|0|absent'
+::HISTPS 'S|HKLM\SOFTWARE\Policies\Microsoft\Windows\DeviceGuard|HypervisorEnforcedCodeIntegrity|0|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e96a-e325-11ce-bfc1-08002be10318}\*|EnableDIPM|0|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e96a-e325-11ce-bfc1-08002be10318}\*|EnableHDDParking|0|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e96a-e325-11ce-bfc1-08002be10318}\*|EnableHIPM|0|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e96a-e325-11ce-bfc1-08002be10318}\*|IoLatencyCap|0|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e97b-e325-11ce-bfc1-08002be10318}\*|EnableDIPM|0|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e97b-e325-11ce-bfc1-08002be10318}\*|EnableHDDParking|0|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e97b-e325-11ce-bfc1-08002be10318}\*|EnableHIPM|0|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e97b-e325-11ce-bfc1-08002be10318}\*|IoLatencyCap|0|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e97d-e325-11ce-bfc1-08002be10318}\*|D3ColdSupported|0|absent'
+::HISTPS 'R|HKCU\Control Panel\Desktop|AnimateWindow|0,1|absent'
+::HISTPS 'R|HKCU\Control Panel\Desktop|ComboboxAnimation|0,1|absent'
+::HISTPS 'R|HKCU\Control Panel\Desktop|ListboxSmoothScrolling|0,1|absent'
+::HISTPS 'R|HKCU\Control Panel\Desktop|MenuAnimation|0,1|absent'
+::HISTPS 'R|HKCU\Control Panel\Desktop|MenuFade|0,1|absent'
+::HISTPS 'R|HKCU\Control Panel\Desktop|SelectionFade|0,1|absent'
+::HISTPS 'R|HKCU\Control Panel\Desktop|TooltipAnimation|0,1|absent'
+::HISTPS 'R|HKCU\Control Panel\Desktop|UserUIEffects|0,1|absent'
+::HISTPS 'P|HKCU\Software\Microsoft\Windows\CurrentVersion\Accessibility\AnimationEffects|Enabled|0|absent'
+::HISTPS 'P|HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsAI|AllowAIGameFeatures|0|absent'
+::HISTPS 'P|HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsAI|AllowClickToDo|0|absent'
+::HISTPS 'P|HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsAI|DisableCocreator|1|absent'
+::HISTPS 'P|HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsAI|DisableGenerativeFill|1|absent'
+::HISTPS 'P|HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsAI|DisableImageCreator|1|absent'
+::HISTPS 'P|HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsAI|DisableImageInsights|1|absent'
+::HISTPS 'P|HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsAI|SetMaximumStorageDurationForRecallSnapshots|30|absent'
+::HISTPS 'P|HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsAI|SetMaximumStorageSpaceForRecallSnapshots|10|absent'
+::HISTPS 'P|HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsAI|TurnOffSavingSnapshots|1|absent'
+::HISTPS 'P|HKCU\Software\Microsoft\input\Settings|InsightsEnabled|0|absent'
+::HISTPS 'P|HKCU\Software\Microsoft\Speech_OneCore\Settings\VoiceActivation\UserPreferenceForAllApps|AgentActivationEnabled|0|absent'
+::HISTPS 'P|HKCU\Software\Microsoft\Windows\Shell\ClickToDo|DisableClickToDo|1|absent'
+::HISTPS 'D|BCD\current|hypervisorlaunchtype|Off|absent'
+::HISTPS 'D|HKCU\Control Panel\Desktop|LogPixels|96|absent'
+::HISTPS 'D|HKCU\Control Panel\Desktop|Win8DpiScaling|1|0'
+::HISTPS 'D|HKCU\Software\Microsoft\DirectX\UserGpuPreferences|DirectXUserGlobalSettings|AutoHDREnable=0;VRROptimizeEnable=0;SwapEffectUpgradeEnable=1;|absent'
+::HISTPS 'D|HKLM\SYSTEM\CurrentControlSet\Control|SvcHostSplitThresholdInKB|*|3670016'
 ::HISTPS 'D|BCD\current|bootuxdisabled|*|absent'
 ::HISTPS 'D|HKCU\Control Panel\Mouse|MouseDelay|0|absent'
 ::HISTPS 'D|HKCU\Control Panel\Mouse|RawMouseThrottleEnabled|0|absent'
@@ -1054,14 +1142,24 @@ goto :RECUPERATION_HISTORIQUE
 ::HISTPS 'D|NV\Base Profile|983295|AAAAQAAAAAA=|absent'
 ::HISTPS )
 ::HISTPS $annulables=$rows+@('P|HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore|RPSessionInterval|1|0')
-::HISTPS $mode=if($env:WINOPT_HISTORY_COUNT){'count'}elseif($env:WINOPT_HISTORY_MODE){$env:WINOPT_HISTORY_MODE}else{'audit'}
+::HISTPS $mode=if($env:WINOPT_HISTORY_MODE){$env:WINOPT_HISTORY_MODE}else{'audit'}
 ::HISTPS $backup='SOFTWARE\WindowsOptimizer\Recuperation\'+[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-::HISTPS $labels=@{R='Technique';P='Preference';D='Origine incertaine'}
+::HISTPS $labels=@{R='Technique';S='Protection';P='Preference';D='Origine incertaine'}
+::HISTPS $profil='SOFTWARE\WindowsOptimizer\Profil\'+[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+::HISTPS $bilan=@{Code=0;Ok=0}
 ::HISTPS $schemes='SYSTEM\CurrentControlSet\Control\Power\User\PowerSchemes'
 ::HISTPS $builtin='381b4222-f694-41f0-9685-ff5bb260df2e','8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c','a1841308-3541-4fab-bc81-f71556f20b4a','e9a42b02-d5df-448d-aa00-03f14749eb61','ded574b5-45a0-4f42-8737-46345c09c238','99999999-9999-9999-9999-999999999999'
 ::HISTPS $guid='[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}'
 ::HISTPS $cache=@{}
 ::HISTPS function Get-Hive($path){switch -regex($path){'^HKCU\\'{[Microsoft.Win32.Registry]::CurrentUser}'^HKU\\'{[Microsoft.Win32.Registry]::Users}default{[Microsoft.Win32.Registry]::LocalMachine}}}
+::HISTPS function Ask($text){
+::HISTPS     if([Console]::IsInputRedirected){return Read-Host $text}
+::HISTPS     Write-Host ($text+' : ') -NoNewline
+::HISTPS     while($true){
+::HISTPS         $k=[Console]::ReadKey($true)
+::HISTPS         if($k.KeyChar -in 'o','n' -or $k.Key -eq 'Enter'){$c=([string]$k.KeyChar).Trim().ToUpperInvariant();Write-Host $c;return $c}
+::HISTPS     }
+::HISTPS }
 ::HISTPS function Get-Sub($path){$path.Substring($path.IndexOf('\')+1)}
 ::HISTPS function Get-Scheme{if(((powercfg /getactivescheme) -join ' ') -match $guid){$Matches[0].ToLowerInvariant()}}
 ::HISTPS function Read-Nv{
@@ -1184,7 +1282,7 @@ goto :RECUPERATION_HISTORIQUE
 ::HISTPS }
 ::HISTPS function Expected-Kind($path,$name,$target){
 ::HISTPS     if($path -notmatch '^HK'){return ''}
-::HISTPS     if($target -eq 'ndi' -or $name -in 'AutoEndTasks','HungAppTimeout','WaitToKillAppTimeout','WaitToKillServiceTimeout','InitialKeyboardIndicators','MouseDelay'){return 'String'}
+::HISTPS     if($target -eq 'ndi' -or $name -in 'AutoEndTasks','HungAppTimeout','WaitToKillAppTimeout','WaitToKillServiceTimeout','InitialKeyboardIndicators','MouseDelay','DirectXUserGlobalSettings'){return 'String'}
 ::HISTPS     return 'DWord'
 ::HISTPS }
 ::HISTPS function Get-Plans{
@@ -1202,7 +1300,6 @@ goto :RECUPERATION_HISTORIQUE
 ::HISTPS function Find-Old{
 ::HISTPS     foreach($row in $rows){
 ::HISTPS         $class,$path,$name,$old,$target=$row.Split('|')
-::HISTPS         if($mode -eq 'count' -and ($class -eq 'D' -or $path -notmatch '^HK')){continue}
 ::HISTPS         if($path -like 'NV\*' -and (!$env:WINOPT_HISTORY_NV -or $cache.NvFailed)){continue}
 ::HISTPS         try{$paths=@(Get-Paths $path)}catch{Write-Warning "$path : $_";continue}
 ::HISTPS         foreach($p in $paths){
@@ -1213,7 +1310,7 @@ goto :RECUPERATION_HISTORIQUE
 ::HISTPS                 if($now -ceq $goal){continue}
 ::HISTPS                 $kind=Get-Kind $p $name
 ::HISTPS                 $id=Get-Identity $p
-::HISTPS                 $group=$class;$choix=$path -match '^HK' -and $old -ne '*'
+::HISTPS                 $group=$class;$choix=$path -match '^HK'
 ::HISTPS                 if(!$goal -or $kind -ne (Expected-Kind $p $name $target) -or ($p -match '\\Class\\' -and !$id)){$group='D';$choix=$false}
 ::HISTPS                 [pscustomobject]@{Classe=$group;Chemin=$p;Nom=$name;Type=$kind;Actuel=$now;Cible=$goal;Ligne=$row;Carte=$id;Etat='prevu';Choix=$choix}
 ::HISTPS             }catch{
@@ -1252,7 +1349,7 @@ goto :RECUPERATION_HISTORIQUE
 ::HISTPS                 if($r.Etat -in 'prevu','restaure'){continue}
 ::HISTPS                 Write-Host ($r.Chemin+' : '+$r.Nom+' -> '+$r.Actuel)
 ::HISTPS             }
-::HISTPS             if((Read-Host 'Annuler le dernier nettoyage ? [O/N]') -ne 'O'){return}
+::HISTPS             if((Ask 'Annuler le dernier nettoyage ? [O/N]') -ne 'O'){return}
 ::HISTPS             $from='Cible';$to='Actuel'
 ::HISTPS         }else{
 ::HISTPS             $key=$lm.CreateSubKey($backup)
@@ -1267,7 +1364,7 @@ goto :RECUPERATION_HISTORIQUE
 ::HISTPS             try{
 ::HISTPS                 $class,$path,$name,$old,$target=$r.Ligne.Split('|')
 ::HISTPS                 if($(if($restore){$annulables}else{$rows}) -cnotcontains $r.Ligne -or $path -match '^(BCD|NV)\\' -or $name -cne $r.Nom -or
-::HISTPS                     $old.Split(',') -cnotcontains $r.Actuel -or @(Get-Paths $path) -cnotcontains $r.Chemin -or
+::HISTPS                     ($old -ne '*' -and $old.Split(',') -cnotcontains $r.Actuel) -or @(Get-Paths $path) -cnotcontains $r.Chemin -or
 ::HISTPS                     (Expected-Kind $path $name $target) -ne $r.Type -or !$r.Cible){throw 'Reglage incompatible ou peripherique absent'}
 ::HISTPS                 if((Get-Identity $r.Chemin) -ne $r.Carte){throw 'Carte modifiee'}
 ::HISTPS                 if((Get-Target $r.Chemin $name $target) -cne $r.Cible){throw 'Cible modifiee'}
@@ -1277,7 +1374,7 @@ goto :RECUPERATION_HISTORIQUE
 ::HISTPS                 if(($now -eq 'absent' -and $kind) -or ($now -ne 'absent' -and $kind -ne $r.Type)){throw 'Type modifie'}
 ::HISTPS                 if(!$restore -or $now -cne $r.Actuel){
 ::HISTPS                     if($now -cne $r.$from){throw 'Valeur modifiee entre-temps, conservee'}
-::HISTPS                     if($restore -and $r.Etat -eq 'enCours' -and (Read-Host "Ecriture non confirmee pour $name. Retablir ? [O/N]") -ne 'O'){throw 'Action non confirmee'}
+::HISTPS                     if($restore -and $r.Etat -eq 'enCours' -and (Ask "Ecriture non confirmee pour $name. Retablir ? [O/N]") -ne 'O'){throw 'Action non confirmee'}
 ::HISTPS                     if(!$restore){$r.Etat='enCours';Save-Batch}
 ::HISTPS                     Set-State $r.Chemin $name $r.$to $r.Type
 ::HISTPS                 }
@@ -1290,6 +1387,7 @@ goto :RECUPERATION_HISTORIQUE
 ::HISTPS             $key.SetValue($lot+'.termine',$key.GetValue($lot))
 ::HISTPS             $key.DeleteValue($lot)
 ::HISTPS         }elseif($restore){Write-Host 'Sauvegarde conservee pour reessai.'}
+::HISTPS         $bilan.Ok=$ok
 ::HISTPS         Write-Host ("Valeurs conformes apres relecture : $ok. Echecs ou conflits : $ko.")
 ::HISTPS         if($ok){Write-Host 'Redemarrez le PC pour tout prendre en compte.'}
 ::HISTPS     }finally{
@@ -1342,16 +1440,119 @@ goto :RECUPERATION_HISTORIQUE
 ::HISTPS     elseif($stock -notcontains $false){Write-Host '[INFO] NTFS : valeurs de Windows, comme le profil Normal. Gaming les accelere dans [3] Disques.'}
 ::HISTPS     else{Write-Host ('[A VERIFIER] NTFS : ni Gaming ni Windows ('+($now -join ', ')+'). Relancez [3] Disques.')}
 ::HISTPS }
-::HISTPS if($mode -eq 'restore'){Invoke-Batch $true;return}
+::HISTPS function Get-Follow{
+::HISTPS     $seen=@{};$zone=$false
+::HISTPS     $add={param($p,$n) $id=($p+'|'+$n).ToLowerInvariant();if(!$seen.ContainsKey($id)){$seen[$id]=$true;$p+'|'+$n}}
+::HISTPS     foreach($line in $lignes){
+::HISTPS         if($line -ceq ':OPTIMISATIONS_SYSTEME'){$zone=$true}
+::HISTPS         if($line -ceq ':APPLIQUER_PROFIL_SECURITE'){break}
+::HISTPS         if(!$zone){continue}
+::HISTPS         if($line -match '^\s*set "WINOPT_SVC_[234]=([^"]+)"'){
+::HISTPS             foreach($n in $Matches[1].Split(';')){if($n -match '^[\w.-]+$'){& $add ('HKLM\SYSTEM\CurrentControlSet\Services\'+$n) 'Start'}}
+::HISTPS             continue
+::HISTPS         }
+::HISTPS         if($line -notmatch 'reg add "(HK(?:LM|CU)\\[^"!]+)" /v (?:"([^"!]+)"|([^\s"!]+)) /t REG_(?:DWORD|SZ) '){continue}
+::HISTPS         $path=$Matches[1];$name=[string]$Matches[2]+[string]$Matches[3]
+::HISTPS         if($line -match '^\s*for %%(\w) in \(([^)]+)\) do '){
+::HISTPS             $var='%%'+$Matches[1]
+::HISTPS             foreach($n in ($Matches[2] -split '\s+')){if($n){& $add ($path -creplace $var,$n) ($name -creplace $var,$n)}}
+::HISTPS         }elseif(($path+$name) -notmatch '%'){& $add $path $name}
+::HISTPS     }
+::HISTPS     foreach($p in (Get-Paths ('HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\*'))){
+::HISTPS         foreach($n in 'EnableUlps','EnableUlps_NA','DisableDynamicPstate','RmDisableRegistryCaching'){& $add $p $n}
+::HISTPS     }
+::HISTPS     foreach($p in (Get-Paths ('HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e972-e325-11ce-bfc1-08002be10318}\*'))){
+::HISTPS         $k=(Get-Hive $p).OpenSubKey((Get-Sub $p),$false)
+::HISTPS         if($k){try{$names=@($k.GetValueNames() | Where-Object {$_ -like '[*]*' -and $k.GetValueKind($_) -eq 'String'})}finally{$k.Dispose()};foreach($n in $names){& $add $p $n}}
+::HISTPS     }
+::HISTPS     'NET\tcp|CongestionProvider'
+::HISTPS     'PLAN|Plan d alimentation'
+::HISTPS }
+::HISTPS function Read-Follow($entry){
+::HISTPS     $p,$n=$entry.Split('|')
+::HISTPS     if($p -eq 'PLAN'){return [string](Get-Scheme)}
+::HISTPS     return [string](Get-State $p $n)
+::HISTPS }
+::HISTPS function Get-ZoneHash{
+::HISTPS     $a=[Array]::IndexOf($lignes,':OPTIMISATIONS_SYSTEME');$b=[Array]::IndexOf($lignes,':APPLIQUER_PROFIL_SECURITE')
+::HISTPS     if($a -lt 0 -or $b -le $a){throw 'Script incomplet'}
+::HISTPS     $sha=[Security.Cryptography.SHA256]::Create()
+::HISTPS     try{return [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::ASCII.GetBytes(($lignes[$a..$b] -join "`n")))).Replace('-','')}finally{$sha.Dispose()}
+::HISTPS }
+::HISTPS function Save-Profile($nouveau){
+::HISTPS     $lm=[Microsoft.Win32.Registry]::LocalMachine
+::HISTPS     if(!$nouveau){
+::HISTPS         $k=$lm.OpenSubKey($profil,$false)
+::HISTPS         if(!$k){return}
+::HISTPS         $k.Dispose()
+::HISTPS     }
+::HISTPS     $values=@(foreach($e in Get-Follow){try{$e+'|'+(Read-Follow $e)}catch{}})
+::HISTPS     $k=$lm.CreateSubKey($profil)
+::HISTPS     try{
+::HISTPS         if($nouveau){$k.SetValue('Usage',$env:PROFIL_USAGE);$k.SetValue('Date',(Get-Date -Format 'dd/MM/yyyy HH:mm'));$k.SetValue('Script',(Get-ZoneHash))}
+::HISTPS         $k.SetValue('Energie',$(if((Get-Scheme) -eq '99999999-9999-9999-9999-999999999999'){'0'}else{'1'}))
+::HISTPS         $k.SetValue('Valeurs',[string[]]$values,[Microsoft.Win32.RegistryValueKind]::MultiString)
+::HISTPS     }finally{$k.Dispose()}
+::HISTPS }
+::HISTPS function Test-Profile{
+::HISTPS     $k=[Microsoft.Win32.Registry]::LocalMachine.OpenSubKey($profil,$false)
+::HISTPS     if(!$k){
+::HISTPS         Write-Host '[INFO] Profil pas encore enregistre : lancez [O] Tout optimiser une fois.' -ForegroundColor Cyan
+::HISTPS         Write-Host '       Ensuite, cet ecran dira si une valeur a change.'
+::HISTPS         return
+::HISTPS     }
+::HISTPS     try{$usage=[string]$k.GetValue('Usage');$power=[string]$k.GetValue('Energie');$date=$k.GetValue('Date');$zone=$k.GetValue('Script');$saved=@($k.GetValue('Valeurs'))}finally{$k.Dispose()}
+::HISTPS     if($usage -notin '0','1' -or $power -notin '0','1' -or !$saved.Count){throw 'Profil enregistre illisible'}
+::HISTPS     $bilan.Code+=4*[int]$usage+8*[int]$power
+::HISTPS     Write-Host ('Votre profil : '+$(if($usage -eq '0'){'Gaming'}else{'Normal'})+' + '+$(if($power -eq '0'){'Performance Max'}else{'Eco'})+', applique le '+$date)
+::HISTPS     $now=@{};foreach($e in Get-Follow){$now[$e]=$true}
+::HISTPS     $total=0;$diff=@()
+::HISTPS     foreach($v in $saved){
+::HISTPS         $p,$n,$avant=$v.Split('|',3)
+::HISTPS         if(!$now.ContainsKey($p+'|'+$n)){
+::HISTPS             if($p -notmatch '\\Class\\'){continue}
+::HISTPS         }
+::HISTPS         $total++
+::HISTPS         try{$apres=Read-Follow ($p+'|'+$n)}catch{continue}
+::HISTPS         if($apres -cne $avant){$diff+=[pscustomobject]@{Nom=$n;Avant=$avant;Apres=$apres;Chemin=$p}}
+::HISTPS     }
+::HISTPS     if($diff.Count){
+::HISTPS         $bilan.Code+=2
+::HISTPS         Write-Host ('[A CORRIGER] '+$diff.Count+' reglage(s) sur '+$total+' ont change depuis :') -ForegroundColor Yellow
+::HISTPS         foreach($d in ($diff | Select-Object -First 8)){Write-Host ('   '+$d.Nom+' : '+$d.Avant+' -> '+$d.Apres+'  ('+$(if($d.Chemin -match '\\Services\\'){'service '}else{''})+($d.Chemin -split '\\')[-1]+')')}
+::HISTPS         if($diff.Count -gt 8){Write-Host ('   ... et '+($diff.Count-8)+' autre(s).')}
+::HISTPS         Write-Host '   Cause possible : mise a jour de Windows ou d un pilote, autre logiciel, ou vous.'
+::HISTPS     }else{Write-Host ('[OK] '+$total+' reglages verifies, tous en place.') -ForegroundColor Green}
+::HISTPS     if($zone -cne (Get-ZoneHash)){Write-Host '[INFO] Le script a evolue depuis : relancez [O] pour appliquer sa derniere version.' -ForegroundColor Cyan}
+::HISTPS }
+::HISTPS if($mode -in 'bilan','fin','suivi'){$lignes=[IO.File]::ReadAllLines($env:WINOPT_SELF_BACKUP_SOURCE)}
+::HISTPS if($mode -eq 'suivi'){Save-Profile $false;exit $bilan.Code}
+::HISTPS if($mode -eq 'restore'){Invoke-Batch $true;exit $bilan.Code}
 ::HISTPS $list=@(Find-Old)
-::HISTPS $found=@($list | Where-Object Classe -ne 'D').Count
-::HISTPS if($mode -eq 'count'){exit (100+$found)}
+::HISTPS $n=@{R=0;S=0;P=0;D=0}
+::HISTPS foreach($r in $list){$n[$r.Classe]++}
+::HISTPS if($mode -eq 'fin'){
+::HISTPS     $items=@($list | Where-Object Classe -eq 'R')
+::HISTPS     if($items.Count){Invoke-Batch $false}
+::HISTPS     Save-Profile $true
+::HISTPS     $bilan.Code=100+$bilan.Ok+1000*($n.P+$n.S)+$(if($bilan.Ok -ne $items.Count){1000000}else{0})
+::HISTPS }
+::HISTPS if($mode -eq 'bilan'){
+::HISTPS     if($n.R+$n.S){$bilan.Code=1}
+::HISTPS     if($n.R){Write-Host ('[A CORRIGER] '+$n.R+' reste(s) technique(s) d une ancienne version.') -ForegroundColor Yellow}else{Write-Host '[OK] Aucun reste technique d une ancienne version.' -ForegroundColor Green}
+::HISTPS     if($n.S){Write-Host ('[A CORRIGER] '+$n.S+' protection(s) de Windows affaiblie(s) par une ancienne version.') -ForegroundColor Yellow}else{Write-Host '[OK] Aucune protection affaiblie par une ancienne version.' -ForegroundColor Green}
+::HISTPS     if($n.P){Write-Host ('[INFO] '+$n.P+' ancienne(s) preference(s) conservee(s) : [2] les remet comme Windows.') -ForegroundColor Cyan}
+::HISTPS     if($n.D){Write-Host ('[INFO] '+$n.D+' valeur(s) d origine incertaine, conservee(s) : [3] pour choisir.') -ForegroundColor Cyan}
+::HISTPS     Write-Host ''
+::HISTPS     Test-Profile
+::HISTPS     $bilan.Code+=100
+::HISTPS }
 ::HISTPS if($mode -eq 'audit'){
 ::HISTPS     $sure=@($list | Where-Object Classe -ne 'D');$autres=@($list | Where-Object Classe -eq 'D')
 ::HISTPS     if($sure.Count){foreach($r in $sure){Show-Item $r}}else{Write-Host '[OK] Aucun reste d une ancienne version a corriger.'}
 ::HISTPS     if($autres.Count){
 ::HISTPS         Write-Host ''
-::HISTPS         Write-Host 'Valeurs conservees : origine incertaine, peut-etre votre choix. Le choix [4] peut retirer celles du registre.'
+::HISTPS         Write-Host 'Valeurs conservees : origine incertaine, peut-etre votre choix. Le choix [3] peut retirer celles du registre.'
 ::HISTPS         foreach($r in $autres){Write-Host ('  '+$r.Nom+' = '+$r.Actuel+'  ('+$r.Chemin+')')}
 ::HISTPS         Write-Host ''
 ::HISTPS     }
@@ -1359,18 +1560,23 @@ goto :RECUPERATION_HISTORIQUE
 ::HISTPS     Write-Checks
 ::HISTPS     Write-Ntfs
 ::HISTPS     try{if(Get-NetFirewallRule -ErrorAction Stop | Where-Object DisplayName -eq 'Block MS Telemetry Out'){Write-Host '[A VERIFIER] Regle de pare-feu Block MS Telemetry Out conservee.'}}catch{Write-Warning 'Pare-feu non lu.'}
-::HISTPS }else{
-::HISTPS     $items=@(foreach($r in $list){
-::HISTPS         if(($r.Classe -eq 'D' -and ($mode -ne 'one' -or !$r.Choix)) -or ($mode -eq 'clean' -and $r.Classe -ne 'R')){continue}
-::HISTPS         Show-Item $r
-::HISTPS         if($mode -in 'all','clean' -or ($mode -eq 'one' -and (Read-Host 'Inclure cette valeur ? [O/N, Entree = conserver]') -eq 'O')){$r}
-::HISTPS     })
-::HISTPS     if(!$items.Count){Write-Host 'Aucun changement selectionne. Voir le diagnostic pour les valeurs conservees.'}
-::HISTPS     elseif((Read-Host ("Appliquer ces "+$items.Count+" changements apres sauvegarde ? [O/N]")) -eq 'O'){
-::HISTPS         Invoke-Batch $false
-::HISTPS     }else{Write-Host 'Rien n a ete modifie.'}
 ::HISTPS }
-::HISTPS Write-Host "Correspondances a corriger avant intervention : $found"
+::HISTPS if($mode -in 'clean','all','one'){
+::HISTPS     $items=@(foreach($r in $list){
+::HISTPS         if(($r.Classe -eq 'D' -and ($mode -ne 'one' -or !$r.Choix)) -or ($mode -eq 'clean' -and $r.Classe -notin 'R','S')){continue}
+::HISTPS         if($mode -ne 'one'){$r;continue}
+::HISTPS         Show-Item $r
+::HISTPS         if((Ask 'Inclure cette valeur ? [O/N, Entree = conserver]') -eq 'O'){$r}
+::HISTPS     })
+::HISTPS     if($mode -ne 'one'){
+::HISTPS         foreach($r in ($items | Select-Object -First 15)){Show-Item $r}
+::HISTPS         if($items.Count -gt 15){Write-Host ('  ... et '+($items.Count-15)+' autre(s). Liste complete : [5].')}
+::HISTPS     }
+::HISTPS     if(!$items.Count){Write-Host 'Aucun changement selectionne.'}
+::HISTPS     elseif((Ask ("Appliquer ces "+$items.Count+" changements apres sauvegarde ? [O/N]")) -eq 'O'){Invoke-Batch $false}
+::HISTPS     else{Write-Host 'Rien n a ete modifie.'}
+::HISTPS }
+::HISTPS exit $bilan.Code
 
 :RECUPERATION_PROTECTIONS
 echo Restaure la capture des protections ou applique la base Windows mesuree.
@@ -1616,8 +1822,7 @@ if !errorlevel! NEQ 0 goto :MENU_PRINCIPAL
 
 goto :TOUT_OPTIMISER_QUESTIONS
 
-:TOUT_OPTIMISER_QUESTIONS
-cls
+:AIO_CHOIX_NEUTRES
 set "APPLIQUER_SECURITE=0"
 set "DESACTIVER_DEFENDER=0"
 set "DESACTIVER_ANIMATIONS=0"
@@ -1628,6 +1833,11 @@ set "AIO_USAGE_NAME=NORMAL"
 set "AIO_POWER_NAME=ECO"
 if "!PROFIL_USAGE!"=="0" set "AIO_USAGE_NAME=GAMING"
 if "!PROFIL_POWER!"=="0" set "AIO_POWER_NAME=PERFORMANCE MAX"
+exit /b 0
+
+:TOUT_OPTIMISER_QUESTIONS
+cls
+call :AIO_CHOIX_NEUTRES
 call :AIO_QUESTION_HEADER 1 "PROTECTIONS WINDOWS"
 if "!PROFIL_USAGE!"=="0" (
     echo %COLOR_WHITE% Vous avez choisi GAMING pour privilegier les jeux et la reactivite.%COLOR_RESET%
@@ -1730,6 +1940,7 @@ echo.
 call :COMMON_YES_NO "%STYLE_BOLD%%COLOR_YELLOW% Votre choix [O/N/M] : %COLOR_RESET%" DESACTIVER_UAC
 if !errorlevel! EQU 2 goto :MENU_PRINCIPAL
 
+:TOUT_OPTIMISER_RECAPITULATIF
 call :SCREEN_HEADER " TOUT OPTIMISER - VERIFICATION"
 echo %STYLE_BOLD%%COLOR_CYAN% CONFIGURATION%COLOR_RESET%
 echo %COLOR_WHITE%   Usage     : !AIO_USAGE_NAME!%COLOR_RESET%
@@ -1738,6 +1949,7 @@ echo.
 echo Reseau : coupure possible. Gaming : VRR et AutoHDR modifies.
 echo Windows et pilotes modifies ; compatibilite non garantie.
 echo Retour arriere partiel. Aucun gain universel de FPS ou latence etabli.
+echo Restes techniques des anciennes versions : nettoyes, annulables avec [V].
 echo %STYLE_BOLD%%COLOR_CYAN% OPTIONS WINDOWS%COLOR_RESET%
 echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
 if "!APPLIQUER_SECURITE!"=="1" (
@@ -2000,9 +2212,20 @@ echo.
 
 echo %COLOR_CYAN%===============================================================================%COLOR_RESET%
 echo.
-call :COUNT_HISTORY
+call :SUIVI_PROFIL fin
 set /a "HISTORY_FOUND=!errorlevel!-100"
-if !HISTORY_FOUND! GTR 0 echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Correspondances du registre : !HISTORY_FOUND!. Diagnostic et nettoyage : [G] puis [9] puis [H].%COLOR_RESET%
+if !HISTORY_FOUND! LSS 0 (
+    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Restes des anciennes versions non verifies : ouvrez [V] au menu principal.%COLOR_RESET%
+    set "HISTORY_FOUND=0"
+) else (
+    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Profil enregistre : [V] au menu principal verifie qu'il reste en place.%COLOR_RESET%
+)
+set /a "HISTORY_KO=HISTORY_FOUND/1000000, HISTORY_PREF=(HISTORY_FOUND/1000)%%1000, HISTORY_FOUND=HISTORY_FOUND%%1000"
+if !HISTORY_FOUND! GTR 0 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Restes d'anciennes versions nettoyes : !HISTORY_FOUND!. Annulable avec [V] puis [4].%COLOR_RESET%
+if !HISTORY_KO! GTR 0 echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Certains restes n'ont pas pu etre nettoyes : ouvrez [V].%COLOR_RESET%
+if !HISTORY_PREF! GTR 0 echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Anciennes preferences ou protections a revoir : !HISTORY_PREF!. Ouvrez [V].%COLOR_RESET%
+set "HISTORY_KO="
+set "HISTORY_PREF="
 set "HISTORY_FOUND="
 echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Un redemarrage est recommande pour finaliser les reglages.%COLOR_RESET%
 echo.
@@ -2470,11 +2693,6 @@ echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Gestion memoire optimisee%COL
 
 REM  2.2 - Prefetch/SysMain
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Configuration de Prefetch et SuperFetch...%COLOR_RESET%
-if "!PROFIL_USAGE!"=="0" (
-    reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\PrefetchParameters" /v SfTracingState /t REG_DWORD /d 0 /f >nul 2>&1
-) else (
-    reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\PrefetchParameters" /v SfTracingState /t REG_DWORD /d 1 /f >nul 2>&1
-)
 reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\PrefetchParameters" /v EnableSuperfetch /t REG_DWORD /d 3 /f >nul 2>&1
 reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\PrefetchParameters" /v EnablePrefetcher /t REG_DWORD /d 3 /f >nul 2>&1
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Prefetch et SuperFetch configures pour accelerer le chargement%COLOR_RESET%
@@ -3257,6 +3475,7 @@ set "PROFIL_USAGE=1"
 call :RESTAURER_ECONOMIES_ENERGIE
 set "PROFIL_USAGE=!PROFIL_USAGE_TMP!"
 set "PROFIL_USAGE_TMP="
+call :SUIVI_PROFIL suivi
 goto :MENU_ENERGIE
 
 :DO_DESACTIVER_ECONOMIES
@@ -3264,6 +3483,7 @@ set "PROFIL_POWER=0"
 call :CHOISIR_PROFILS "CONFIGURATION PROFILS - ENERGIE" "USAGE"
 if !errorlevel! NEQ 0 goto :MENU_ENERGIE
 call :DESACTIVER_ECONOMIES_ENERGIE
+call :SUIVI_PROFIL suivi
 goto :MENU_ENERGIE
 
 :DESACTIVER_ECONOMIES_ENERGIE
@@ -6734,7 +6954,12 @@ endlocal & set "WINOPT_PS_PIPE=%WINOPT_PS_PIPE%" & exit /b %WINOPT_TCP_RESULT%
 ::TCPPS                 try { Invoke-TcpCommand set supplemental "template=$template" "congestionprovider=$provider" }
 ::TCPPS                 catch { $failed = $true }
 ::TCPPS             }
-::TCPPS         } elseif ($power -eq '1' -and $null -ne $state) {
+::TCPPS         } elseif ($power -eq '1' -and $null -eq $state) {
+::TCPPS             foreach ($setting in @(Get-NetTCPSetting -ErrorAction Stop | Where-Object { $templates -contains $_.SettingName -and [string]$_.CongestionProvider -eq 'BBR2' })) {
+::TCPPS                 try { Invoke-TcpCommand set supplemental "template=$($setting.SettingName)" 'congestionprovider=default' }
+::TCPPS                 catch { $failed = $true }
+::TCPPS             }
+::TCPPS         } elseif ($power -eq '1') {
 ::TCPPS             Assert-TcpBaseline $state
 ::TCPPS             $current = Get-TcpBaseline
 ::TCPPS             $restoreFailed = $false
@@ -6845,7 +7070,10 @@ endlocal & set "WINOPT_PS_PIPE=%WINOPT_PS_PIPE%" & set "NIC_CONVERGENCE=%NIC_CON
 ::NICPS     $mutex = Enter-NetState
 ::NICPS     try {
 ::NICPS         $state = Read-NetState 'NicRss'
-::NICPS         if ($eco -and $null -eq $state) { return }
+::NICPS         if ($eco -and $null -eq $state) {
+::NICPS             if ((Get-RssBaseCpu) -in 1, 2) { Set-RssBaseCpu $null }
+::NICPS             return
+::NICPS         }
 ::NICPS         if ($null -ne $state -and ($null -eq $state.RssBasePresent -or
 ::NICPS             ($state.RssBasePresent -isnot [bool]) -or $state.Adapters -isnot [array] -or
 ::NICPS             ($state.RssBasePresent -and [string]$state.RssBase -notmatch '^-?\d{1,10}$'))) {
@@ -8163,17 +8391,17 @@ exit /b 0
 ::PSHOST                 foreach ($k in $saved.Keys) { [Environment]::SetEnvironmentVariable($k, $saved[$k]) }
 ::PSHOST             }
 ::PSHOST         }
-::PSHOST         'COUNT_HISTORY' {
-::PSHOST             $prev = $env:WINOPT_HISTORY_COUNT
-::PSHOST             $env:WINOPT_HISTORY_COUNT = '1'
+::PSHOST         'SUIVI_PROFIL' {
+::PSHOST             $prev = $env:WINOPT_HISTORY_MODE, $env:PROFIL_USAGE
+::PSHOST             $env:WINOPT_HISTORY_MODE = $v['ARG1']; $env:PROFIL_USAGE = $v['PROFIL_USAGE']
 ::PSHOST             try {
 ::PSHOST                 $c = @(foreach ($line in $script:batchLines) { if ($line.StartsWith('::HISTPS ')) { $line.Substring(9) } })
-::PSHOST                 if (-not $c.Count -or $c[-1] -notlike 'Write-Host *Correspondances*') { return 1 }
-::PSHOST                 $src = ($c -join [Environment]::NewLine) -replace '(?m)\bexit\s+\(100\+\$found\)', 'return (100+$found)'
+::PSHOST                 if (-not $c.Count -or $c[-1] -cne 'exit $bilan.Code') { return 1 }
+::PSHOST                 $src = ($c -join [Environment]::NewLine) -replace '(?m)\bexit \$bilan\.Code', 'return $bilan.Code'
 ::PSHOST                 $r = & ([scriptblock]::Create($src))
 ::PSHOST                 if (@($r).Count) { return [int](@($r)[-1]) }
 ::PSHOST                 return 1
-::PSHOST             } catch { return 1 } finally { $env:WINOPT_HISTORY_COUNT = $prev }
+::PSHOST             } catch { return 1 } finally { $env:WINOPT_HISTORY_MODE, $env:PROFIL_USAGE = $prev }
 ::PSHOST         }
 ::PSHOST         'BCD_DTICK' {
 ::PSHOST             try {
