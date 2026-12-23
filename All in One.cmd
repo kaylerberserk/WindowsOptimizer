@@ -2675,14 +2675,14 @@ echo %STYLE_BOLD%%COLOR_WHITE% SECTION 2 : OPTIMISATIONS MEMOIRE%COLOR_RESET%
 echo %COLOR_CYAN%===============================================================================%COLOR_RESET%
 echo.
 echo %COLOR_WHITE%  Configure la RAM, le fichier d'echange, Prefetch, FTH et la%COLOR_RESET%
-echo %COLOR_WHITE%  compression memoire selon le profil d'energie et la RAM detectee.%COLOR_RESET%
+echo %COLOR_WHITE%  compression memoire selon la RAM detectee.%COLOR_RESET%
 echo.
 if "!PROFIL_POWER!"=="0" (
     echo %COLOR_WHITE%  Energie active : %STYLE_BOLD%Performance max%COLOR_RESET%
-    echo %COLOR_WHITE%  Compression memoire desactivee si la RAM depasse 8 Go.%COLOR_RESET%
 ) else (
-    echo %COLOR_WHITE%  Energie active : %STYLE_BOLD%ECO%COLOR_RESET%%COLOR_WHITE% : Compression memoire activee pour favoriser l'autonomie%COLOR_RESET%
+    echo %COLOR_WHITE%  Energie active : %STYLE_BOLD%ECO%COLOR_RESET%
 )
+echo %COLOR_WHITE%  Compression memoire desactivee si la RAM depasse 8 Go.%COLOR_RESET%
 echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
 echo.
 
@@ -4116,8 +4116,11 @@ exit /b 0
 
 :RESTAURER_PROTECTIONS_SECURITE
 call :SCREEN_HEADER " APPLICATION DU MODE DEFAUT WINDOWS"
-call :RESTORE_RUNAS_VERB
-set "RUNAS_RESTORE_RC=!errorlevel!"
+set "RUNAS_RESTORE_RC=0"
+if not "!AIO_MODE!"=="1" (
+    call :RESTORE_RUNAS_VERB
+    set "RUNAS_RESTORE_RC=!errorlevel!"
+)
 if "!RUNAS_RESTORE_RC!"=="1" echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Verbe runas : restauration incomplete, capture conservee.%COLOR_RESET%
 set "RUNAS_RESTORE_RC="
 call :RESTORE_SECURITY_BASELINE
@@ -6134,7 +6137,7 @@ if "!AIO_BG_JOBS!"=="1" if defined WINOPT_PS_PIPE (
 call :PS_CALL MEM_PROFILE
 :MEM_POWER_DONE
 if !errorlevel! NEQ 0 set /a "STEP_ERRORS+=1,MEMORY_POWER_ERROR=1"
-call :STEP_RESULT "Memoire, FTH et compression alignes avec le profil d'energie" "ERREUR" "La convergence du profil memoire est incomplete"
+call :STEP_RESULT "Memoire, FTH et compression configures" "ERREUR" "La convergence du profil memoire est incomplete"
 exit /b !MEMORY_POWER_ERROR!
 
 :STEP_RESULT
@@ -7837,7 +7840,7 @@ exit /b 0
 ::PSHOST     if ($ram -le 0) { try { $ram = [int][math]::Round(((Get-CimInstance Win32_PhysicalMemory -Property Capacity -ErrorAction Stop | Measure-Object Capacity -Sum).Sum) / 1GB, 0) } catch { $ram = 0 } }
 ::PSHOST     if ($ram -le 0) { $err = 1 }
 ::PSHOST     try {
-::PSHOST         if ($power -eq '1' -or $ram -le 8) { Enable-MMAgent -MemoryCompression -ErrorAction Stop }
+::PSHOST         if ($ram -le 8) { Enable-MMAgent -MemoryCompression -ErrorAction Stop }
 ::PSHOST         else { Disable-MMAgent -MemoryCompression -ErrorAction Stop }
 ::PSHOST     } catch { $err = 1 }
 ::PSHOST     return $err
