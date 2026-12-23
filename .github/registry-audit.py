@@ -162,7 +162,7 @@ def history_rows(batch):
             if re.match(r"^'[A-Za-z]\|", body):
                 errors.append(f"HISTPS hors catalogue ligne {number}")
             continue
-        row = re.fullmatch(r"'([RPD])\|([^|']+)\|([^|']+)\|([^|']+)\|([^|']+)'", body)
+        row = re.fullmatch(r"'([RPSD])\|([^|']+)\|([^|']+)\|([^|']+)\|([^|']+)'", body)
         if row:
             group, path, name, old, target = row.groups()
             prior = old.split(",")
@@ -197,7 +197,7 @@ def history_rows(batch):
         elif duplicate := next((prior for prior in rows if overlaps(key, prior)), None):
             errors.append(f"HISTPS en double ligne {number} (ligne {rows[duplicate][1]}) {key}")
         else:
-            rows[key] = (group, number)
+            rows[key] = (group, number, set(prior))
     if in_rows or not rows:
         errors.append("HISTPS catalogue vide ou non fermé")
     return rows, errors
@@ -234,7 +234,7 @@ def check(base, batch, current, rows, errors):
         if old[key] != current[key]:
             errors.append(f"Valeur modifiée sans preuve {key} : "
                           f"{','.join(sorted(old[key]))} -> {','.join(sorted(current[key]))}")
-    legacy = {key for key, (group, _) in rows.items() if group != "D"}
+    legacy = {key for key, (group, *_) in rows.items() if group != "D"}
     covered, retired = set(), set()
     for file in DECISIONS:
         decisions, fresh = decided(file)
@@ -248,9 +248,12 @@ def check(base, batch, current, rows, errors):
         key = registry_key(hive + "\\" + path, name)
         if key in rows:
             errors.append(f"Préférence encore gérée dans la récupération {key}")
-    current = sorted(current)
     for key in sorted(rows.keys() | retired):
-        if match := next((active for active in current if overlaps(key, active)), None):
+        if match := next((active for active in sorted(current) if overlaps(key, active)), None):
+            written = current[match]
+            if key in rows and key not in retired and all(v.isdecimal() for v in rows[key][2] | written) and (
+                    rows[key][2].isdisjoint(written)):
+                continue
             errors.append(f"Écriture encore active dans la récupération {key}" +
                           (f" ({match})" if match != key else ""))
     if errors:
@@ -391,7 +394,7 @@ if __name__ == "__main__":
     if errors:
         parser.error("\n".join(errors))
     active = writes(source)
-    history = {key for key, (group, _) in rows.items()
+    history = {key for key, (group, *_) in rows.items()
                if key.startswith(("hklm\\", "hkcu\\")) and group != "D"}
     if args.inventory:
         report = inventory(args.inventory, active, history, args.stock)
