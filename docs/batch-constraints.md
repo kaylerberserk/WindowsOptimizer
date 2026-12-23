@@ -18,8 +18,8 @@
 ## Profiles
 
 - `INIT_PROFILS` owns normalization and composite flags: usage owns input/I/O/GPU latency; power owns energy/NIC/plan.
-- Gaming+MaxPerf alone gets aggressive Nagle/DelACK and RSC/LSO. MaxPerf disables adapter power saving for both usages (EEE, green Ethernet, selective suspend); Normal keeps Wake-on-LAN and flow control.
-- *Tout optimiser* touches Defender only when the user answers O. If Windows refuses the shutdown (Tamper Protection is on by default) under Performance Max, `:ALLEGER_DEFENDER_SECTION` captures the scan settings, then lightens them (`ScanAvgCPULoadFactor=5`, low priority, no weekly scan, `MsMpEng.exe` priority). Answering N changes nothing. The question and the recap must state both.
+- Gaming+MaxPerf alone turns RSC and LSO off. MaxPerf disables adapter power saving for both usages (EEE, green Ethernet, selective suspend); Normal keeps Wake-on-LAN and flow control.
+- *Tout optimiser* touches Defender only when the user answers O. If Windows refuses the shutdown (Tamper Protection is on by default) under Performance Max, `:ALLEGER_DEFENDER_SECTION` captures the scan settings, then lightens them (`ScanAvgCPULoadFactor=5`, low priority, no weekly scan). Answering N changes nothing. The question and the recap must state both.
 - `Set-MpPreference` fails with `0x800106ba` or `0x80041013` while Defender replaces its platform (event 2014), although `WinDefend` may still report `Running`. Do not add a retry: one lasting a minute still failed in 4 of 14 VM runs (2026-12-22). `:DESACTIVER_DEFENDER_RUN` stops and tells the user to try again later.
 - `:RESTORE_DEFENDER_PERF_SECTION` puts the captured scan settings back. Reactivating Defender calls it before writing its own protections, because the capture may predate a partial shutdown.
 - Default laptops to Eco and desktops to MaxPerf; retain actual detected laptop type.
@@ -59,7 +59,7 @@
 - `ShowFrequent` affects recent-file display, not indexing.
 - Keep `DiagLog` and `SEMgrSvc` Manual on Normal+Eco laptops (battery E3/SRUM and modern power settings depend on them).
 - Preserve one-time `hosts` backups.
-- Observed historical stock/values: `Win32PrioritySeparation` stock was `2`, Gaming `0x26`; `MsMpEngCP.exe` writes were denied even elevated; `MsMpEng.exe` `CpuPriorityClass=1` lowers its base priority from 8 to 4 after a reboot (VM, 2026-12-20). `csrss.exe` runs at base priority 13 either way, but `CpuPriorityClass=3` moves its priority class from Normal to High and `IoPriority=3` its I/O priority from 2 to 3 after a reboot (VM, 2026-12-22). Gaming writes both: the author reports lower input lag on the gaming PC (2026-12-21, unblinded). Do not retire them again on the base priority alone; MMCSS stock observed Medium/Normal/Priority 2/GPU Priority 8.
+- Observed historical stock/values: `Win32PrioritySeparation` stock was `2`, Gaming `0x26`; `MsMpEngCP.exe` writes were denied even elevated; `MsMpEng.exe` `CpuPriorityClass=1` lowers its base priority from 8 to 4 after a reboot (VM, 2026-12-20). Retired on the author's decision (2026-12-23): a game that opens a file waits for this scan, so a slower scanner can lengthen the wait. `csrss.exe` runs at base priority 13 either way, but `CpuPriorityClass=3` moves its priority class from Normal to High and `IoPriority=3` its I/O priority from 2 to 3 after a reboot (VM, 2026-12-22). Gaming writes both: the author reports lower input lag on the gaming PC (2026-12-21, unblinded). Do not retire them again on the base priority alone; MMCSS stock observed Medium/Normal/Priority 2/GPU Priority 8.
 
 ## Browser policies
 
@@ -99,8 +99,8 @@
 - The network menu and *Tout optimiser* request `ecncapability=disabled` in both usage profiles and report command failure. This setting applies to TCP congestion signalling. The manual Energy menu does not change it.
 - Normal+Eco laptops enable TCP pacing `always`; other Normal profiles keep `off`, applied by `:APPLIQUER_PACING_TCP` from network and energy [7] paths. ECN stays disabled and congestion provider stays `cubic`. Local Wi-Fi paired tests (11 rounds): throughput median +4.5 %, 9/11 better; ping median -0.8 ms, 9/11 better; web TTFB mixed (7/11 better overall, but 2/5 better and +5.7 ms mean on the 5 clean-link confirmation rounds).
 - Manual energy [7] Eco forces `PROFIL_USAGE=1` while applying, then restores the caller value, so pacing never inherits a stale or Gaming default.
-- `LanmanServer` `Size=1` is the client default; `FastSendDatagramThreshold=65536` equals the static default in `afd.sys` on build 26300.10253, so removing it changes nothing there.
-- Apply and remove `TcpAckFrequency` and `TcpDelAckTicks` symmetrically across Tcpip and Tcpip6 interfaces, including disconnected ones. Leave the retired `TCPNoDelay` value untouched. Microsoft documents `TcpAckFrequency` only under `Tcpip`.
+- `LanmanServer` `Size=1` is the client default; `FastSendDatagramThreshold=65536` equals the static default in `afd.sys` on build 26300.10253, already above the largest UDP datagram, so no profile writes it. `Tcp1323Opts` is translated by `tcpipreg.sys`: `1` becomes `2` and any other value becomes `0`, so the former `3` never meant what the old documentation says. No profile writes it.
+- Remove `TcpAckFrequency` and `TcpDelAckTicks` symmetrically across Tcpip and Tcpip6 interfaces, including disconnected ones. `tcpipreg.sys` reads both, but they only change TCP acknowledgements: UDP game traffic has none, and downloads send more packets. Retired from Gaming on the author's decision (2026-12-23). Leave the retired `TCPNoDelay` value untouched. Microsoft documents `TcpAckFrequency` only under `Tcpip`.
 
 ## Input
 
@@ -112,7 +112,8 @@
 
 - `CoalescingTimerInterval` stays only under `Control\Power`: the kernel configuration table resolves that single path, for deferred disk writes, not timer precision. The eight other locations are cleaned because nothing reads them.
 - `ASPMOptOut` is read by `pci.sys` from each device's hardware key, never from `Services\pci\Parameters`. The power plan already sets PCI Express link power management to off.
-- NVIDIA `LOWLATENCY` and `Node3DLowLatency` are internal task and engine names in `nvlddmkm.sys`. The three `PowerMizer*` values are in no NVIDIA binary, and the driver's own INF deletes them (`nv_dch_delreg`). `D3PCLatency`, `F1TransitionLatency`, `PerfLevelSrc` and `DisableDynamicPstate` are read and stay.
+- NVIDIA `LOWLATENCY` and `Node3DLowLatency` are internal task and engine names in `nvlddmkm.sys`. The three `PowerMizer*` values are in no NVIDIA binary, and the driver's own INF deletes them (`nv_dch_delreg`). `D3PCLatency`, `F1TransitionLatency` and `DisableDynamicPstate` are read and stay. `PerfLevelSrc` is read but the driver's INF deletes it too; the GTX 1070 stayed in P0 at 1987 MHz without it (gaming PC, driver 582.66, 2026-12-23), so `DisableDynamicPstate` alone holds the lock.
+- `MinimumDpcRate` is a floor: `KiInsertQueueDpc` interrupts at once for a low-importance DPC while the DPC rate is below it. Lowering it from the default `3` to `1` delays those DPCs more often. `DisableTsx` only acts on processors with Intel TSX control (`KeFeatureBits2` bit 15); no AMD Ryzen has it. No profile writes either.
 - `GPU Priority` and `SFIO Priority` have no reader: Microsoft documents both as unused, no Windows binary contains them, and a VM trace with a positive control saw no read while CPU, I/O and GPU priority stayed unchanged for 0 to 31 and Idle to High. `Scheduling Category` and `Priority` do act, after an MMCSS driver restart.
 - Preserve OEM/custom plans, global hibernation/fast-start preferences and driver-owned WDF values.
 - Eco clears the Windows power mode overlays (AC/DC) to Balanced via the documented powrprof APIs (`const GUID *` pointer) and registry values; it also sets Wi-Fi power saving AC=0/DC=2 explicitly, then reactivates `SCHEME_CURRENT` so the value-index writes apply. Power-mode API failures set the energy section result instead of reporting `[FAIT]`.
@@ -147,10 +148,11 @@
 - Microsoft “Configure added LSA protection” maps `RunAsPPL=1` to UEFI lock and `2` to protection without lock (new Windows 11 22H2+ installations default).
 - Registry/policy cannot remove an existing UEFI variable; recovery needs Microsoft's `LsaPplConfig.efi`.
 - Keep `RunAsPPL=2`; captured `RunAsPPLBoot` may be `2`, fallback leaves it absent.
+- No profile switches CFG or SEHOP off: the Gaming and Performance Max security modes return both to the Windows default. `KernelSEHOPEnabled` is absent from `ntoskrnl.exe` 26300.10253, and SEHOP only concerns 32-bit programs. `FeatureSettingsOverride=33554435` adds bit 25 (Intel GDS microcode) to the documented `3`; on AMD the kernel only reports that bit, so one value serves both vendors.
 - Restore only CFG/SEHOP choices without resetting unrelated mitigations; HVCI may keep the vulnerable-driver blocklist active.
 - Defender reactivation must mirror direct `Start=4` writes even when SCM rejects a loaded-driver change; report effective state on both paths.
 - The `hosts` block makes Defender flag the file (`SettingsModifier:Win32/PossibleHostsFileHijack`); Microsoft documents a Defender exclusion for a deliberately modified `hosts` file.
-- Do not exclude hosts automatically. Remove an existing exact-path exclusion only with explicit confirmation. Declining Defender changes in the full run also skips scan tuning and process priority changes.
+- Do not exclude hosts automatically. Remove an existing exact-path exclusion only with explicit confirmation. Declining Defender changes in the full run also skips scan tuning.
 
 ## AI
 
