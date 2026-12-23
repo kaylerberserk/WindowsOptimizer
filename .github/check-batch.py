@@ -8,6 +8,8 @@ COMMENT = re.compile(r"^\s*@?(rem\b|::)", re.I)
 TEXT = re.compile(r"^\s*@?(echo|set)\b", re.I)
 JUMP = re.compile(r"\b(goto|call)\s*(:?)([^\s&|()<>^\"]+)", re.I)
 RESET = re.compile(r"\s*(if (?:!errorlevel! \w+|errorlevel) \d+) set ", re.I)
+STEP = re.compile(r'\s*set /a "(\w+)_STEP\+=1"', re.I)
+TOTAL = re.compile(r'\s*set /a "(\w+)_TOTAL=(\d+)"', re.I)
 TERMINAL = re.compile(r"^\s*@?(goto\s*:?\S+|exit(\s+/b)?(\s+\S+)?)\s*$", re.I)
 BUILTIN = {"EOF"}
 MAX_CMD_LINE = 8191
@@ -129,6 +131,29 @@ def check_structure(lines):
     return problems
 
 
+def check_progress(lines):
+    """A progress bar announces X_TOTAL steps: it must equal the X_STEP increments, one per call when a label owns them."""
+    calls, steps, totals, label = {}, {}, {}, ""
+    for n, line in enumerate(lines, 1):
+        found = LABEL.match(line)
+        if found:
+            label = found.group(1).upper()
+        for verb, _, target in JUMP.findall(line) if not COMMENT.match(line) else ():
+            if verb.lower() == "call":
+                calls[target.upper()] = calls.get(target.upper(), 0) + 1
+        total, step = TOTAL.match(line), STEP.match(line)
+        if total:
+            totals[total.group(1).upper()] = n, int(total.group(2)), label
+        if step:
+            steps.setdefault(step.group(1).upper(), []).append(label)
+    problems = []
+    for name, (n, announced, owner) in totals.items():
+        done = sum(1 if label == owner else calls.get(label, 0) for label in steps.get(name, ()))
+        if done != announced:
+            problems.append(f"L{n}: {name}_TOTAL={announced} but the bar advances {done} times: set {name}_TOTAL={done}")
+    return len(totals), problems
+
+
 def check_engine(lines):
     """Batch and embedded PowerShell engine must agree: an unknown action or a variable never sent fails without a message."""
     calls, sent, actions, read = {}, {"OP", "ACTION", "JOB"}, {"PS_CALL": set(), "PS_ASYNC": set()}, {}
@@ -170,7 +195,8 @@ def main(path):
     count, problems = check_labels(lines)
     struct_problems = check_structure(lines)
     calls, engine_problems = check_engine(lines)
-    all_problems = problems + struct_problems + engine_problems
+    bars, progress_problems = check_progress(lines)
+    all_problems = problems + struct_problems + engine_problems + progress_problems
     for problem in all_problems:
         print(f"[FAIL] {problem}")
     if all_problems:
@@ -178,6 +204,7 @@ def main(path):
     print(f"[OK] labels: {count} unique, every goto/call target exists, every label reachable")
     print("[OK] structure: paren depth 0, no orphan ')', no label/unsafe echo in block")
     print(f"[OK] engine: {calls} PowerShell calls, every action and variable known to both sides")
+    print(f"[OK] progress: {bars} bars, every announced total matches its steps")
     return 0
 
 
