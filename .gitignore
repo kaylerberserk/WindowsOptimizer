@@ -30,6 +30,7 @@ mcp.json
 *.log
 
 # Temporary files
+__pycache__/
 *.tmp
 *.temp
 ~$*
