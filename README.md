@@ -57,19 +57,35 @@ La relecture du registre prouve le stockage, pas la prise en compte de toutes le
 
 Sur un PC déjà modifié par une version précédente du script, la capture conserve cet état modifié. **[G] → [9] → [2]** propose de retirer le refus NTFS Everyone sur `store.db` et de réactiver les tâches fonctionnelles anciennement ciblées : famille, synchronisation, Work Folders, licences et diagnostics utiles. Ce sont des corrections, sans restauration exacte ni traitement des autres anciens réglages. La confirmation avertit que les refus Everyone personnalisés seraient aussi retirés. Defender, UAC et protections noyau ont des actions de récupération distinctes. Aucun mode ne récupère les données supprimées.
 
-**[G] → [9] → [H] — Anciennes versions**. Commencez par **[1] Diagnostic**. Une valeur identique à un ancien réglage peut venir de Windows, d’un pilote ou de vous. Vérifiez le compte administrateur utilisé. Les changements machine touchent tous les comptes.
+</details>
+
+### Vérifier mon PC et corriger — [V]
+
+Ouvrez **[V]** quand vous voulez : après une mise à jour de Windows ou d'un pilote, ou si vous avez utilisé une ancienne version du script. L'écran analyse le PC sans rien modifier, puis répond à trois questions.
+
+| Question | Ce qui est vérifié |
+|---|---|
+| Reste-t-il des réglages obsolètes ? | Les valeurs que les anciennes versions écrivaient et que le script n'utilise plus, avec leur valeur exacte. |
+| Des protections sont-elles restées affaiblies ? | Les protections Windows coupées par d'anciennes versions, à remettre comme Windows. |
+| Votre profil est-il toujours en place ? | Chaque valeur est comparée à celle relevée après **Tout optimiser** : registre, services, plan d'alimentation, carte réseau, carte graphique et TCP. |
 
 | Choix | Effet |
 |---|---|
-| **[1] Diagnostic** | Affiche d’abord les restes à corriger, puis à part les valeurs d’origine incertaine. Vérifie aussi le plan d’alimentation, le démarrage du timer et dit si NTFS suit le profil Gaming ou Windows. Sur NVIDIA, le script peut télécharger temporairement Profile Inspector pour lire le profil global. |
-| **[2] Technique** | Présente les corrections techniques, dont le stockage, TCP et l’alimentation. |
-| **[3] Avec préférences** | Inclut aussi les choix personnels et certaines propriétés des cartes réseau, selon les valeurs par défaut du pilote. |
-| **[4] Au cas par cas** | Sélectionnez chaque valeur avec **O**, y compris celles du registre dont l’origine est incertaine. Entrée conserve la valeur. |
-| **[5] Annuler** | Rétablit le dernier lot sauvegardé sur ce PC avec ce compte. Une modification ultérieure différente est préservée. |
+| **[1] Corriger, conseillé** | Retire les restes techniques et remet les protections affaiblies. Si le profil a changé, propose de le réappliquer sans toucher à Defender, à l'UAC, aux protections, aux animations ni à l'IA. |
+| **[2] Avec les préférences** | Remet aussi à la valeur de Windows les anciens choix personnels et certaines propriétés de carte réseau. |
+| **[3] Valeur par valeur** | Demande **O** pour chaque valeur, même celles d'origine incertaine. Entrée conserve la valeur. |
+| **[4] Annuler** | Rétablit le dernier lot corrigé sur ce PC avec ce compte. Une valeur modifiée depuis est préservée. |
+| **[5] Détails** | Liste tout, avec le plan d'alimentation, le timer, NTFS et, sur NVIDIA, le profil global. Le script peut alors télécharger temporairement Profile Inspector. |
 
-Avant de confirmer **[2]**, **[3]** ou **[4]**, vérifiez chaque cible proposée. En cas de doute, répondez **N**. Les options de démarrage (BCD), les profils NVIDIA, et les plans potentiellement dupliqués restent intacts. Le contrôle ne couvre pas tous les pilotes ni les autres sessions.
+**Tout optimiser** retire lui-même les restes techniques, puis enregistre votre profil pour ce suivi. Les protections et les préférences attendent toujours votre accord.
 
-Le script sauvegarde le lot avant écriture sous `HKLM\SOFTWARE\WindowsOptimizer\Recuperation`, par compte, puis relit les valeurs. **[5]** revient à l’état juste avant le nettoyage. En cas de conflit, la sauvegarde reste disponible pour réessayer. Les anciens fichiers `.reg` restent indépendants de ce menu. Redémarrez après une correction ou une annulation.
+<details>
+<summary>Limites et sauvegarde</summary>
+
+- Une valeur identique à un ancien réglage peut venir de Windows, d'un pilote ou de vous. En cas de doute, choisissez **[3]**. Les changements machine touchent tous les comptes.
+- Le suivi compare les valeurs directement lisibles. Il ne relit ni les fichiers, ni les tâches planifiées, ni les options de démarrage, ni le profil NVIDIA. Un écart peut être votre propre choix.
+- Les options de démarrage (BCD), les profils NVIDIA et les plans d'alimentation en double sont signalés, jamais modifiés ici.
+- La sauvegarde est écrite avant toute correction sous `HKLM\SOFTWARE\WindowsOptimizer\Recuperation`, par compte, puis chaque valeur est relue. Redémarrez après une correction ou une annulation.
 
 </details>
 
@@ -118,6 +134,7 @@ Choisissez un usage et un niveau d'énergie. Les sections **[1] à [7]** ne dema
 | Touche | Section | Fonction |
 |---|---|---|
 | **[O]** | Tout optimiser | Pose les questions d’usage, d’énergie et d’options Windows, puis demande confirmation. |
+| **[V]** | Vérifier mon PC | Cherche les restes d'anciennes versions, les protections affaiblies et les réglages qui ont changé, puis propose de corriger. |
 | **[1]** | Système, avancé | Réglages système, confidentialité, services et suggestions Windows. |
 | **[2]** | Mémoire | Gestion de la RAM et de la compression mémoire selon les profils. |
 | **[3]** | Disques | Gaming : dates d’accès, noms courts 8.3 et compression NTFS coupés, caches NTFS doublés. Normal : valeurs de Windows. Entretien des SSD et maintenance Windows conservés. |
