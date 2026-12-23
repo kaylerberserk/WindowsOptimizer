@@ -70,7 +70,7 @@
 
 ## Memory/storage
 
-- Reuse validated `HW_RAM` before querying again; compression depends on the 8 GiB threshold in `SET_MEMORY_POWER_PROFILE`.
+- Reuse validated `HW_RAM` before querying again; every profile, Eco included, disables memory compression above 8 GiB and enables it up to 8 GiB (author's decision, 2026-12-23, after comparing on the gaming PC).
 - Stock Prefetcher was `3`, `SfTracingState` `1`. Windows rewrites the latter at each boot (a `0` was back to `1` after one restart, VM, 2026-12-23), so no profile writes it. Every profile writes `EnablePrefetcher=3` and `EnableSuperfetch=3` (the value SysMain itself writes); Gaming `1`/`1` was retired without a measured gain.
 - NTFS observed `LastAccess=-2147483646`, `8.3=2`, others `0`; stock long paths disabled.
 - Gaming writes `NtfsDisableLastAccessUpdate=0x80000001`, `NtfsDisable8dot3NameCreation=1`, `NtfsDisableCompression=1`, `NtfsMemoryUsage=2` and `NtfsMftZoneReservation=2`; Normal writes the stock values. They were retired on 2026-07-15 without a measurement and restored on the author's decision (2026-12-22). Mechanism read in `ntfs.sys` build 26300 with Microsoft symbols: `NtfsMemoryUsage=2` doubles the extent-map cache limits (16000/8000 to 32000/16000) and the free ERESOURCE limit, any other value counts as `1`; `NtfsMftZoneReservation` multiplies an MFT zone capped at 200 MB, `0` counts as `1`. Keep the high bit of the last-access value: a plain `1` was reset to `0x80000002` at the next boot in the VM (26100.9949). The stock last-access policy is managed by Windows and depends on the size of the system volume. No gaming gain is measured.
@@ -185,6 +185,7 @@
 ## Backup/restore
 
 - Retain the five newest batch copies.
+- `Tout optimiser` adds the `runas` verbs in section 1, then may apply the Windows defaults in the same run: restore the verbs only outside `AIO_MODE=1` (menus [8] and [9]).
 - Capture both `runas` verbs before changing ownership; require complete native exports plus atomic hash-bound receipts.
 - Preserve unverifiable legacy/partial captures and refuse writes.
 - Verify hashes/scope before import, retain captures on refusal/readback mismatch, mark restoration before resumable cleanup and remove the receipt last.
