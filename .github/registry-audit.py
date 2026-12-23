@@ -15,6 +15,22 @@ DECISIONS = (".github/retired.json", ".github/nvidia-retired.json", ".github/bro
 CHANGES = ".github/changed.json"
 EVIDENCE = re.compile(r"(?:Measured|Unread|Author): \S")
 IDENT_BYTES = set(b"0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_")
+TYPES = {"DWORD": "DWord", "SZ": "String", "BINARY": "Binary"}
+STATES = {
+    (r"net\tcp", "Timestamps", "Disabled", "Allowed"),
+    (r"net\tcp", "MemoryPressureProtection", "Disabled", "Enabled"),
+    (r"net\tcp", "MaxSynRetransmissions", "2", "4"),
+    (r"net\ipv4", "DhcpMediaSense", "Disabled", "Enabled"),
+    (r"net\ipv6", "NeighborCacheLimit", "4096", "256"),
+    (r"bcd\current", "bootuxdisabled", "*", "absent"),
+    (r"plan\*", "Doublon", "Present", "absent"),
+    (r"file\systemroot", "SetTimerResolution.exe", "Present", "absent"),
+    (r"nic\*", "ms_server+ms_msclient", "Coupe", "Actif"),
+    (r"nic\*", "ms_lltdio+ms_rspndr", "Coupe", "Actif"),
+    (r"mp\defender", "ScanAvgCPULoadFactor+EnableLowCpuPriority+ScanScheduleDay", "5/True/8", "50/False/0"),
+    (r"enum\*", "EnhancedPowerManagementEnabled+SelectiveSuspendEnabled+SelectiveSuspendOn+WaitWakeEnabled"
+                "+IdleInWorkingState", "*", "inf"),
+}
 HIVES = {"hkey_local_machine": "hklm", "hkey_current_user": "hkcu", "hkey_users": "hku"}
 VARIABLE = re.compile(r"%%~?([a-zA-Z])|%([^%]+)%|!([^!]+)!")
 TOKEN = r'"[^"\n]*"|[^\s"&|<>()]+'
@@ -127,6 +143,57 @@ def writes(batch):
     return active
 
 
+def kinds(batch):
+    found = collections.defaultdict(set)
+    for path, options in REG_ADD.findall(batch.replace("\r\n", "\n")):
+        name = re.search(r'/v\s+("[^"]+"|\S+)', options, re.I)
+        kind = re.search(r"/t\s+REG_(DWORD|SZ|BINARY)\b", options, re.I)
+        if name and kind:
+            found[registry_key(path.strip('"'), name[1].strip('"'))].add(TYPES[kind[1].upper()])
+    return found
+
+
+def expected_kind(batch, key):
+    name = key.rsplit("\\", 1)[1]
+    for names, kind in re.findall(r"\$name -in ((?:'[^']+',?)+)\)\{return '(\w+)'\}", batch):
+        if name in names.casefold().replace("'", "").split(","):
+            return kind
+    return "DWord"
+
+
+def indirect(batch):
+    batch = "\n".join(line for line in batch.replace("\r\n", "\n").splitlines()
+                      if not re.match(r"\s*(?:::HISTPS\b|@?(?:rem|echo)\b)", line, re.I))
+    found = set()
+    for options in re.findall(r"\bset\s+(?:global|security|supplemental|heuristics)\s+([^&|<>\n]+)", batch, re.I):
+        found |= {"netsh:" + name for name in re.findall(r"(\w+)=", options)}
+    for options in re.findall(r"\bSet-MpPreference\s+([^;|}\n]+)", batch, re.I):
+        found |= {"defender:" + name for name in re.findall(r"(?:^|\s)-([a-z]\w+)", options, re.I)}
+    found |= {"defender:" + name for name in re.findall(r"\bAdd-MpPreference\s+-(\w+)", batch, re.I)}
+    found |= {"binding:" + name for name in re.findall(r"'(ms_\w+)'", batch, re.I)}
+    found |= {"power:" + guid for guid in re.findall(rf"\b(?:{GUID}|SUB_\w+)[\s:\"]+({GUID}|[A-Z]{{5,}}\w*)", batch)}
+    found |= {"task:" + name.strip("\\") for name in re.findall(r'"(\\?Microsoft\\[^"%!*\n]+)"', batch, re.I)}
+    found |= {"firewall:" + name for name in re.findall(r'firewall\s+add\s+rule\s+name="?([^"=\n]+?)"?\s+\w+=', batch, re.I)}
+    found |= {"property:" + name for name in
+              re.findall(r"\b(?:New|Set)-ItemProperty\b[^;|}\n]*?-Name\s+['\"]?([a-z]\w+)", batch, re.I)}
+    for names in re.findall(r'"WINOPT_SVC_[234]=([^"\n]+)"', batch):
+        found |= {"service:" + name for name in names.split(";") if re.fullmatch(r"[\w.-]+", name)}
+    return {name.casefold() for name in found}
+
+
+def recovered(key, rows):
+    kind, name = key.split(":", 1)
+    prefix = {"netsh": "net\\", "defender": "mp\\", "binding": "nic\\", "power": "pow\\", "task": "task\\",
+              "firewall": "fw\\", "service": "hklm\\system\\currentcontrolset\\services\\", "property": "hk"}[kind]
+    for row, (group, *_) in rows.items():
+        if group == "D" or not row.startswith(prefix):
+            continue
+        path, setting = row.rsplit("\\", 1)
+        if name in setting.split("+") or name in (row[len(prefix):], path[len(prefix):]) or path.endswith("\\" + name):
+            return True
+    return False
+
+
 def overlaps(left, right):
     parts = left.rsplit("\\", 1)
     other = right.rsplit("\\", 1)
@@ -173,23 +240,25 @@ def history_rows(batch):
         key = None
         if row:
             path = path.casefold()
-            if re.fullmatch(r"hk(?:lm|cu|u)(?:\\[^\\%!*]+)+(?:\\\*)?", path):
+            if re.fullmatch(r"hk(?:lm|cu|u)(?:\\[^\\%!*]+)+(?:\\\*)?", path) or re.fullmatch(
+                    r"hklm\\system\\currentcontrolset\\enum\\\w+\\\*\\\*\\device parameters\\\w+", path):
                 key = registry_key(path, name)
             elif path == r"nv\base profile" and re.fullmatch(r"[0-9]{1,10}", name) and int(name) <= 0xffffffff:
                 key = f"nip:{int(name)}"
-            elif re.fullmatch(rf"(?:bcd\\current|net\\(?:tcp|ipv[46])|pow\\{GUID}\\{GUID})", path):
+            elif re.fullmatch(rf"(?:bcd\\current|net\\(?:tcp|ipv[46])|pow\\{GUID}\\{GUID}|(?:enum|nic|plan)\\\*|"
+                              r"file\\systemroot|mp\\defender|fw\\[^\\*]+|cle\\hklm(?:\\[^\\*]+)+|task(?:\\[^\\*]+)+)", path):
                 key = f"{path}\\{name.casefold()}"
         if key and group != "D":
             if path.startswith("hk"):
-                valid = all(v.isdecimal() for v in prior) and (target.isdecimal() or target == "absent" or
+                number = r"[0-9]+|x(?:[0-9A-F]{2})+"
+                valid = all(re.fullmatch(number, v) for v in prior) and (re.fullmatch(number, target) or target == "absent" or
                         (target == "ndi" and path.endswith(r"\*")))
             elif path.startswith("pow"):
                 valid = name in ("AC", "DC") and target == "defaut" and all(v.isdecimal() for v in prior)
             else:
-                valid = (path, name, old, target) in {
-                    (r"net\tcp", "Timestamps", "Disabled", "Allowed"),
-                    (r"net\ipv6", "NeighborCacheLimit", "4096", "256"),
-                }
+                valid = (path, name, old, target) in STATES or (name, old, target) == ("Regle", "Active", "Inactive") or (
+                    path.startswith("cle") and re.fullmatch(r"(?:Attributs=\d,)+Vide", old) and target == "absent") or (
+                    path.startswith("task") and (old, target) == ("Desactivee", "Activee"))
             if not valid:
                 key = None
         if key is None:
@@ -227,7 +296,8 @@ def check(base, batch, current, rows, errors):
                 errors.append(f"Preuve absente (Measured:, Unread: ou Author:) {key}")
         return decisions, fresh
 
-    old = writes(previous(BATCH).decode("ascii")) | settings(previous(PROFILE))
+    before = previous(BATCH).decode("ascii")
+    old = writes(before) | settings(previous(PROFILE))
     current = current | settings(Path(PROFILE).read_bytes())
     _, changed = decided(CHANGES)
     for key in sorted(old.keys() & current.keys() - changed.keys()):
@@ -244,9 +314,18 @@ def check(base, batch, current, rows, errors):
         if key not in legacy and (r"\*" + "\\" in key or
                                   not any(overlaps(key, historic) for historic in legacy)):
             errors.append(f"Retrait sans décision de récupération {key}")
-    for hive, path, name in re.findall(r"(?m)^::SAFEPS '[^|]+\|(HKLM|HKCU)\|([^|]+)\|([^|]+)\|", batch):
+    types = kinds(before)
+    for key in sorted(old.keys() - current.keys() - covered):
+        for historic in sorted(legacy):
+            if overlaps(key, historic) and types[key] - {expected_kind(batch, historic)}:
+                errors.append(f"Type non reconnu par la récupération {key} : {','.join(sorted(types[key]))}")
+    for key in sorted(indirect(before) - indirect(batch) - covered):
+        if not recovered(key, rows):
+            errors.append(f"Retrait sans décision de récupération {key}")
+    for hive, path, name, value in re.findall(
+            r"(?m)^::SAFEPS '[^|]+\|(HKLM|HKCU)\|([^|]+)\|([^|]+)\|([^'|]+)", batch):
         key = registry_key(hive + "\\" + path, name)
-        if key in rows:
+        if key in rows and value in rows[key][2]:
             errors.append(f"Préférence encore gérée dans la récupération {key}")
     for key in sorted(rows.keys() | retired):
         if match := next((active for active in sorted(current) if overlaps(key, active)), None):
