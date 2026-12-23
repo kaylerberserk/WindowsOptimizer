@@ -1,6 +1,6 @@
 # WindowsOptimizer
 
-Windows 11 optimizer with three product files: `All in One.cmd` (one portable batch, strict 7-bit ASCII/CRLF), `launcher.ps1` (download/elevation), and the French user `README.md`. `Tools/`, `Game Configs/`, `LICENSE` and Git metadata are resources.
+Windows 11 optimizer with three product files: `All in One.cmd` (one portable batch, strict 7-bit ASCII; CRLF in the working copy, while Git and the raw URL serve LF on purpose), `launcher.ps1` (download/elevation), and the French user `README.md`. `Tools/`, `Game Configs/`, `LICENSE` and Git metadata are resources.
 
 Agent instructions are English; human documentation and console messages are French. Keep authored explanatory comments out of code; put necessary constraints and sources here or in [docs/batch-constraints.md](docs/batch-constraints.md). Preserve licenses, upstream notices, shebangs and tool directives.
 
