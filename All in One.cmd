@@ -6137,7 +6137,7 @@ if "!AIO_BG_JOBS!"=="1" if defined WINOPT_PS_PIPE (
 call :PS_CALL MEM_PROFILE
 :MEM_POWER_DONE
 if !errorlevel! NEQ 0 set /a "STEP_ERRORS+=1,MEMORY_POWER_ERROR=1"
-call :STEP_RESULT "Memoire, FTH et compression alignes avec le profil d'energie" "ERREUR" "La convergence du profil memoire est incomplete"
+call :STEP_RESULT "Memoire, FTH et compression configures" "ERREUR" "La convergence du profil memoire est incomplete"
 exit /b !MEMORY_POWER_ERROR!
 
 :STEP_RESULT
