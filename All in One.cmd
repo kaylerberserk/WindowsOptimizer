@@ -946,6 +946,11 @@ endlocal & set "WINOPT_HISTORY_MODE=" & exit /b %HISTORY_RC%
 ::HISTPS 'R|HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\MsMpEng.exe\PerfOptions|CpuPriorityClass|1|absent'
 ::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\*|LOWLATENCY|1|absent'
 ::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\*|Node3DLowLatency|1|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\*|D3PCLatency|1|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\*|F1TransitionLatency|1|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\*|RmDisableRegistryCaching|1|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Power|CoalescingTimerInterval|0|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Power|SleepStudyDisabled|1|absent'
 ::HISTPS 'D|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\*|PerfLevelSrc|8738,2222|absent'
 ::HISTPS 'D|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\*|PowerMizerEnable|0,1|absent'
 ::HISTPS 'D|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\*|PowerMizerLevel|1|absent'
@@ -1459,7 +1464,7 @@ endlocal & set "WINOPT_HISTORY_MODE=" & exit /b %HISTORY_RC%
 ::HISTPS         }elseif(($path+$name) -notmatch '%'){& $add $path $name}
 ::HISTPS     }
 ::HISTPS     foreach($p in (Get-Paths ('HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\*'))){
-::HISTPS         foreach($n in 'EnableUlps','EnableUlps_NA','DisableDynamicPstate','RmDisableRegistryCaching'){& $add $p $n}
+::HISTPS         foreach($n in 'EnableUlps','EnableUlps_NA','DisableDynamicPstate'){& $add $p $n}
 ::HISTPS     }
 ::HISTPS     foreach($p in (Get-Paths ('HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e972-e325-11ce-bfc1-08002be10318}\*'))){
 ::HISTPS         $k=(Get-Hive $p).OpenSubKey((Get-Sub $p),$false)
@@ -2333,7 +2338,7 @@ reg add "HKCU\Software\Microsoft\InputPersonalization\TrainedDataStore" /v Harve
 reg add "HKCU\Software\Microsoft\Personalization\Settings" /v AcceptedPrivacyPolicy /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKCU\Control Panel\International\User Profile" /v HttpAcceptLanguageOptOut /t REG_DWORD /d 1 /f >nul 2>&1
 reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\SearchSettings" /v IsDeviceSearchHistoryEnabled /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\AutoplayHandlers" /v DisableAutoplay /t REG_DWORD /d 1 /f >nul 2>&1
+reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\AutoplayHandlers" /v DisableAutoplay /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\Windows.SystemToast.Suggested" /v Enabled /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\SystemSettings\AccountNotifications" /v EnableAccountNotifications /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v Start_AccountNotifications /t REG_DWORD /d 0 /f >nul 2>&1
@@ -3078,22 +3083,14 @@ if "!PROFIL_USAGE!"=="0" (
 if "!PROFIL_USAGE!"=="0" (echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Telemetrie AMD desactivee%COLOR_RESET%) else (echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Overrides AMD retires.%COLOR_RESET%)
 
 REM  4.5 - NVIDIA Low Latency
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Configuration des reglages de latence NVIDIA...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Nettoyage des anciens reglages de latence NVIDIA...%COLOR_RESET%
 for /f "tokens=*" %%K in ('%WINOPT_QUERY_GPU_CLASS%') do (
     reg query "%%K" /v ProviderName 2>nul | findstr /i "NVIDIA" >nul 2>&1
     if !errorlevel! EQU 0 (
-        for %%V in (LOWLATENCY Node3DLowLatency) do reg delete "%%K" /v "%%V" /f >nul 2>&1
-        for %%V in (D3PCLatency F1TransitionLatency) do (
-            if "!PROFIL_USAGE!"=="0" (
-                reg add "%%K" /v "%%V" /t REG_DWORD /d 1 /f >nul 2>&1
-                if errorlevel 1 set "GPU_SECTION_ERROR=1"
-            ) else (
-                reg delete "%%K" /v "%%V" /f >nul 2>&1
-            )
-        )
+        for %%V in (LOWLATENCY Node3DLowLatency D3PCLatency F1TransitionLatency) do reg delete "%%K" /v "%%V" /f >nul 2>&1
     )
 )
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Reglages de latence demandes aux pilotes NVIDIA detectes.%COLOR_RESET%
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Latence NVIDIA rendue au pilote.%COLOR_RESET%
 
 REM  4.6 - HAGS Enable
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Activation de la planification GPU acceleree...%COLOR_RESET%
@@ -3524,9 +3521,8 @@ for /f "tokens=*" %%K in ('%WINOPT_QUERY_GPU_CLASS%') do (
   )
   reg query "%%K" /v ProviderName 2>nul | findstr /i "NVIDIA" >nul 2>&1
   if !errorlevel! EQU 0 (
-    for %%V in (PowerMizerEnable PowerMizerLevel PowerMizerLevelAC PerfLevelSrc) do reg delete "%%K" /v "%%V" /f >nul 2>&1
     reg add "%%K" /v DisableDynamicPstate /t REG_DWORD /d 1 /f >nul 2>&1
-    reg add "%%K" /v RmDisableRegistryCaching /t REG_DWORD /d 1 /f >nul 2>&1
+    reg delete "%%K" /v RmDisableRegistryCaching /f >nul 2>&1
   )
 )
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Gestion d'energie du GPU reglee pour les performances.%COLOR_RESET%
@@ -3593,7 +3589,7 @@ call :STEP_RESULT "Mise en veille des peripheriques HID et USB reduite" "" "Mise
 REM  7.8 - Configuration generale du systeme d'alimentation
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Configuration du systeme d'alimentation...%COLOR_RESET%
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\WcmSvc\GroupPolicy" /v fDisablePowerManagement /t REG_DWORD /d 1 /f >nul 2>&1
-reg add "HKLM\SYSTEM\CurrentControlSet\Control\Power" /v SleepStudyDisabled /t REG_DWORD /d 1 /f >nul 2>&1
+reg delete "HKLM\SYSTEM\CurrentControlSet\Control\Power" /v SleepStudyDisabled /f >nul 2>&1
 reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Power" /v SleepStudyDisabled /t REG_DWORD /d 1 /f >nul 2>&1
 
 REM  7.9 - Desactivation des Timer Coalescing et DPC
@@ -3610,7 +3606,7 @@ reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Kernel" /v Global
 reg delete "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Kernel" /v CoalescingTimerInterval /f >nul 2>&1
 reg delete "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Executive" /v CoalescingTimerInterval /f >nul 2>&1
 reg delete "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Power" /v CoalescingTimerInterval /f >nul 2>&1
-reg add "HKLM\SYSTEM\CurrentControlSet\Control\Power" /v CoalescingTimerInterval /t REG_DWORD /d 0 /f >nul 2>&1
+reg delete "HKLM\SYSTEM\CurrentControlSet\Control\Power" /v CoalescingTimerInterval /f >nul 2>&1
 reg delete "HKLM\SYSTEM\CurrentControlSet\Control\Power\ModernSleep" /v CoalescingTimerInterval /f >nul 2>&1
 reg delete "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management" /v CoalescingTimerInterval /f >nul 2>&1
 reg delete "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager" /v CoalescingTimerInterval /f >nul 2>&1
@@ -3918,10 +3914,6 @@ echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Restauration de la gesti
 for /f "tokens=*" %%K in ('%WINOPT_QUERY_GPU_CLASS%') do (
   reg delete "%%K" /v EnableUlps /f >nul 2>&1
   reg delete "%%K" /v EnableUlps_NA /f >nul 2>&1
-  reg delete "%%K" /v PowerMizerEnable /f >nul 2>&1
-  reg delete "%%K" /v PowerMizerLevel /f >nul 2>&1
-  reg delete "%%K" /v PowerMizerLevelAC /f >nul 2>&1
-  reg delete "%%K" /v PerfLevelSrc /f >nul 2>&1
   reg delete "%%K" /v DisableDynamicPstate /f >nul 2>&1
   reg delete "%%K" /v RmDisableRegistryCaching /f >nul 2>&1
 )
