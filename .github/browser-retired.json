@@ -1,10 +1,10 @@
 {
-  "hkcu\\software\\policies\\google\\chrome\\backgroundmodeenabled": "Respect browser choices. No automatic change to previous policies without an original backup.",
+  "hkcu\\software\\policies\\google\\chrome\\backgroundmodeenabled": "Author: 2026-12-23, the owner asked that Tout optimiser put values left by earlier versions back to the Windows state, once and with an undo.",
   "hkcu\\software\\policies\\google\\chrome\\dnsoverhttpstemplates": "Deleted only when it still holds the Cloudflare template written by earlier versions.",
-  "hkcu\\software\\policies\\microsoft\\edge\\backgroundmodeenabled": "Respect browser choices. No automatic change to previous policies without an original backup.",
+  "hkcu\\software\\policies\\microsoft\\edge\\backgroundmodeenabled": "Author: 2026-12-23, the owner asked that Tout optimiser put values left by earlier versions back to the Windows state, once and with an undo.",
   "hkcu\\software\\policies\\microsoft\\edge\\dnsoverhttpstemplates": "Deleted only when it still holds the Cloudflare template written by earlier versions.",
-  "hkcu\\software\\policies\\microsoft\\edge\\edgecollectionsenabled": "Respect browser choices. No automatic change to previous policies without an original backup.",
+  "hkcu\\software\\policies\\microsoft\\edge\\edgecollectionsenabled": "Author: 2026-12-23, the owner asked that Tout optimiser put values left by earlier versions back to the Windows state, once and with an undo.",
   "hkcu\\software\\policies\\microsoft\\edge\\networkpredictionoptions": "Moved from unconditional reg add to conditional ::BROWSERPS setup (sets 0 only when no Edge policy already exists).",
-  "hkcu\\software\\policies\\microsoft\\edge\\newtabpageprerenderenabled": "Respect browser choices. No automatic change to previous policies without an original backup.",
-  "hkcu\\software\\policies\\microsoft\\edge\\startupboostenabled": "Respect browser choices. No automatic change to previous policies without an original backup."
+  "hkcu\\software\\policies\\microsoft\\edge\\newtabpageprerenderenabled": "Author: 2026-12-23, the owner asked that Tout optimiser put values left by earlier versions back to the Windows state, once and with an undo.",
+  "hkcu\\software\\policies\\microsoft\\edge\\startupboostenabled": "Author: 2026-12-23, the owner asked that Tout optimiser put values left by earlier versions back to the Windows state, once and with an undo."
 }

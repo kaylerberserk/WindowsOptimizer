@@ -65,19 +65,24 @@ Ouvrez **[V]** quand vous voulez : après une mise à jour de Windows ou d'un pi
 
 | Question | Ce qui est vérifié |
 |---|---|
-| Reste-t-il des réglages obsolètes ? | Les valeurs que les anciennes versions écrivaient et que le script n'utilise plus, avec leur valeur exacte. |
+| Reste-t-il des réglages obsolètes ? | Ce que les anciennes versions écrivaient et que le script n'utilise plus, avec la valeur exacte : registre, tâches, services, réseau, énergie des appareils, pare-feu et Defender. |
 | Des protections sont-elles restées affaiblies ? | Les protections Windows coupées par d'anciennes versions, à remettre comme Windows. |
 | Votre profil est-il toujours en place ? | Chaque valeur est comparée à celle relevée après **Tout optimiser** : registre, services, plan d'alimentation, carte réseau, carte graphique et TCP. |
 
 | Choix | Effet |
 |---|---|
 | **[1] Corriger, conseillé** | Retire les restes techniques et remet les protections affaiblies. Si le profil a changé, propose de le réappliquer sans toucher à Defender, à l'UAC, aux protections, aux animations ni à l'IA. |
-| **[2] Avec les préférences** | Remet aussi à la valeur de Windows les anciens choix personnels et certaines propriétés de carte réseau. |
+| **[2] Avec les préférences** | Remet aussi à la valeur de Windows les préférences posées par les anciennes versions, y compris celles revenues après un premier nettoyage. |
 | **[3] Valeur par valeur** | Demande **O** pour chaque valeur, même celles d'origine incertaine. Entrée conserve la valeur. |
 | **[4] Annuler** | Rétablit le dernier lot corrigé sur ce PC avec ce compte. Une valeur modifiée depuis est préservée. |
 | **[5] Détails** | Liste tout, avec le plan d'alimentation, le timer, NTFS et, sur NVIDIA, le profil global. Le script peut alors télécharger temporairement Profile Inspector. |
 
-**Tout optimiser** retire lui-même les restes techniques, puis enregistre votre profil pour ce suivi. Les protections et les préférences attendent toujours votre accord.
+**Tout optimiser** remet lui-même à la valeur de Windows ce que les anciennes versions ont laissé, préférences comprises, puis enregistre votre profil pour ce suivi. Seules les protections affaiblies attendent votre accord.
+
+- **Si vous aviez choisi vous-même exactement la même valeur**, elle repasse aussi à celle de Windows. **[4]** annule tout le lot.
+- **Une préférence n'est remise qu'une fois.** Si vous l'annulez ou la remettez ensuite, **Tout optimiser** n'y touche plus : seul **[2]** la propose encore.
+- **Restent en place** : la mise à l'échelle de l'écran, le verrouillage numérique, le démarrage rapide de Windows, l'hyperviseur et les réglages qu'un outil comme MSI Afterburner peut écrire.
+- **Ne peuvent pas être recréées** : les applications désinstallées et les tâches de mise à jour d'Edge supprimées par d'anciennes versions.
 
 <details>
 <summary>Limites et sauvegarde</summary>
