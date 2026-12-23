@@ -59,6 +59,10 @@ class CheckBatchTests(unittest.TestCase):
         self.assertEqual(dyn.returncode, 1)
         self.assertIn("dynamic goto target", dyn.stdout)
 
+        bar = self._run(b"@echo off\r\nset /a \"X_TOTAL=3\"\r\ncall :MOVE\r\ncall :MOVE\r\nexit /b 0\r\n:MOVE\r\nset /a \"X_STEP+=1\"\r\nexit /b 0\r\n")
+        self.assertEqual(bar.returncode, 1)
+        self.assertIn("set X_TOTAL=2", bar.stdout)
+
     def test_unreadable_file_returns_43(self):
         res = subprocess.run(
             [sys.executable, "-B", str(CHECK), "/nonexistent/winopt/missing.cmd"],
