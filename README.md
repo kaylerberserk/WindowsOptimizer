@@ -124,10 +124,11 @@ Choisissez un usage et un niveau d'énergie. Les sections **[1] à [7]** ne dema
 - **Réseau, Performance Max** : économies d'énergie de la carte réseau réduites, selon ce que propose le pilote ; avec Gaming, regroupement des paquets (RSC, LSO) coupé en plus.
 - **Menu Réseau [5] et Tout optimiser** demandent la désactivation d’ECN pour TCP. Performance Max écarte le travail de la carte réseau du premier cœur du processeur, si le pilote l’accepte. Éco restaure les valeurs sauvegardées pour le délai de connexion TCP, le nombre de retransmissions, les algorithmes de congestion et la répartition RSS par carte. Sans sauvegarde, ces réglages restent en place.
 - **Gaming** demande la fréquence de rafraîchissement variable (VRR) pour les jeux et écrans compatibles. Tous les profils laissent Windows gérer les accusés de réception TCP, gardent les files d’attente de la souris et du clavier à la valeur de Windows et préservent la mise à l’échelle de l’affichage. Normal restaure les trois préférences DirectX sauvegardées par Gaming et conserve les autres options.
-- **Performance Max** : compression mémoire coupée au-delà de 8 Go de RAM, économies d'énergie des disques coupées (Eco les rétablit).
+- **Tous les profils** : compression mémoire coupée au-delà de 8 Go de RAM, activée jusqu'à 8 Go.
+- **Performance Max** : économies d'énergie des disques coupées (Eco les rétablit).
 - Dans **Tout optimiser**, répondre **N** à la question sur Defender conserve ses réglages et ceux de SmartScreen, même en Performance Max. Si vous répondez **O** et que Windows bloque l’arrêt, Performance Max allège les analyses à la place : 5 % du processeur visés, priorité basse, sans analyse hebdomadaire, fichiers réseau et amovibles ignorés. **[G] → [9] → [3]** permet de restaurer les anciens réglages d’analyse sauvegardés.
 - Defender peut signaler les modifications du fichier **hosts**. Le script ne crée plus d’exclusion automatique. **[G] → [9] → [6]** permet de supprimer après confirmation toute exclusion de ce chemin exact, y compris une exclusion personnelle.
-- **Menu contextuel** : ajoute « Devenir Propriétaire » aux fichiers et dossiers (prise de possession `takeown`/`icacls`) ; le mode **Défaut Windows** restaure l'état capturé.
+- **Menu contextuel** : ajoute « Devenir Propriétaire » aux fichiers et dossiers (prise de possession `takeown`/`icacls`) ; choisi dans **[8]**, le mode **Défaut Windows** restaure l'état capturé.
 
 ### Menu principal
 
@@ -136,7 +137,7 @@ Choisissez un usage et un niveau d'énergie. Les sections **[1] à [7]** ne dema
 | **[O]** | Tout optimiser | Pose les questions d’usage, d’énergie et d’options Windows, puis demande confirmation. |
 | **[V]** | Vérifier mon PC | Cherche les restes d'anciennes versions, les protections affaiblies et les réglages qui ont changé, puis propose de corriger. |
 | **[1]** | Système, avancé | Réglages système, confidentialité, services et suggestions Windows. |
-| **[2]** | Mémoire | Gestion de la RAM et de la compression mémoire selon les profils. |
+| **[2]** | Mémoire | Gestion de la RAM selon les profils et de la compression mémoire selon la quantité de RAM. |
 | **[3]** | Disques | Gaming : dates d’accès, noms courts 8.3 et compression NTFS coupés, caches NTFS doublés. Normal : valeurs de Windows. Entretien des SSD et maintenance Windows conservés. |
 | **[4]** | GPU | Réglages graphiques et de latence compatibles avec le matériel. |
 | **[5]** | Réseau | Réglages de connexion et de la carte réseau selon l'usage et l'énergie. |
