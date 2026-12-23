@@ -3,5 +3,6 @@
   "hklm\\system\\currentcontrolset\\control\\filesystem\\ntfsdisable8dot3namecreation": "Author: 2026-12-22, restore the Gaming value removed on 2026-07-15 without a measurement.",
   "hklm\\system\\currentcontrolset\\control\\filesystem\\ntfsdisablecompression": "Author: 2026-12-22, restore the Gaming value removed on 2026-07-15 without a measurement.",
   "hklm\\system\\currentcontrolset\\control\\filesystem\\ntfsmemoryusage": "Author: 2026-12-22, restore the Gaming value removed on 2026-07-15 without a measurement. ntfs.sys doubles its extent-map cache limits with 2.",
-  "hklm\\system\\currentcontrolset\\control\\filesystem\\ntfsmftzonereservation": "Author: 2026-12-22, restore the Gaming value removed on 2026-07-15 without a measurement."
+  "hklm\\system\\currentcontrolset\\control\\filesystem\\ntfsmftzonereservation": "Author: 2026-12-22, restore the Gaming value removed on 2026-07-15 without a measurement.",
+  "hklm\\system\\currentcontrolset\\services\\kbdclass\\parameters\\keyboarddataqueuesize": "Author: 2026-12-22, apply what the binaries prove. mouclass and kbdclass deliver events straight to a pending read, so a queue below the default 100 cannot lower latency and only drops events sooner."
 }

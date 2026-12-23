@@ -904,6 +904,32 @@ goto :RECUPERATION_HISTORIQUE
 ::HISTPS 'R|POW\54533251-82be-4824-96c1-47b60b740d00\bae08b81-2d5e-4688-ad6a-13243356654b|AC|2,5|defaut'
 ::HISTPS 'R|POW\54533251-82be-4824-96c1-47b60b740d00\bae08b81-2d5e-4688-ad6a-13243356654b|DC|2,5|defaut'
 ::HISTPS 'R|POW\de830923-a562-41af-a086-e3a2c6bad2da\e69653ca-cf7f-4f05-aa73-cb833fa90ad4|DC|20,100|defaut'
+::HISTPS 'R|HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\MsMpEng.exe\PerfOptions|CpuPriorityClass|1|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\*|LOWLATENCY|1|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\*|Node3DLowLatency|1|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\*|PerfLevelSrc|8738,2222|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\*|PowerMizerEnable|0,1|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\*|PowerMizerLevel|1|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\*|PowerMizerLevelAC|1|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control|CoalescingTimerInterval|0|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Power\ModernSleep|CoalescingTimerInterval|0|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Session Manager|CoalescingTimerInterval|0|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Executive|CoalescingTimerInterval|0|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\kernel|CoalescingTimerInterval|0|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management|CoalescingTimerInterval|0|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Power|CoalescingTimerInterval|0|absent'
+::HISTPS 'P|HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\kernel|DisableExceptionChainValidation|1|absent'
+::HISTPS 'P|HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\kernel|DisableTsx|1|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\kernel|KernelSEHOPEnabled|0|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\kernel|MinimumDpcRate|1|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Services\AFD\Parameters|FastSendDatagramThreshold|1500,65536|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Services\mouclass\Parameters|MouseDataQueueSize|20,32,64|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Services\pci\Parameters|ASPMOptOut|1|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters|Tcp1323Opts|1,3|absent'
+::HISTPS 'P|HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces\*|TcpAckFrequency|1|absent'
+::HISTPS 'P|HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces\*|TcpDelAckTicks|0|absent'
+::HISTPS 'P|HKLM\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters\Interfaces\*|TcpAckFrequency|1|absent'
+::HISTPS 'P|HKLM\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters\Interfaces\*|TcpDelAckTicks|0|absent'
 ::HISTPS 'P|HKCU\Control Panel\Desktop|AutoEndTasks|1|absent'
 ::HISTPS 'P|HKCU\Control Panel\Desktop|ExtendedUIHoverTime|0|absent'
 ::HISTPS 'P|HKCU\Control Panel\Desktop|HungAppTimeout|1000,2000|absent'
@@ -1141,7 +1167,7 @@ goto :RECUPERATION_HISTORIQUE
 ::HISTPS     if($path -notmatch '\\Class\\'){return ''}
 ::HISTPS     $k=(Get-Hive $path).OpenSubKey((Get-Sub $path),$false)
 ::HISTPS     if(!$k){return ''}
-::HISTPS     try{return [string]$k.GetValue('NetCfgInstanceId')}finally{$k.Dispose()}
+::HISTPS     try{$v=$k.GetValue('NetCfgInstanceId');if(!$v){$v=$k.GetValue('MatchingDeviceId')};return [string]$v}finally{$k.Dispose()}
 ::HISTPS }
 ::HISTPS function Expected-Kind($path,$name,$target){
 ::HISTPS     if($path -notmatch '^HK'){return ''}
@@ -1594,7 +1620,7 @@ if "!PROFIL_USAGE!"=="0" (
     echo %COLOR_WHITE% Vous avez choisi GAMING pour privilegier les jeux et la reactivite.%COLOR_RESET%
     echo %COLOR_WHITE% Le script peut adapter les protections Windows a cet usage :%COLOR_RESET%
     echo %COLOR_WHITE% il active VBS et HVCI, utiles aux anti-cheats modernes, et reduit%COLOR_RESET%
-    echo %COLOR_WHITE% les mitigations CPU, SEHOP et la protection des pilotes.%COLOR_RESET%
+    echo %COLOR_WHITE% les mitigations CPU et la protection des pilotes.%COLOR_RESET%
     echo.
     echo %COLOR_RED% [AVANCE]%COLOR_RESET% %COLOR_WHITE%Protection reduite ; compatibilite et gain non garantis.%COLOR_RESET%
     echo %COLOR_YELLOW% [INFO]%COLOR_RESET% %COLOR_WHITE%Modifiable ensuite depuis Gerer les protections Windows.%COLOR_RESET%
@@ -2011,18 +2037,12 @@ echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Reglage de la reactivite
 if "!PROFIL_USAGE!"=="0" (
     reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\csrss.exe\PerfOptions" /v CpuPriorityClass /t REG_DWORD /d 3 /f >nul 2>&1
     reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\csrss.exe\PerfOptions" /v IoPriority /t REG_DWORD /d 3 /f >nul 2>&1
-    if not "!AIO_MODE!"=="1" (
-        reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\MsMpEng.exe\PerfOptions" /v CpuPriorityClass /t REG_DWORD /d 1 /f >nul 2>&1
-    )
     reg add "HKLM\SYSTEM\CurrentControlSet\Control\PriorityControl" /v "Win32PrioritySeparation" /t REG_DWORD /d 38 /f >nul 2>&1
 ) else (
     reg add "HKLM\SYSTEM\CurrentControlSet\Control\PriorityControl" /v "Win32PrioritySeparation" /t REG_DWORD /d 2 /f >nul 2>&1
     for %%V in (CpuPriorityClass IoPriority) do reg delete "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\csrss.exe\PerfOptions" /v "%%V" /f >nul 2>&1
-    if not "!AIO_MODE!"=="1" (
-        reg delete "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\MsMpEng.exe\PerfOptions" /v CpuPriorityClass /f >nul 2>&1
-        reg delete "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\MsMpEngCP.exe\PerfOptions" /v CpuPriorityClass /f >nul 2>&1
-    )
 )
+for %%E in (MsMpEng.exe MsMpEngCP.exe) do reg delete "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\%%E\PerfOptions" /v CpuPriorityClass /f >nul 2>&1
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Reglages de reactivite appliques%COLOR_RESET%
 
 REM  1.2 - Profil Gaming MMCSS SystemProfile\Tasks\Games
@@ -2838,7 +2858,8 @@ echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Configuration des reglag
 for /f "tokens=*" %%K in ('%WINOPT_QUERY_GPU_CLASS%') do (
     reg query "%%K" /v ProviderName 2>nul | findstr /i "NVIDIA" >nul 2>&1
     if !errorlevel! EQU 0 (
-        for %%V in (LOWLATENCY Node3DLowLatency D3PCLatency F1TransitionLatency) do (
+        for %%V in (LOWLATENCY Node3DLowLatency) do reg delete "%%K" /v "%%V" /f >nul 2>&1
+        for %%V in (D3PCLatency F1TransitionLatency) do (
             if "!PROFIL_USAGE!"=="0" (
                 reg add "%%K" /v "%%V" /t REG_DWORD /d 1 /f >nul 2>&1
                 if errorlevel 1 set "GPU_SECTION_ERROR=1"
@@ -2947,21 +2968,20 @@ if errorlevel 1 (
 
 REM  5.3 - Parametres TCP registre
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Parametres TCP registre...%COLOR_RESET%
+reg delete "HKLM\SYSTEM\CurrentControlSet\Services\AFD\Parameters" /v FastSendDatagramThreshold /f >nul 2>&1
 if "!PROFIL_USAGE!"=="0" (
-    reg add "HKLM\SYSTEM\CurrentControlSet\Services\AFD\Parameters" /v FastSendDatagramThreshold /t REG_DWORD /d 65536 /f >nul 2>&1
     netsh int ipv4 set global loopbacklargemtu=disabled >nul 2>&1
     netsh int ipv6 set global loopbacklargemtu=disabled >nul 2>&1
 ) else (
-    reg delete "HKLM\SYSTEM\CurrentControlSet\Services\AFD\Parameters" /v FastSendDatagramThreshold /f >nul 2>&1
     netsh int ipv4 set global loopbacklargemtu=enabled >nul 2>&1
     netsh int ipv6 set global loopbacklargemtu=enabled >nul 2>&1
 )
+reg delete "HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters" /v Tcp1323Opts /f >nul 2>&1
 if "!PROFIL_USAGE!"=="0" (
-    reg add "HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters" /v Tcp1323Opts /t REG_DWORD /d 3 /f >nul 2>&1
     reg add "HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters" /v EnablePMTUDiscovery /t REG_DWORD /d 1 /f >nul 2>&1
     reg add "HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters" /v TcpMaxDataRetransmissions /t REG_DWORD /d 5 /f >nul 2>&1
 ) else (
-    for %%V in (Tcp1323Opts EnablePMTUDiscovery TcpMaxDataRetransmissions) do reg delete "HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters" /v "%%V" /f >nul 2>&1
+    for %%V in (EnablePMTUDiscovery TcpMaxDataRetransmissions) do reg delete "HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters" /v "%%V" /f >nul 2>&1
 )
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Registre TCP configure%COLOR_RESET%
 REM  5.4 - MSI Mode cartes reseau
@@ -2985,19 +3005,9 @@ if "!PROFIL_USAGE!"=="0" (
 if "!PROFIL_USAGE!"=="0" (echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%BITS optimise%COLOR_RESET%) else (echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Override BITS retire.%COLOR_RESET%)
 
 REM  5.6 - Nagle/DelACK (ECO/Normal->defaut natif, Gaming+MaxPerf->agressif)
-if "!PROFIL_POWER!"=="1" (
-    echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Restauration de la connexion pour le mode Eco...%COLOR_RESET%
-    call :RESET_NAGLE_PROFILE
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Parametres de connexion rendus aux valeurs Windows pour le profil Eco.%COLOR_RESET%
-) else if "!PROFIL_USAGE!"=="0" (
-    echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Reglage de la connexion pour reduire la latence...%COLOR_RESET%
-    call :SET_NAGLE_PROFILE 1 0
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Connexion reglee pour le profil Gaming.%COLOR_RESET%
-) else (
-    echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Restauration des parametres de connexion aux valeurs Windows...%COLOR_RESET%
-    call :RESET_NAGLE_PROFILE
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Connexion reglee sur les valeurs du profil Normal.%COLOR_RESET%
-)
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Restauration des accuses de reception TCP de Windows...%COLOR_RESET%
+call :RESET_NAGLE_PROFILE
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Accuses de reception TCP geres par Windows.%COLOR_RESET%
 
 REM  5.7 - Optimisation cartes reseau
 if "!PROFIL_POWER!"=="0" (
@@ -3175,15 +3185,9 @@ reg add "HKCU\Control Panel\Mouse" /v "SnapToDefaultButton" /t REG_SZ /d "0" /f 
 for %%V in (MouseDataQueueSize ThreadPriority) do reg delete "HKLM\SYSTEM\CurrentControlSet\Services\mouhid\Parameters" /v "%%V" /f >nul 2>&1
 for %%V in (KeyboardDataQueueSize ThreadPriority) do reg delete "HKLM\SYSTEM\CurrentControlSet\Services\kbdhid\Parameters" /v "%%V" /f >nul 2>&1
 reg delete "HKLM\SYSTEM\CurrentControlSet\Services\kbdclass\Parameters" /v "ThreadPriority" /f >nul 2>&1
-if "!PROFIL_USAGE!"=="0" (
-    reg add "HKLM\SYSTEM\CurrentControlSet\Services\mouclass\Parameters" /v "MouseDataQueueSize" /t REG_DWORD /d 64 /f >nul 2>&1
-    reg add "HKLM\SYSTEM\CurrentControlSet\Services\kbdclass\Parameters" /v "KeyboardDataQueueSize" /t REG_DWORD /d 64 /f >nul 2>&1
-) else (
-    echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Restauration des reglages souris et clavier du profil Normal...%COLOR_RESET%
-    reg delete "HKLM\SYSTEM\CurrentControlSet\Services\mouclass\Parameters" /v "MouseDataQueueSize" /f >nul 2>&1
-    reg add "HKLM\SYSTEM\CurrentControlSet\Services\kbdclass\Parameters" /v "KeyboardDataQueueSize" /t REG_DWORD /d 100 /f >nul 2>&1
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Reglages souris et clavier demandes aux valeurs Windows.%COLOR_RESET%
-)
+reg delete "HKLM\SYSTEM\CurrentControlSet\Services\mouclass\Parameters" /v "MouseDataQueueSize" /f >nul 2>&1
+reg add "HKLM\SYSTEM\CurrentControlSet\Services\kbdclass\Parameters" /v "KeyboardDataQueueSize" /t REG_DWORD /d 100 /f >nul 2>&1
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Files d'attente souris et clavier demandees aux valeurs Windows.%COLOR_RESET%
 if "!PROFIL_USAGE!"=="0" (
     reg add "HKLM\SYSTEM\CurrentControlSet\Services\mouhid\Parameters" /v "TreatAbsolutePointerAsAbsolute" /t REG_DWORD /d 1 /f >nul 2>&1
     reg add "HKLM\SYSTEM\CurrentControlSet\Services\mouhid\Parameters" /v "TreatAbsoluteAsRelative" /t REG_DWORD /d 0 /f >nul 2>&1
@@ -3195,11 +3199,7 @@ echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Parametres souris et HID opti
 
 REM  6.2 - Clavier optimise
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Optimisation de la reactivite clavier...%COLOR_RESET%
-if "!PROFIL_USAGE!"=="0" (
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%File clavier demandee a 64 entrees pour le profil Gaming.%COLOR_RESET%
-) else (
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%File clavier demandee a 100 entrees pour le profil Normal.%COLOR_RESET%
-)
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%File clavier demandee a 100 entrees, valeur de Windows.%COLOR_RESET%
 
 REM  6.3 - Win8 Scaling (Profil GAMING uniquement)
 echo %COLOR_CYAN%[IGNORE]%COLOR_RESET% %COLOR_WHITE%Mise a l'echelle Windows conservee.%COLOR_RESET%
@@ -3313,10 +3313,7 @@ for /f "tokens=*" %%K in ('%WINOPT_QUERY_GPU_CLASS%') do (
   )
   reg query "%%K" /v ProviderName 2>nul | findstr /i "NVIDIA" >nul 2>&1
   if !errorlevel! EQU 0 (
-    reg add "%%K" /v PowerMizerEnable /t REG_DWORD /d 1 /f >nul 2>&1
-    reg add "%%K" /v PowerMizerLevel /t REG_DWORD /d 1 /f >nul 2>&1
-    reg add "%%K" /v PowerMizerLevelAC /t REG_DWORD /d 1 /f >nul 2>&1
-    reg add "%%K" /v PerfLevelSrc /t REG_DWORD /d 0x2222 /f >nul 2>&1
+    for %%V in (PowerMizerEnable PowerMizerLevel PowerMizerLevelAC PerfLevelSrc) do reg delete "%%K" /v "%%V" /f >nul 2>&1
     reg add "%%K" /v DisableDynamicPstate /t REG_DWORD /d 1 /f >nul 2>&1
     reg add "%%K" /v RmDisableRegistryCaching /t REG_DWORD /d 1 /f >nul 2>&1
   )
@@ -3396,18 +3393,18 @@ if defined WINOPT_PS_PIPE (
     if !errorlevel! EQU 0 goto :REG_DONE_RBLK_17
 )
 REM WINOPT_REG_START RBLK_17
-reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Kernel" /v MinimumDpcRate /t REG_DWORD /d 1 /f >nul 2>&1
-reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Kernel" /v DisableTsx /t REG_DWORD /d 1 /f >nul 2>&1
+reg delete "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Kernel" /v MinimumDpcRate /f >nul 2>&1
+reg delete "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Kernel" /v DisableTsx /f >nul 2>&1
 reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Kernel" /v GlobalTimerResolutionRequests /t REG_DWORD /d 1 /f >nul 2>&1
-reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Kernel" /v CoalescingTimerInterval /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Executive" /v CoalescingTimerInterval /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Power" /v CoalescingTimerInterval /t REG_DWORD /d 0 /f >nul 2>&1
+reg delete "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Kernel" /v CoalescingTimerInterval /f >nul 2>&1
+reg delete "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Executive" /v CoalescingTimerInterval /f >nul 2>&1
+reg delete "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Power" /v CoalescingTimerInterval /f >nul 2>&1
 reg add "HKLM\SYSTEM\CurrentControlSet\Control\Power" /v CoalescingTimerInterval /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKLM\SYSTEM\CurrentControlSet\Control\Power\ModernSleep" /v CoalescingTimerInterval /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management" /v CoalescingTimerInterval /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager" /v CoalescingTimerInterval /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKLM\SYSTEM\CurrentControlSet\Control" /v CoalescingTimerInterval /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKLM\SYSTEM\ControlSet001\Control" /v CoalescingTimerInterval /t REG_DWORD /d 0 /f >nul 2>&1
+reg delete "HKLM\SYSTEM\CurrentControlSet\Control\Power\ModernSleep" /v CoalescingTimerInterval /f >nul 2>&1
+reg delete "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management" /v CoalescingTimerInterval /f >nul 2>&1
+reg delete "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager" /v CoalescingTimerInterval /f >nul 2>&1
+reg delete "HKLM\SYSTEM\CurrentControlSet\Control" /v CoalescingTimerInterval /f >nul 2>&1
+reg delete "HKLM\SYSTEM\ControlSet001\Control" /v CoalescingTimerInterval /f >nul 2>&1
 reg add "HKLM\SYSTEM\CurrentControlSet\Control\Power" /v EnergyEstimationEnabled /t REG_DWORD /d 0 /f >nul 2>&1
 REM WINOPT_REG_END RBLK_17
 :REG_DONE_RBLK_17
@@ -3528,9 +3525,8 @@ reg add "HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerThrottling" /v PowerTh
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Reglage de la limitation automatique demande.%COLOR_RESET%
 
 REM  7.12 - Desactivation ASPM
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Le lien PCI Express evite les economies d'energie.%COLOR_RESET%
-reg add "HKLM\SYSTEM\CurrentControlSet\Services\pci\Parameters" /v ASPMOptOut /t REG_DWORD /d 1 /f >nul 2>&1
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Reglage PCI Express demande ; latence potentiellement reduite.%COLOR_RESET%
+reg delete "HKLM\SYSTEM\CurrentControlSet\Services\pci\Parameters" /v ASPMOptOut /f >nul 2>&1
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Lien PCI Express gere par le plan d'alimentation.%COLOR_RESET%
 
 REM  7.13 - Optimisations stockage et disques
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Reglage de la gestion d'energie du stockage...%COLOR_RESET%
@@ -3557,11 +3553,10 @@ if not "!AIO_MODE!"=="1" (
     echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Synchronisation du profil reseau avec Performance max...%COLOR_RESET%
     if "!PROFIL_USAGE!"=="0" (
         netsh int tcp set global rsc=disabled >nul 2>&1
-        call :SET_NAGLE_PROFILE 1 0
     ) else (
         netsh int tcp set global rsc=enabled >nul 2>&1
-        call :RESET_NAGLE_PROFILE
     )
+    call :RESET_NAGLE_PROFILE
     call :APPLIQUER_PACING_TCP
     call :SET_NIC_PROFILE 0 !PROFIL_USAGE!
     if !errorlevel! NEQ 0 (
@@ -3848,8 +3843,7 @@ if !errorlevel! NEQ 0 (
 )
 
 for %%V in (MoveImages EnableGdsMitigation PerformMmioMitigation RestrictIndirectBranchPrediction EnableKvashadow KvaOpt DisableStibp EnableRetpoline DisableBranchPrediction) do reg delete "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management" /v "%%V" /f >nul 2>&1
-reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Kernel" /v KernelSEHOPEnabled /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Kernel" /v DisableExceptionChainValidation /t REG_DWORD /d 1 /f >nul 2>&1
+for %%V in (KernelSEHOPEnabled DisableExceptionChainValidation) do reg delete "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Kernel" /v "%%V" /f >nul 2>&1
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Reglage des protections du processeur...%COLOR_RESET%
 reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management" /v FeatureSettings /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management" /v FeatureSettingsOverride /t REG_DWORD /d 33554435 /f >nul 2>&1
@@ -3871,7 +3865,7 @@ reg add "HKLM\SYSTEM\CurrentControlSet\Control\Lsa" /v RunAsPPL /t REG_DWORD /d 
 reg delete "HKLM\SYSTEM\CurrentControlSet\Control\CI\Policy" /v WHQLSettings /f >nul 2>&1
 bcdedit /deletevalue hypervisorlaunchtype >nul 2>&1
 reg add "HKLM\SYSTEM\CurrentControlSet\Control\CI\Config" /v VulnerableDriverBlocklistEnable /t REG_DWORD /d 0 /f >nul 2>&1
-call :SET_CFG_NOTSET_SEHOP_OFF
+call :SET_CFG_SEHOP_NOTSET
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Mode de securite Gaming demande.%COLOR_RESET%
 exit /b 0
 
@@ -3885,8 +3879,7 @@ if !errorlevel! NEQ 0 (
 )
 
 for %%V in (MoveImages EnableGdsMitigation PerformMmioMitigation RestrictIndirectBranchPrediction EnableKvashadow KvaOpt DisableStibp EnableRetpoline DisableBranchPrediction) do reg delete "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management" /v "%%V" /f >nul 2>&1
-reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Kernel" /v KernelSEHOPEnabled /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Kernel" /v DisableExceptionChainValidation /t REG_DWORD /d 1 /f >nul 2>&1
+for %%V in (KernelSEHOPEnabled DisableExceptionChainValidation) do reg delete "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Kernel" /v "%%V" /f >nul 2>&1
 reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management" /v FeatureSettings /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management" /v FeatureSettingsOverride /t REG_DWORD /d 33554435 /f >nul 2>&1
 reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management" /v FeatureSettingsOverrideMask /t REG_DWORD /d 3 /f >nul 2>&1
@@ -3906,7 +3899,7 @@ reg add "HKLM\SYSTEM\CurrentControlSet\Control\Lsa" /v RunAsPPL /t REG_DWORD /d 
 reg delete "HKLM\SYSTEM\CurrentControlSet\Control\CI\Policy" /v WHQLSettings /f >nul 2>&1
 bcdedit /deletevalue hypervisorlaunchtype >nul 2>&1
 reg add "HKLM\SYSTEM\CurrentControlSet\Control\CI\Config" /v VulnerableDriverBlocklistEnable /t REG_DWORD /d 0 /f >nul 2>&1
-call :SET_CFG_NOTSET_SEHOP_OFF
+call :SET_CFG_SEHOP_NOTSET
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Mode de securite Performance max demande.%COLOR_RESET%
 exit /b 0
 
@@ -3946,8 +3939,8 @@ echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Base de securite stock Window
 set "SECURITY_RESTORE_RC="
 exit /b 0
 
-:SET_CFG_NOTSET_SEHOP_OFF
-powershell -NoProfile -Command "$p='HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Kernel';[byte[]]$b=(Get-ItemProperty $p -EA 0).MitigationOptions;if(-not $b){$b=New-Object byte[] 24};$b[5]=$b[5]-band 252;$b[9]=$b[9]-band 252;$b[0]=($b[0]-band 207)-bor 32;Set-ItemProperty $p MitigationOptions $b -EA Stop" >nul 2>&1
+:SET_CFG_SEHOP_NOTSET
+powershell -NoProfile -Command "$p='HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Kernel';[byte[]]$b=(Get-ItemProperty $p -EA 0).MitigationOptions;if(-not $b){exit 0};$b[5]=$b[5]-band 252;$b[9]=$b[9]-band 252;$b[0]=$b[0]-band 207;if($b -ne 0){Set-ItemProperty $p MitigationOptions $b -EA Stop}else{Remove-ItemProperty $p MitigationOptions -EA Stop}" >nul 2>&1
 exit /b %errorlevel%
 
 :TOGGLE_PROTECTIONS_NOYAU
@@ -3957,7 +3950,7 @@ echo %COLOR_YELLOW%[1]%COLOR_RESET% %COLOR_GREEN%DEFAUT WINDOWS%COLOR_RESET%
 echo %COLOR_WHITE%    Restaure le snapshot ou applique la base stock 25H2 mesuree.%COLOR_RESET%
 echo.
 echo %COLOR_YELLOW%[2]%COLOR_RESET% %COLOR_CYAN%GAMING%COLOR_RESET%  %COLOR_RED%AVANCE - PROTECTION REDUITE%COLOR_RESET%
-echo %COLOR_WHITE%    Reduit des mitigations CPU, SEHOP et la protection contre certains pilotes.%COLOR_RESET%
+echo %COLOR_WHITE%    Reduit des mitigations CPU et la protection contre certains pilotes.%COLOR_RESET%
 echo %COLOR_WHITE%    Conserve les protections utiles aux anti-cheats modernes.%COLOR_RESET%
 echo.
 echo %COLOR_YELLOW%[3]%COLOR_RESET% %COLOR_RED%PERFORMANCE MAX%COLOR_RESET%  %COLOR_RED%DECONSEILLE%COLOR_RESET%
@@ -4247,7 +4240,7 @@ if !errorlevel! NEQ 0 (
     echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Allegement Defender partiel ou refuse par Windows.%COLOR_RESET%
     exit /b 1
 )
-reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\MsMpEng.exe\PerfOptions" /v CpuPriorityClass /t REG_DWORD /d 1 /f >nul 2>&1
+reg delete "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\MsMpEng.exe\PerfOptions" /v CpuPriorityClass /f >nul 2>&1
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Analyses Defender allegees et relues.%COLOR_RESET%
 exit /b 0
 
@@ -6088,12 +6081,6 @@ set "SAGEID="
 echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Pas d'identifiant cleanmgr libre ; etape ignoree, sans ecraser.%COLOR_RESET%
 exit /b 1
 
-:SET_NAGLE_PROFILE
-set "WINOPT_PS_ARG1=%~1"
-set "WINOPT_PS_ARG2=%~2"
-call :PS_CALL NAGLE_SET
-exit /b
-
 :RESET_NAGLE_PROFILE
 call :PS_CALL NAGLE_RESET
 exit /b
@@ -7897,17 +7884,6 @@ exit /b 0
 ::PSHOST                 if ($p) { $p.WaitForExit() }
 ::PSHOST                 return 0
 ::PSHOST             } catch { return 1 }
-::PSHOST         }
-::PSHOST         'NAGLE_SET' {
-::PSHOST             $ack = [int]$v['ARG1']; $delAck = [int]$v['ARG2']
-::PSHOST             foreach ($base in 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces','HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters\Interfaces') {
-::PSHOST                 Get-ChildItem $base -ErrorAction SilentlyContinue | ForEach-Object {
-::PSHOST                     $p = $_.PSPath
-::PSHOST                     New-ItemProperty -Path $p -Name TcpAckFrequency -PropertyType DWord -Value $ack -Force -ErrorAction SilentlyContinue | Out-Null
-::PSHOST                     New-ItemProperty -Path $p -Name TcpDelAckTicks -PropertyType DWord -Value $delAck -Force -ErrorAction SilentlyContinue | Out-Null
-::PSHOST                 }
-::PSHOST             }
-::PSHOST             return 0
 ::PSHOST         }
 ::PSHOST         'NAGLE_RESET' {
 ::PSHOST             foreach ($base in 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces','HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters\Interfaces') {
