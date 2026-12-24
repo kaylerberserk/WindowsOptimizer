@@ -1372,7 +1372,7 @@ endlocal & set "WINOPT_HISTORY_MODE=" & exit /b %HISTORY_RC%
 ::HISTPS             $k=[Microsoft.Win32.Registry]::LocalMachine.OpenSubKey('SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters\FirewallPolicy\FirewallRules',$false)
 ::HISTPS             if(!$k){return 'absent'}
 ::HISTPS             try{$rules=@(foreach($n in $k.GetValueNames()){$v=[string]$k.GetValue($n);if($v.Contains('|Name='+$path.Substring(3)+'|') -and $v.Contains('|Action=Block|') -and $v.Contains('|Dir=Out|')){$v}})}finally{$k.Dispose()}
-::HISTPS             if(!$rules.Count){return 'absent'}
+::HISTPS             if(!$rules.Count -or (Get-State 'HKLM\SYSTEM\CurrentControlSet\Services\mpssvc' 'Start') -eq '4'){return 'absent'}
 ::HISTPS             if($rules -like '*|Active=TRUE|*'){return 'Active'}
 ::HISTPS             return 'Inactive'
 ::HISTPS         }
@@ -1381,7 +1381,7 @@ endlocal & set "WINOPT_HISTORY_MODE=" & exit /b %HISTORY_RC%
 ::HISTPS             $links=Read-Links $path;$ids=$name.Split('+')
 ::HISTPS             if(!$links.Count -or ($ids | Where-Object {!$links.ContainsKey($_)})){return 'absent'}
 ::HISTPS             if(!($ids | Where-Object {!$links[$_]})){return 'Actif'}
-::HISTPS             if($links['ms_lltdio'] -or $links['ms_rspndr'] -or ($ids | Where-Object {$links[$_]})){return 'Mixte'}
+::HISTPS             if(!$links['ms_tcpip'] -or $links['ms_lltdio'] -or $links['ms_rspndr'] -or ($ids | Where-Object {$links[$_]})){return 'Mixte'}
 ::HISTPS             return 'Coupe'
 ::HISTPS         }
 ::HISTPS         '^MP\\'{
@@ -1456,6 +1456,7 @@ endlocal & set "WINOPT_HISTORY_MODE=" & exit /b %HISTORY_RC%
 ::HISTPS         '^TASK\\'{(Get-Task $path $name).Enabled=$state -eq 'Activee'}
 ::HISTPS         '^NIC\\'{
 ::HISTPS             $card=@(Get-Cards | Where-Object InterfaceGuid -eq $path.Substring(4))[0].Name
+::HISTPS             $card=[Management.Automation.WildcardPattern]::Escape($card)
 ::HISTPS             if($state -eq 'Actif'){Enable-NetAdapterBinding -Name $card -ComponentID $name.Split('+')}else{Disable-NetAdapterBinding -Name $card -ComponentID $name.Split('+')}
 ::HISTPS             $cache.Remove('Liens')
 ::HISTPS         }
@@ -1564,17 +1565,42 @@ endlocal & set "WINOPT_HISTORY_MODE=" & exit /b %HISTORY_RC%
 ::HISTPS         }
 ::HISTPS     }
 ::HISTPS }
+::HISTPS function Test-Used($name){
+::HISTPS     $exe=Join-Path $env:SystemRoot $name
+::HISTPS     $motif='(?i)('+[regex]::Escape($env:SystemRoot)+'|%windir%|%systemroot%)\\'+[regex]::Escape($name)
+::HISTPS     if(Get-Process ([IO.Path]::GetFileNameWithoutExtension($name)) -ErrorAction SilentlyContinue | Where-Object Path -eq $exe){return $true}
+::HISTPS     $tail='Microsoft\Windows\Start Menu\Programs\Startup\*.lnk'
+::HISTPS     $files=@(Get-ChildItem -Path (Join-Path $env:ProgramData $tail),(Join-Path (Split-Path $env:PUBLIC) ('*\AppData\Roaming\'+$tail)) -Force -ErrorAction SilentlyContinue)
+::HISTPS     $files+=@(Get-ChildItem -LiteralPath (Join-Path $env:SystemRoot 'System32\Tasks') -Recurse -File -Force -ErrorAction SilentlyContinue)
+::HISTPS     foreach($h in 'HKCU:','HKLM:'){
+::HISTPS         $k=Get-Item -LiteralPath "$h\Software\Microsoft\Windows\CurrentVersion\Run" -ErrorAction SilentlyContinue
+::HISTPS         if($k -and (@($k.GetValueNames() | ForEach-Object {[string]$k.GetValue($_)}) -join '|') -match $motif){return $true}
+::HISTPS     }
+::HISTPS     foreach($l in $files){
+::HISTPS         if([Text.Encoding]::GetEncoding(28591).GetString([IO.File]::ReadAllBytes($l.FullName)).Replace([string][char]0,'') -match $motif){return $true}
+::HISTPS     }
+::HISTPS     return $false
+::HISTPS }
+::HISTPS function Same($path,$a,$b){
+::HISTPS     if($path -like 'ENUM\*'){$a=$a -replace '/[^/]*$';$b=$b -replace '/[^/]*$'}
+::HISTPS     $a -ceq $b
+::HISTPS }
 ::HISTPS function Test-Own($path,$name){
-::HISTPS     if($name -eq 'CacheIsPowerProtected'){return (Get-State $path 'UserWriteCacheSetting') -ne 'absent'}
+::HISTPS     if($path -like 'FILE\*'){return Test-Used $name}
 ::HISTPS     if($name -eq 'UserPreferencesMask'){return (Get-State 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\VisualEffects' 'VisualFXSetting') -eq '2' -or (Get-State 'HKCU\Control Panel\Desktop\WindowMetrics' 'MinAnimate') -eq '0'}
 ::HISTPS     if($name -like 'ScanAvg*'){return (Get-State 'HKLM\SOFTWARE\WindowsOptimizer\DefenderPerf' 'Captured') -eq '1'}
 ::HISTPS     return $false
 ::HISTPS }
 ::HISTPS function Get-Done{
 ::HISTPS     $done=@{}
-::HISTPS     $k=[Microsoft.Win32.Registry]::LocalMachine.OpenSubKey($backup,$false)
-::HISTPS     if(!$k){return $done}
-::HISTPS     try{foreach($n in $k.GetValueNames()){try{foreach($r in ([string]$k.GetValue($n) | ConvertFrom-Json)){foreach($i in $r){if($i.Classe -eq 'P' -and $i.Etat -ne 'prevu'){$done[$i.Chemin+'|'+$i.Nom]=$true}}}}catch{}}}finally{$k.Dispose()}
+::HISTPS     $root=Split-Path $backup
+::HISTPS     foreach($sid in (Get-Children $root)){
+::HISTPS         $k=[Microsoft.Win32.Registry]::LocalMachine.OpenSubKey("$root\$sid",$false)
+::HISTPS         $moi="$root\$sid" -eq $backup
+::HISTPS         try{foreach($n in $k.GetValueNames()){try{foreach($r in ([string]$k.GetValue($n) | ConvertFrom-Json)){foreach($i in $r){
+::HISTPS             if($i.Classe -eq 'P' -and ($moi -or $i.Chemin -notlike 'HKCU\*') -and ($i.Etat -in 'applique','restaure' -or $i.Essai)){$done[$i.Chemin+'|'+$i.Nom]=$true}
+::HISTPS         }}}catch{}}}finally{$k.Dispose()}
+::HISTPS     }
 ::HISTPS     $done
 ::HISTPS }
 ::HISTPS function Find-Old{
@@ -1593,7 +1619,8 @@ endlocal & set "WINOPT_HISTORY_MODE=" & exit /b %HISTORY_RC%
 ::HISTPS                 $id=Get-Identity $p
 ::HISTPS                 $group=$class;$choix=$path -match '^HK'
 ::HISTPS                 if(!$goal -or $kind -ne (Expected-Kind $p $name $target) -or ($p -match '\\Class\\' -and !$id)){$group='D';$choix=$false}
-::HISTPS                 [pscustomobject]@{Classe=$group;Chemin=$p;Nom=$name;Type=$kind;Actuel=$now;Cible=$goal;Ligne=$row;Carte=$id;Etat='prevu';Choix=$choix;Deja=$done.ContainsKey($p+'|'+$name)}
+::HISTPS                 elseif($name -eq 'CacheIsPowerProtected' -and (Get-State $p 'UserWriteCacheSetting') -ne 'absent'){$group='D'}
+::HISTPS                 [pscustomobject]@{Classe=$group;Chemin=$p;Nom=$name;Type=$kind;Actuel=$now;Cible=$goal;Ligne=$row;Carte=$id;Etat='prevu';Essai=$false;Choix=$choix;Deja=$done.ContainsKey($p+'|'+$name)}
 ::HISTPS             }catch{
 ::HISTPS                 if($path -like 'NV\*'){$cache.NvFailed=$true}
 ::HISTPS                 Write-Warning "$p : $name : $_"
@@ -1625,9 +1652,9 @@ endlocal & set "WINOPT_HISTORY_MODE=" & exit /b %HISTORY_RC%
 ::HISTPS         $lm=[Microsoft.Win32.Registry]::LocalMachine
 ::HISTPS         if($restore){
 ::HISTPS             $key=$lm.OpenSubKey($backup,$true)
-::HISTPS             if(!$key){Write-Host 'Aucune sauvegarde de nettoyage.';return}
+::HISTPS             if(!$key){Write-Host 'Aucune sauvegarde de nettoyage pour ce compte Windows.';return}
 ::HISTPS             $lot=$key.GetValueNames() | Where-Object {$_ -match "^\d{8}-\d{6}-\d{7}-$guid$"} | Sort-Object | Select-Object -Last 1
-::HISTPS             if(!$lot){Write-Host 'Aucune sauvegarde en attente.';return}
+::HISTPS             if(!$lot){Write-Host 'Aucune sauvegarde en attente pour ce compte Windows.';return}
 ::HISTPS             $items=@($key.GetValue($lot) | ConvertFrom-Json | ForEach-Object {$_})
 ::HISTPS             if(!$items.Count){throw 'Sauvegarde vide'}
 ::HISTPS             foreach($r in $items){
@@ -1638,6 +1665,7 @@ endlocal & set "WINOPT_HISTORY_MODE=" & exit /b %HISTORY_RC%
 ::HISTPS             if((Ask 'Annuler le dernier nettoyage ? [O/N]') -ne 'O'){return}
 ::HISTPS             $from='Cible';$to='Actuel'
 ::HISTPS         }else{
+::HISTPS             $null=[IO.Directory]::CreateDirectory($env:WINOPT_BACKUP_DIR)
 ::HISTPS             $key=$lm.CreateSubKey($backup)
 ::HISTPS             $lot=(Get-Date -Format 'yyyyMMdd-HHmmss-fffffff')+'-'+[guid]::NewGuid()
 ::HISTPS             Save-Batch
@@ -1657,13 +1685,13 @@ endlocal & set "WINOPT_HISTORY_MODE=" & exit /b %HISTORY_RC%
 ::HISTPS                         ($old -ne '*' -and $old.Split(',') -cnotcontains $r.Actuel) -or @(Get-Paths $path) -cnotcontains $r.Chemin -or
 ::HISTPS                         (Expected-Kind $path $name $target) -ne $r.Type -or !$r.Cible){throw 'Reglage incompatible ou peripherique absent'}
 ::HISTPS                     if((Get-Identity $r.Chemin) -ne $r.Carte){throw 'Carte modifiee'}
-::HISTPS                     if((Get-Target $r.Chemin $name $target) -cne $r.Cible){throw 'Cible modifiee'}
+::HISTPS                     if(!(Same $r.Chemin (Get-Target $r.Chemin $name $target) $r.Cible)){throw 'Cible modifiee'}
 ::HISTPS                     $cache.Remove($r.Chemin)
 ::HISTPS                     $now=Get-State $r.Chemin $name
 ::HISTPS                     $kind=Get-Kind $r.Chemin $name
 ::HISTPS                     if(($now -eq 'absent' -and $kind) -or ($now -ne 'absent' -and $kind -ne $r.Type)){throw 'Type modifie'}
 ::HISTPS                     if(!$restore -or $now -cne $r.Actuel){
-::HISTPS                         if($now -cne $r.$from){throw 'Valeur modifiee entre-temps, conservee'}
+::HISTPS                         if(!(Same $r.Chemin $now $r.$from)){throw 'Valeur modifiee entre-temps, conservee'}
 ::HISTPS                         if($restore -and $r.Etat -eq 'enCours' -and (Ask "Ecriture non confirmee pour $name. Retablir ? [O/N]") -ne 'O'){throw 'Action non confirmee'}
 ::HISTPS                         $sure=$true
 ::HISTPS                         Set-State $r.Chemin $name $r.$to $r.Type
@@ -1671,16 +1699,26 @@ endlocal & set "WINOPT_HISTORY_MODE=" & exit /b %HISTORY_RC%
 ::HISTPS                     $r.Etat=if($restore){'restaure'}else{'applique'}
 ::HISTPS                     $ok++
 ::HISTPS                 }catch{
-::HISTPS                     if(!$restore -and !$sure){$r.Etat='prevu'}
+::HISTPS                     if(!$restore){
+::HISTPS                         $r.Essai=$sure
+::HISTPS                         if($sure){$cache.Remove($r.Chemin);$sure=try{(Get-State $r.Chemin $r.Nom) -cne $r.Actuel}catch{$true}}
+::HISTPS                         if(!$sure){$r.Etat='prevu'}
+::HISTPS                     }
 ::HISTPS                     $ko++;Write-Host ('[AVERTISSEMENT] '+$r.Chemin+' : '+$r.Nom+' : '+$_.Exception.Message)
 ::HISTPS                 }
 ::HISTPS             }
 ::HISTPS             Save-Batch
 ::HISTPS         }
 ::HISTPS         if(!($items | Where-Object Etat -in 'applique','enCours')){
-::HISTPS             $key.SetValue($lot+'.termine',$key.GetValue($lot))
+::HISTPS             if($restore -or ($items | Where-Object {$_.Classe -eq 'P' -and $_.Essai})){$key.SetValue($lot+'.termine',$key.GetValue($lot))}
 ::HISTPS             $key.DeleteValue($lot)
-::HISTPS         }elseif($restore){Write-Host 'Sauvegarde conservee pour reessai.'}
+::HISTPS         }elseif($restore){
+::HISTPS             Write-Host 'Sauvegarde conservee pour reessai.'
+::HISTPS             if(!$ok -and (Ask 'Rien de plus ne peut etre retabli. Passer a la sauvegarde precedente la prochaine fois ? [O/N]') -eq 'O'){
+::HISTPS                 $key.SetValue($lot+'.termine',$key.GetValue($lot))
+::HISTPS                 $key.DeleteValue($lot)
+::HISTPS             }
+::HISTPS         }
 ::HISTPS         $bilan.Ok=$ok
 ::HISTPS         Write-Host ("Valeurs conformes apres relecture : $ok. Echecs ou conflits : $ko.")
 ::HISTPS         if($ok){Write-Host 'Redemarrez le PC pour tout prendre en compte.'}
@@ -1827,15 +1865,15 @@ endlocal & set "WINOPT_HISTORY_MODE=" & exit /b %HISTORY_RC%
 ::HISTPS if($mode -eq 'fin'){
 ::HISTPS     $items=@($list | Where-Object {$_.Classe -eq 'R' -or ($_.Classe -eq 'P' -and !$_.Deja)})
 ::HISTPS     $n.P=@($list | Where-Object {$_.Classe -eq 'P' -and $_.Deja}).Count
-::HISTPS     if($items.Count){Invoke-Batch $false}
+::HISTPS     if($items.Count){try{Invoke-Batch $false}catch{Write-Warning $_}}
 ::HISTPS     Save-Profile $true
-::HISTPS     $bilan.Code=100+$bilan.Ok+1000*($n.P+$n.S)+$(if($bilan.Ok -ne $items.Count){1000000}else{0})
+::HISTPS     $bilan.Code=100+[Math]::Min(999,$bilan.Ok)+1000*[Math]::Min(999,$n.P+$n.S)+$(if($bilan.Ok -ne $items.Count){1000000}else{0})
 ::HISTPS }
 ::HISTPS if($mode -eq 'bilan'){
 ::HISTPS     if($n.R+$n.S){$bilan.Code=1}
 ::HISTPS     if($n.R){Write-Host ('[A CORRIGER] '+$n.R+' reste(s) technique(s) d une ancienne version.') -ForegroundColor Yellow}else{Write-Host '[OK] Aucun reste technique d une ancienne version.' -ForegroundColor Green}
 ::HISTPS     if($n.S){Write-Host ('[A CORRIGER] '+$n.S+' protection(s) de Windows affaiblie(s) par une ancienne version.') -ForegroundColor Yellow}else{Write-Host '[OK] Aucune protection affaiblie par une ancienne version.' -ForegroundColor Green}
-::HISTPS     if($n.P){Write-Host ('[INFO] '+$n.P+' ancienne(s) preference(s) revenue(s) : [2] les remet comme Windows.') -ForegroundColor Cyan}
+::HISTPS     if($n.P){Write-Host ('[INFO] '+$n.P+' ancienne(s) preference(s) en place : [2] les remet comme Windows.') -ForegroundColor Cyan}
 ::HISTPS     if($n.D){Write-Host ('[INFO] '+$n.D+' valeur(s) d origine incertaine, conservee(s) : [3] pour choisir.') -ForegroundColor Cyan}
 ::HISTPS     Write-Host ''
 ::HISTPS     Test-Profile
@@ -2248,6 +2286,11 @@ echo Windows et pilotes modifies ; compatibilite non garantie.
 echo Retour arriere partiel. Aucun gain universel de FPS ou latence etabli.
 echo Reglages laisses par nos anciennes versions : remis comme Windows.
 echo Vous pouvez annuler ce nettoyage avec [V] puis [4].
+reg query "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\SessionInfo" >nul 2>&1
+if !errorlevel! NEQ 0 (
+    echo %COLOR_YELLOW% [ATTENTION]%COLOR_RESET% %COLOR_WHITE%Le compte !USERNAME! n'est pas celui de la session ouverte.%COLOR_RESET%
+    echo %COLOR_WHITE% Ses preferences changeront, pas celles de votre session.%COLOR_RESET%
+)
 echo %STYLE_BOLD%%COLOR_CYAN% OPTIONS WINDOWS%COLOR_RESET%
 echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
 if "!APPLIQUER_SECURITE!"=="1" (
@@ -2519,7 +2562,8 @@ if !HISTORY_FOUND! LSS 0 (
     echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Profil enregistre : [V] au menu principal verifie qu'il reste en place.%COLOR_RESET%
 )
 set /a "HISTORY_KO=HISTORY_FOUND/1000000, HISTORY_PREF=(HISTORY_FOUND/1000)%%1000, HISTORY_FOUND=HISTORY_FOUND%%1000"
-if !HISTORY_FOUND! GTR 0 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Restes d'anciennes versions nettoyes : !HISTORY_FOUND!. Annulable avec [V] puis [4].%COLOR_RESET%
+if !HISTORY_FOUND! EQU 999 set "HISTORY_FOUND=999 ou plus"
+if not "!HISTORY_FOUND!"=="0" echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Restes d'anciennes versions nettoyes : !HISTORY_FOUND!. Annulable avec [V] puis [4].%COLOR_RESET%
 if !HISTORY_KO! GTR 0 echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Certains restes n'ont pas pu etre nettoyes : ouvrez [V].%COLOR_RESET%
 if !HISTORY_PREF! GTR 0 echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Protections a revoir ou preferences revenues : !HISTORY_PREF!. Ouvrez [V].%COLOR_RESET%
 set "HISTORY_KO="
