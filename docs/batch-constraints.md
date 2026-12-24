@@ -189,6 +189,7 @@
 - Old Windows installation deletion requires confirmation.
 - Do not stop `cryptsvc` unnecessarily; `net stop /y` avoids hidden dependency prompts.
 - `cleanmgr /sagerun` covers all disks and ignores `/d`; select an unused `StateFlags` id in `0..65535`, never overwrite a user's profile or force a fixed fallback, and skip if no free candidate.
+- `cleanmgr` can miss its own end-of-work message: every thread waits, no CPU, until something reaches its window (users report that moving the mouse is enough). Observed in 4 of 72 cleanup runs (Windows 11 VM, 2026-12-24), each lost the full 120 s limit. The wait loop therefore posts `WM_NULL` to its threads every second: 7 stalls of 7 ended within 0.4 s, then 0 stall in 150 runs, against 8 in 283 without it. Keep both the wake-up and the 120 s limit.
 - Keep worker logs outside the shared console and strip ANSI from text logs.
 
 ## Backup/restore
@@ -229,6 +230,8 @@
 ## Sources
 
 - [BCDEdit /deletevalue](https://learn.microsoft.com/en-us/windows-hardware/drivers/devtest/bcdedit--deletevalue) (2026-12-21). Removing a boot option can involve BitLocker or Secure Boot. The historical diagnostic leaves boot entries intact.
+
+- `cleanmgr` waiting until the mouse moves: [Microsoft Q&A](https://learn.microsoft.com/en-us/answers/questions/2197296/disk-cleanup-(cleanmgr)-wont-close-at-end-until-th) and [Ten Forums](https://www.tenforums.com/threads/cleanmgr-sagerun-in-batch-scripts.197231/) (2026-12-24). Neither names a cause; the wake-up was proven in the VM.
 
 Audit of PR #55 (consulted 2026-12-19):
 
