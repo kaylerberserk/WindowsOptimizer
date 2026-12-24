@@ -5786,7 +5786,7 @@ for %%K in ("Active Setup Temp Folders" "BranchCache" "Content Indexer Cleaner" 
     reg query "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\VolumeCaches\%%~K" >nul 2>&1
     if !errorlevel! EQU 0 reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\VolumeCaches\%%~K" /v StateFlags%SAGEID% /t REG_DWORD /d 2 /f >nul 2>&1
 )
-powershell -NoProfile -Command "try {$p=Start-Process -FilePath 'cleanmgr' -ArgumentList '/sagerun:%SAGEID%' -NoNewWindow -PassThru -ErrorAction Stop;if(-not $p.WaitForExit(120000)){try{$p.Kill();$p.WaitForExit()}catch{};exit 2};exit $p.ExitCode}catch{exit 1}" >nul 2>&1
+powershell -NoProfile -Command "try {$p=Start-Process -FilePath 'cleanmgr' -ArgumentList '/sagerun:%SAGEID%' -NoNewWindow -PassThru -ErrorAction Stop;try{$w=Add-Type -PassThru -Name CleanmgrWake -MemberDefinition '[DllImport(\"user32.dll\")] public static extern bool PostThreadMessage(int thread,int message,IntPtr wParam,IntPtr lParam);' -ErrorAction Stop}catch{$w=$null};$t=[Diagnostics.Stopwatch]::StartNew();while(-not $p.WaitForExit(1000)){if($t.ElapsedMilliseconds -ge 120000){try{$p.Kill();$p.WaitForExit()}catch{};exit 2};if($w){try{$p.Refresh();foreach($h in $p.Threads){[void]$w::PostThreadMessage($h.Id,0,[IntPtr]::Zero,[IntPtr]::Zero)}}catch{}}};exit $p.ExitCode}catch{exit 1}" >nul 2>&1
 set "CLEANMGR_RC=!errorlevel!"
 if not "!CLEANMGR_RC!"=="0" (
     set /a "CLEAN_WARNINGS+=1"
