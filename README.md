@@ -74,13 +74,15 @@ Ouvrez **[V]** quand vous voulez : après une mise à jour de Windows ou d'un pi
 | **[1] Corriger, conseillé** | Retire les restes techniques et remet les protections affaiblies. Si le profil a changé, propose de le réappliquer sans toucher à Defender, à l'UAC, aux protections, aux animations ni à l'IA. |
 | **[2] Avec les préférences** | Remet aussi à la valeur de Windows les préférences posées par les anciennes versions, y compris celles revenues après un premier nettoyage. |
 | **[3] Valeur par valeur** | Demande **O** pour chaque valeur, même celles d'origine incertaine. Entrée conserve la valeur. |
-| **[4] Annuler** | Rétablit le dernier lot corrigé sur ce PC avec ce compte. Une valeur modifiée depuis est préservée. |
+| **[4] Annuler** | Rétablit le dernier lot corrigé sur ce PC avec ce compte, même après un redémarrage. Une valeur modifiée depuis est préservée ; si elle bloque la fin, vous pouvez passer au lot précédent. |
 | **[5] Détails** | Liste tout, avec le plan d'alimentation, le timer, NTFS et, sur NVIDIA, le profil global. Le script peut alors télécharger temporairement Profile Inspector. |
 
 **Tout optimiser** remet lui-même à la valeur de Windows ce que les anciennes versions ont laissé, préférences comprises, puis enregistre votre profil pour ce suivi. Seules les protections affaiblies attendent votre accord.
 
 - **Si vous aviez choisi vous-même exactement la même valeur**, elle repasse aussi à celle de Windows. **[4]** annule tout le lot.
-- **Une préférence n'est remise qu'une fois.** Si vous l'annulez ou la remettez ensuite, **Tout optimiser** n'y touche plus : seul **[2]** la propose encore.
+- **Une préférence n'est remise qu'une fois.** Si vous l'annulez ou la remettez ensuite, **Tout optimiser** n'y touche plus : seul **[2]** la propose encore. Pour les réglages communs au PC, ce choix vaut pour tous les comptes.
+- **Plusieurs comptes** : lancez **Tout optimiser** une fois depuis chaque session. Avec le mot de passe d'un autre compte, ce sont les préférences de cet autre compte qui changent ; le script le signale.
+- **Si le PC s'éteint pendant le nettoyage**, relancez **Tout optimiser** : il termine le travail et les deux lots restent annulables.
 - **Restent en place** : la mise à l'échelle de l'écran, le verrouillage numérique, le démarrage rapide de Windows, l'hyperviseur et les réglages qu'un outil comme MSI Afterburner peut écrire.
 - **Ne peuvent pas être recréées** : les applications désinstallées et les tâches de mise à jour d'Edge supprimées par d'anciennes versions.
 
