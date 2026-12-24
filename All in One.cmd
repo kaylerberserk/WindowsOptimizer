@@ -9161,7 +9161,11 @@ exit /b 0
 ::PSHOST }
 ::PSHOST 
 ::PSHOST function Start-AsyncJob([string]$jobName, [string]$action, [hashtable]$v) {
-::PSHOST     $ps = [powershell]::Create(); $ps.RunspacePool = $pool
+::PSHOST     $ps = [powershell]::Create()
+::PSHOST     if ($action -in 'NETSH_TCP','AIO_NIC_CHAIN') {
+::PSHOST         if (-not $script:netSpace) { $script:netSpace = [runspacefactory]::CreateRunspace($iss); $script:netSpace.Open() }
+::PSHOST         $ps.Runspace = $script:netSpace
+::PSHOST     } else { $ps.RunspacePool = $pool }
 ::PSHOST     switch ($action) {
 ::PSHOST         'MEM_PROFILE' { [void]$ps.AddScript($sbMemProfile.ToString()).AddArgument($v['PROFIL_POWER']).AddArgument($env:WINOPT_FTH_BACKUP).AddArgument($v['RAM_GB']) }
 ::PSHOST         'RESV_STORAGE' { [void]$ps.AddScript($sbResvStorage.ToString()).AddArgument($shared) }
@@ -9202,7 +9206,7 @@ exit /b 0
 ::PSHOST                 & nbtstat.exe -RR *> $null
 ::PSHOST                 return $nicRc
 ::PSHOST                 } catch { return 1 }
-::PSHOST             }).AddArgument($env:WINOPT_SELF_BACKUP_SOURCE).AddArgument($v['PROFIL_POWER']).AddArgument($v['PROFIL_USAGE']).AddArgument($shared)
+::PSHOST             }, $true).AddArgument($env:WINOPT_SELF_BACKUP_SOURCE).AddArgument($v['PROFIL_POWER']).AddArgument($v['PROFIL_USAGE']).AddArgument($shared)
 ::PSHOST         }
 ::PSHOST         'AIO_STR_FILE' {
 ::PSHOST             $shared.StrDlEvent.Reset()
@@ -9271,7 +9275,7 @@ exit /b 0
 ::PSHOST                 return 0
 ::PSHOST             }).AddArgument($sbHosts.ToString()).AddArgument($v['HOSTS']).AddArgument($env:WINOPT_BACKUP_DIR).AddArgument($shared)
 ::PSHOST         }
-::PSHOST         'NETSH_TCP' { [void]$ps.AddScript($sbTcp.ToString()).AddArgument((Get-Payload 'TCPPS')).AddArgument($v['PROFIL_POWER']).AddArgument($v['PROFIL_USAGE']).AddArgument($v['IS_NORMAL_ECO_LAPTOP']).AddArgument($false) }
+::PSHOST         'NETSH_TCP' { [void]$ps.AddScript($sbTcp.ToString(), $true).AddArgument((Get-Payload 'TCPPS')).AddArgument($v['PROFIL_POWER']).AddArgument($v['PROFIL_USAGE']).AddArgument($v['IS_NORMAL_ECO_LAPTOP']).AddArgument($false) }
 ::PSHOST         'RECALL_OFF' { [void]$ps.AddScript($sbRecallOff.ToString()).AddArgument($shared) }
 ::PSHOST         'CLEAN_STOP' { [void]$ps.AddScript($sbCleanStop.ToString()).AddArgument((Join-Path $dir 'services.txt')) }
 ::PSHOST         'CLEAN_START' { [void]$ps.AddScript($sbCleanStart.ToString()).AddArgument((Join-Path $dir 'services.txt')) }
