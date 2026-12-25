@@ -71,13 +71,13 @@ Ouvrez **[V]** quand vous voulez : après une mise à jour de Windows ou d'un pi
 
 | Choix | Effet |
 |---|---|
-| **[1] Corriger, conseillé** | Retire les restes techniques et remet les protections affaiblies. Si le profil a changé, propose de le réappliquer sans toucher à Defender, à l'UAC, aux protections, aux animations ni à l'IA. |
+| **[1] Corriger, conseillé** | Retire les restes techniques, remet les protections affaiblies et nettoie les anciennes préférences non encore traitées. Si le profil a changé, propose de le réappliquer sans toucher à Defender, à l'UAC, aux protections, aux animations ni à l'IA. |
 | **[2] Avec les préférences** | Remet aussi à la valeur de Windows les préférences posées par les anciennes versions, y compris celles revenues après un premier nettoyage. |
 | **[3] Valeur par valeur** | Explique chaque réglage et donne un conseil, même pour ceux d'origine incertaine. **O** applique, Entrée conserve. |
 | **[4] Annuler** | Rétablit le dernier lot corrigé sur ce PC avec ce compte, même après un redémarrage, ainsi que l'état initial sauvegardé des services modifiés par la section **[1]** (et, le cas échéant, l'ancien mode d'alimentation ou `DisableCoInstallers`). Une valeur modifiée depuis est préservée ; si elle bloque la fin, vous pouvez passer au lot précédent. |
 | **[5] Détails** | Liste tout, avec le plan d'alimentation, le timer, NTFS et, sur NVIDIA, le profil global. Le script peut alors télécharger temporairement Profile Inspector. |
 
-**Tout optimiser** remet lui-même à la valeur de Windows ce que les anciennes versions ont laissé, préférences comprises, puis enregistre votre profil pour ce suivi. Seules les protections affaiblies attendent votre accord.
+**Tout optimiser** commence par remettre automatiquement à la valeur de Windows ce que les anciennes versions ont laissé — réglages techniques, anciennes protections affaiblies et premières préférences comprises, sans question supplémentaire — **avant** d'appliquer vos réglages actuels, puis enregistre votre profil pour ce suivi.
 
 - **Si vous aviez choisi vous-même exactement la même valeur**, elle repasse aussi à celle de Windows. **[4]** annule tout le lot.
 - **Une préférence n'est remise qu'une fois.** Si vous l'annulez ou la remettez ensuite, **Tout optimiser** n'y touche plus : seul **[2]** la propose encore. Pour les réglages communs au PC, ce choix vaut pour tous les comptes.
