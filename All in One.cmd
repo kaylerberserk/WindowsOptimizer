@@ -1804,16 +1804,9 @@ echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Optimisation navigateurs
 call :REG_BLOCK RBLK_9 && goto :REG_DONE_RBLK_9
 REM WINOPT_REG_START RBLK_9
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v HideFirstRunExperience /t REG_DWORD /d 1 /f >nul 2>&1
-reg add "HKCU\Software\Policies\Microsoft\Edge" /v QuicAllowed /t REG_DWORD /d 1 /f >nul 2>&1
-reg add "HKCU\Software\Policies\Microsoft\Edge" /v DnsOverHttpsMode /t REG_SZ /d automatic /f >nul 2>&1
-reg add "HKCU\Software\Policies\Microsoft\Edge" /v HardwareAccelerationModeEnabled /t REG_DWORD /d 1 /f >nul 2>&1
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v DiagnosticData /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v PersonalizationReportingEnabled /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKCU\Software\Policies\Microsoft\Edge" /v UserFeedbackAllowed /t REG_DWORD /d 0 /f >nul 2>&1
-
-reg add "HKCU\Software\Policies\Google\Chrome" /v QuicAllowed /t REG_DWORD /d 1 /f >nul 2>&1
-reg add "HKCU\Software\Policies\Google\Chrome" /v DnsOverHttpsMode /t REG_SZ /d automatic /f >nul 2>&1
-reg add "HKCU\Software\Policies\Google\Chrome" /v HardwareAccelerationModeEnabled /t REG_DWORD /d 1 /f >nul 2>&1
 REM WINOPT_REG_END RBLK_9
 :REG_DONE_RBLK_9
 for %%B in ("Microsoft\Edge" "Google\Chrome") do (
@@ -5857,6 +5850,19 @@ exit /b 0
 ::HISTPS 'P|HKCU\Software\Policies\Microsoft\Edge|EfficiencyModeEnabled|0|absent'
 ::HISTPS 'P|HKCU\Software\Policies\Microsoft\Edge|SleepingTabsEnabled|0|absent'
 ::HISTPS 'P|HKCU\Software\Policies\Google\Chrome|BackgroundModeEnabled|1|absent'
+::HISTPS 'R|HKCU\Software\Policies\Microsoft\Edge|HardwareAccelerationModeEnabled|1|absent'
+::HISTPS 'R|HKCU\Software\Policies\Google\Chrome|HardwareAccelerationModeEnabled|1|absent'
+::HISTPS 'R|HKCU\Software\Policies\Microsoft\Edge|QuicAllowed|1|absent'
+::HISTPS 'R|HKCU\Software\Policies\Google\Chrome|QuicAllowed|1|absent'
+::HISTPS 'R|HKCU\Software\Policies\Microsoft\Edge|DnsOverHttpsMode|automatic|absent'
+::HISTPS 'R|HKCU\Software\Policies\Google\Chrome|DnsOverHttpsMode|automatic|absent'
+::HISTPS 'R|HKCU\Software\Policies\Microsoft\Edge|NetworkPredictionOptions|0|absent'
+::HISTPS 'R|HKCU\Software\Policies\Google\Chrome|NetworkPredictionOptions|0|absent'
+::HISTPS 'R|HKLM\SOFTWARE\Policies\Microsoft\Edge|SleepingTabsEnabled|0|absent'
+::HISTPS 'R|HKLM\SOFTWARE\Policies\Microsoft\Edge|EfficiencyModeEnabled|0|absent'
+::HISTPS 'R|HKLM\SOFTWARE\Policies\Microsoft\Edge|BatterySaverModeAvailability|0|absent'
+::HISTPS 'R|HKLM\SOFTWARE\Policies\Google\Chrome|HighEfficiencyModeEnabled|0|absent'
+::HISTPS 'R|HKLM\SOFTWARE\Policies\Google\Chrome|BatterySaverModeAvailability|0|absent'
 ::HISTPS 'R|HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore|SystemRestorePointCreationFrequency|0|absent'
 ::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Services\CDPSvc|Start|3|2'
 ::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Services\cbdhsvc|Start|3|2'
@@ -6513,7 +6519,7 @@ exit /b 0
 ::HISTPS }
 ::HISTPS function Expected-Kind($path,$name,$target){
 ::HISTPS     if($path -notmatch '^HK'){return ''}
-::HISTPS     if($target -eq 'ndi' -or $name -in 'AutoEndTasks','HungAppTimeout','WaitToKillAppTimeout','WaitToKillServiceTimeout','InitialKeyboardIndicators','MouseDelay','DirectXUserGlobalSettings','SFIO Priority','HotkeyActive','CursorShadow','MenuAnimation','MenuFade','SelectionFade','TooltipAnimation'){return 'String'}
+::HISTPS     if($target -eq 'ndi' -or $name -in 'DnsOverHttpsMode','AutoEndTasks','HungAppTimeout','WaitToKillAppTimeout','WaitToKillServiceTimeout','InitialKeyboardIndicators','MouseDelay','DirectXUserGlobalSettings','SFIO Priority','HotkeyActive','CursorShadow','MenuAnimation','MenuFade','SelectionFade','TooltipAnimation'){return 'String'}
 ::HISTPS     if($name -in 'MitigationOptions','MitigationAuditOptions','UserPreferencesMask'){return 'Binary'}
 ::HISTPS     return 'DWord'
 ::HISTPS }
@@ -7087,11 +7093,16 @@ exit /b 0
 ::SAFEPS 'privacy|HKLM|SOFTWARE\Policies\Microsoft\Edge|DefaultBrowserSettingsCampaignEnabled|0'
 ::SAFEPS 'legacyEdge|HKLM|SOFTWARE\Policies\Microsoft\Edge|NewTabPageContentEnabled|0'
 ::SAFEPS 'privacy|HKLM|SOFTWARE\Policies\Microsoft\Edge|ShowAcrobatSubscriptionButton|0'
-::SAFEPS 'background|HKCU|Software\Policies\Microsoft\Edge|StartupBoostEnabled|0'
-::SAFEPS 'background|HKCU|Software\Policies\Microsoft\Edge|BackgroundModeEnabled|0'
-::SAFEPS 'background|HKCU|Software\Policies\Microsoft\Edge|NetworkPredictionOptions|2'
-::SAFEPS 'background|HKCU|Software\Policies\Microsoft\Edge|NewTabPagePrerenderEnabled|0'
-::SAFEPS 'background|HKCU|Software\Policies\Google\Chrome|BackgroundModeEnabled|0'
+::SAFEPS 'background|HKCU|Software\Policies\Microsoft\Edge\Recommended|StartupBoostEnabled|0'
+::SAFEPS 'background|HKCU|Software\Policies\Microsoft\Edge\Recommended|BackgroundModeEnabled|0'
+::SAFEPS 'background|HKCU|Software\Policies\Microsoft\Edge\Recommended|NetworkPredictionOptions|2'
+::SAFEPS 'background|HKCU|Software\Policies\Microsoft\Edge\Recommended|NewTabPagePrerenderEnabled|0'
+::SAFEPS 'background|HKCU|Software\Policies\Google\Chrome\Recommended|BackgroundModeEnabled|0'
+::SAFEPS 'legacyBackground|HKCU|Software\Policies\Microsoft\Edge|StartupBoostEnabled|0'
+::SAFEPS 'legacyBackground|HKCU|Software\Policies\Microsoft\Edge|BackgroundModeEnabled|0'
+::SAFEPS 'legacyBackground|HKCU|Software\Policies\Microsoft\Edge|NetworkPredictionOptions|2'
+::SAFEPS 'legacyBackground|HKCU|Software\Policies\Microsoft\Edge|NewTabPagePrerenderEnabled|0'
+::SAFEPS 'legacyBackground|HKCU|Software\Policies\Google\Chrome|BackgroundModeEnabled|0'
 ::SAFEPS 'widgets|HKLM|SOFTWARE\Policies\Microsoft\Dsh|AllowNewsAndInterests|0'
 ::SAFEPS 'feeds|HKLM|SOFTWARE\Policies\Microsoft\Windows\Windows Feeds|EnableFeeds|0'
 ::SAFEPS )
@@ -7439,19 +7450,20 @@ exit /b 0
 ::BROWSERPS     if(!$locked){throw 'Autre modification des strategies en cours'}
 ::BROWSERPS     if($mode-eq'setup'){
 ::BROWSERPS         foreach($path in $edge,$chrome){
-::BROWSERPS             if(!(Test-Policy $path 'NetworkPredictionOptions') -and !(Test-Policy $path 'BackgroundModeEnabled')){Set-Policy $user $path 'NetworkPredictionOptions'}
+::BROWSERPS             if(!(Test-Policy $path 'NetworkPredictionOptions') -and !(Test-Policy $path 'BackgroundModeEnabled')){Set-Policy $user ($path+'\Recommended') 'NetworkPredictionOptions'}
 ::BROWSERPS         }
 ::BROWSERPS         return
 ::BROWSERPS     }
 ::BROWSERPS     if($mode-notin @('max','eco')){throw 'Profil energie inconnu'}
 ::BROWSERPS     $groups=@(
 ::BROWSERPS         @{Browser='Edge';Path=$edge;Names=@('SleepingTabsEnabled')},
-::BROWSERPS         @{Browser='Edge';Path=$edge;Names=@('EfficiencyModeEnabled','BatterySaverModeAvailability');Related=@('EfficiencyMode','EfficiencyModeOnPowerEnabled')},
+::BROWSERPS         @{Browser='Edge';Path=$edge;Names=@('BatterySaverModeAvailability');Related=@('EfficiencyModeEnabled','EfficiencyMode','EfficiencyModeOnPowerEnabled');Legacy=@('EfficiencyModeEnabled')},
 ::BROWSERPS         @{Browser='Chrome';Path=$chrome;Names=@('HighEfficiencyModeEnabled')},
 ::BROWSERPS         @{Browser='Chrome';Path=$chrome;Names=@('BatterySaverModeAvailability')}
 ::BROWSERPS     )
 ::BROWSERPS     foreach($group in $groups){
 ::BROWSERPS         $path=$group.Path
+::BROWSERPS         $rec=$path+'\Recommended'
 ::BROWSERPS         $stamp=$receipt+'\'+$group.Browser
 ::BROWSERPS         if($mode-eq'max'){
 ::BROWSERPS             $blocked=$false
@@ -7461,7 +7473,7 @@ exit /b 0
 ::BROWSERPS             if($blocked){continue}
 ::BROWSERPS             foreach($name in $group.Names){
 ::BROWSERPS                 Set-Policy $machine $stamp $name
-::BROWSERPS                 try{Set-Policy $machine $path $name}catch{
+::BROWSERPS                 try{Set-Policy $machine $rec $name}catch{
 ::BROWSERPS                     $k=$machine.OpenSubKey($stamp,$true)
 ::BROWSERPS                     if($k){try{$k.DeleteValue($name,$false)}finally{$k.Dispose()}}
 ::BROWSERPS                     throw
@@ -7469,13 +7481,16 @@ exit /b 0
 ::BROWSERPS             }
 ::BROWSERPS             continue
 ::BROWSERPS         }
-::BROWSERPS         foreach($name in $group.Names){
+::BROWSERPS         foreach($name in ($group.Names+$group.Legacy)){
+::BROWSERPS             if(!$name){continue}
 ::BROWSERPS             $owned=Read-Policy $machine $stamp $name
 ::BROWSERPS             if(!$owned-or$owned.Kind-ne'DWord'-or$owned.Data-ne 0){continue}
-::BROWSERPS             $value=Read-Policy $machine $path $name
-::BROWSERPS             if($value-and$value.Kind-eq'DWord'-and$value.Data-eq 0){
-::BROWSERPS                 $key=$machine.OpenSubKey($path,$true)
-::BROWSERPS                 if($key){try {$key.DeleteValue($name,$false)} finally {$key.Dispose()}}
+::BROWSERPS             foreach($target in $rec,$path){
+::BROWSERPS                 $value=Read-Policy $machine $target $name
+::BROWSERPS                 if($value-and$value.Kind-eq'DWord'-and$value.Data-eq 0){
+::BROWSERPS                     $key=$machine.OpenSubKey($target,$true)
+::BROWSERPS                     if($key){try {$key.DeleteValue($name,$false)} finally {$key.Dispose()}}
+::BROWSERPS                 }
 ::BROWSERPS             }
 ::BROWSERPS             $key=$machine.OpenSubKey($stamp,$true)
 ::BROWSERPS             if($key){try {$key.DeleteValue($name,$false)} finally {$key.Dispose()}}
