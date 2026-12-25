@@ -141,8 +141,8 @@ set "LOAD_STEP="
 set "LOAD_TOTAL="
 
 call :SCREEN_HEADER " WINDOWS OPTIMIZER - BIENVENUE"
-echo %COLOR_WHITE%[O] Tout optimiser : repondez aux questions sur votre usage.%COLOR_RESET%
-echo %COLOR_GREEN%Choisissez l'energie et les options Windows, puis validez le resume.%COLOR_RESET%
+echo %COLOR_WHITE%[O] Tout optimiser : choisissez votre usage et votre energie, puis validez.%COLOR_RESET%
+echo %COLOR_GREEN%Nettoyage des anciens reglages et optimisation auto ; options avancees via [P].%COLOR_RESET%
 echo %COLOR_WHITE%[M] annule avant le lancement ; aucun profil n'est applique avant.%COLOR_RESET%
 echo %COLOR_WHITE%Le retour arriere est partiel : creez un point de restauration [R].%COLOR_RESET%
 echo.
@@ -160,8 +160,8 @@ goto :MENU_PRINCIPAL
 :TOUT_OPTIMISER
 call :CHOISIR_PROFILS "TOUT OPTIMISER : VOTRE USAGE ET VOS PRIORITES" "BOTH"
 if !errorlevel! NEQ 0 goto :MENU_PRINCIPAL
-
-goto :TOUT_OPTIMISER_QUESTIONS
+call :AIO_CHOIX_NEUTRES
+goto :TOUT_OPTIMISER_RECAPITULATIF
 
 :BACKUP_SELF_BEFORE_EXECUTION
 if defined WINOPT_STARTUP_BACKUP_RC exit /b !WINOPT_STARTUP_BACKUP_RC!
@@ -1159,12 +1159,12 @@ if "!DESACTIVER_UAC!"=="1" (
 )
 echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
 echo.
-echo %COLOR_GREEN% [O] LANCER%COLOR_RESET%  - Demarrer l'optimisation avec ces choix
-echo %COLOR_CYAN% [R] REVOIR%COLOR_RESET%  - Recommencer les cinq questions
-echo %COLOR_YELLOW% [M] ANNULER%COLOR_RESET% - Retourner au menu principal
+echo %COLOR_GREEN% [O] LANCER%COLOR_RESET%        - Demarrer l'optimisation avec ces choix
+echo %COLOR_CYAN% [P] PERSONNALISER%COLOR_RESET% - Modifier protections, Defender, animations, IA ou UAC
+echo %COLOR_YELLOW% [M] ANNULER%COLOR_RESET%       - Retourner au menu principal
 echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
 echo.
-call :AZCHOICE ORM "%STYLE_BOLD%%COLOR_YELLOW% Votre choix [O/R/M] : %COLOR_RESET%"
+call :AZCHOICE OPM "%STYLE_BOLD%%COLOR_YELLOW% Votre choix [O/P/M] : %COLOR_RESET%"
 if !errorlevel! EQU 3 goto :MENU_PRINCIPAL
 if !errorlevel! EQU 2 goto :TOUT_OPTIMISER_QUESTIONS
 if !errorlevel! NEQ 1 goto :MENU_PRINCIPAL
@@ -1428,27 +1428,21 @@ if "%HAS_INTERNET%"=="pending" (
 )
 echo.
 echo %STYLE_BOLD%%COLOR_BLUE%--- OPTIMISATION DU PC ---%COLOR_RESET%
-echo %COLOR_YELLOW%[O]%COLOR_RESET% %STYLE_BOLD%%COLOR_GREEN%Tout optimiser - guide pas a pas, recommande%COLOR_RESET%
-echo %COLOR_YELLOW%[V]%COLOR_RESET% %STYLE_BOLD%%COLOR_GREEN%Verifier mon PC - controler et remettre a niveau%COLOR_RESET%
-echo.
-echo %STYLE_BOLD%%COLOR_BLUE%--- OPTIMISATIONS PAR SECTION - AVANCE ---%COLOR_RESET%
-echo %COLOR_YELLOW%[1]%COLOR_RESET% %COLOR_GREEN%Optimisations Systeme%COLOR_RESET%    %COLOR_YELLOW%[2]%COLOR_RESET% %COLOR_GREEN%Optimisations Memoire%COLOR_RESET%
-echo %COLOR_YELLOW%[3]%COLOR_RESET% %COLOR_GREEN%Optimisations Disques%COLOR_RESET%    %COLOR_YELLOW%[4]%COLOR_RESET% %COLOR_GREEN%Optimisations GPU%COLOR_RESET%
-echo %COLOR_YELLOW%[5]%COLOR_RESET% %COLOR_GREEN%Optimisations Reseau%COLOR_RESET%     %COLOR_YELLOW%[6]%COLOR_RESET% %COLOR_GREEN%Optimisations Clavier/Souris%COLOR_RESET%
-echo.
-echo %STYLE_BOLD%%COLOR_BLUE%--- ENERGIE ET PROTECTIONS - AVANCE ---%COLOR_RESET%
-echo %COLOR_YELLOW%[7]%COLOR_RESET% %COLOR_RED%Gerer les economies d'energie%COLOR_RESET%   %COLOR_YELLOW%[8]%COLOR_RESET% %COLOR_RED%Gerer les protections Windows%COLOR_RESET%
+echo %COLOR_YELLOW%[O]%COLOR_RESET% %STYLE_BOLD%%COLOR_GREEN%Tout optimiser - nettoie, optimise et regle tout (recommande)%COLOR_RESET%
+echo %COLOR_YELLOW%[V]%COLOR_RESET% %STYLE_BOLD%%COLOR_GREEN%Verifier mon PC - controler le profil ou annuler une correction%COLOR_RESET%
 echo.
 echo %STYLE_BOLD%%COLOR_BLUE%--- OUTILS ET GESTION WINDOWS ---%COLOR_RESET%
 echo %COLOR_YELLOW%[R]%COLOR_RESET% %COLOR_CYAN%Creer un point de restauration%COLOR_RESET%
-echo %COLOR_YELLOW%[G]%COLOR_RESET% %COLOR_MAGENTA%Gestion Windows : Defender, UAC, applis, interface et recuperation%COLOR_RESET%
+echo %COLOR_YELLOW%[G]%COLOR_RESET% %COLOR_MAGENTA%Gestion Windows : Defender, UAC, applis, interface, preferences et recuperation%COLOR_RESET%
 echo %COLOR_YELLOW%[N]%COLOR_RESET% %COLOR_CYAN%Nettoyage avance de Windows - fichiers temporaires et caches%COLOR_RESET%
 echo %COLOR_YELLOW%[W]%COLOR_RESET% %COLOR_MAGENTA%Activation Windows et Office avec le script MAS%COLOR_RESET%
 echo %COLOR_YELLOW%[T]%COLOR_RESET% %COLOR_MAGENTA%WinUtil, utilitaire Windows de Chris Titus Tech%COLOR_RESET%
+echo %COLOR_YELLOW%[A]%COLOR_RESET% %COLOR_YELLOW%Sections manuelles - avance (Systeme, Memoire, Disques, GPU, Reseau, Input, Energie, Securite)%COLOR_RESET%
 echo %COLOR_YELLOW%[Q]%COLOR_RESET% %STYLE_BOLD%%COLOR_RED%Quitter le script%COLOR_RESET%
 echo.
-call :AZCHOICE 12345678ONRGWTQV "%STYLE_BOLD%%COLOR_YELLOW%Choisissez une option [1-8, O, N, R, G, W, T, Q, V] : %COLOR_RESET%"
+call :AZCHOICE 12345678ONRGWTQVA "%STYLE_BOLD%%COLOR_YELLOW%Choisissez une option [O, V, R, G, N, W, T, A, Q] : %COLOR_RESET%"
 
+if !errorlevel! EQU 17 goto :MENU_SECTIONS_AVANCEES
 if !errorlevel! EQU 16 goto :VERIFIER_PC
 if !errorlevel! EQU 15 goto :END_SCRIPT
 if !errorlevel! EQU 14 goto :OUTIL_CHRIS_TITUS
@@ -1469,6 +1463,32 @@ if !errorlevel! GEQ 250 (
     goto :END_SCRIPT
 )
 goto :MENU_PRINCIPAL
+
+:MENU_SECTIONS_AVANCEES
+set "AIO_MODE=0"
+set "SKIP_PAUSE=0"
+call :SCREEN_HEADER " SECTIONS MANUELLES - AVANCE"
+echo %COLOR_WHITE%Pour la plupart des PC, utilisez plutot [O] Tout optimiser au menu principal.%COLOR_RESET%
+echo.
+echo %STYLE_BOLD%%COLOR_BLUE%--- OPTIMISATIONS PAR SECTION ---%COLOR_RESET%
+echo %COLOR_YELLOW%[1]%COLOR_RESET% %COLOR_GREEN%Optimisations Systeme%COLOR_RESET%    %COLOR_YELLOW%[2]%COLOR_RESET% %COLOR_GREEN%Optimisations Memoire%COLOR_RESET%
+echo %COLOR_YELLOW%[3]%COLOR_RESET% %COLOR_GREEN%Optimisations Disques%COLOR_RESET%    %COLOR_YELLOW%[4]%COLOR_RESET% %COLOR_GREEN%Optimisations GPU%COLOR_RESET%
+echo %COLOR_YELLOW%[5]%COLOR_RESET% %COLOR_GREEN%Optimisations Reseau%COLOR_RESET%     %COLOR_YELLOW%[6]%COLOR_RESET% %COLOR_GREEN%Optimisations Clavier/Souris%COLOR_RESET%
+echo.
+echo %STYLE_BOLD%%COLOR_BLUE%--- ENERGIE ET PROTECTIONS ---%COLOR_RESET%
+echo %COLOR_YELLOW%[7]%COLOR_RESET% %COLOR_RED%Gerer les economies d'energie%COLOR_RESET%   %COLOR_YELLOW%[8]%COLOR_RESET% %COLOR_RED%Gerer les protections Windows%COLOR_RESET%
+call :SUBMENU_CHOICE "principal" "Sections manuelles [1-8, M] : " 12345678M
+if !errorlevel! EQU 9 goto :MENU_PRINCIPAL
+if !errorlevel! EQU 8 goto :TOGGLE_PROTECTIONS_NOYAU
+if !errorlevel! EQU 7 goto :TOGGLE_ECONOMIES_ENERGIE
+if !errorlevel! EQU 6 goto :DO_PERIPHERIQUES
+if !errorlevel! EQU 5 goto :DO_RESEAU
+if !errorlevel! EQU 4 goto :DO_GPU
+if !errorlevel! EQU 3 goto :DO_DISQUES
+if !errorlevel! EQU 2 goto :DO_MEMOIRE
+if !errorlevel! EQU 1 goto :DO_SYSTEME
+if !errorlevel! GEQ 250 goto :END_SCRIPT
+goto :MENU_SECTIONS_AVANCEES
 
 :AZCHOICE
 choice /c %~1 /n /m "%~2"
