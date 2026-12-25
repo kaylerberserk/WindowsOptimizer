@@ -240,7 +240,8 @@ def _parse_histps_row(body):
             pattern = r"[0-9]+|x(?:[0-9A-F]{2})+"
             valid = (all(re.fullmatch(pattern, v) for v in prior) and (re.fullmatch(pattern, target) or target == "absent" or
                     (target == "ndi" and path_cf.endswith(r"\*")))) or (
-                key.endswith(r"\tasks\games\sfio priority") and prior == ["High"] and target == "Normal")
+                key.endswith(r"\tasks\games\sfio priority") and prior == ["High"] and target == "Normal") or (
+                key.endswith(r"\dnsoverhttpsmode") and prior == ["automatic"] and target == "absent")
         elif path_cf.startswith("pow"):
             valid = name in ("AC", "DC") and target == "defaut" and all(v.isdecimal() for v in prior)
         else:

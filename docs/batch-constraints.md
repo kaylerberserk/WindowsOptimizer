@@ -66,8 +66,9 @@
 
 ## Browser policies
 
-- DoH accepts `off`/`automatic`/`secure`; `allow` is ignored. `Automatic` permits plaintext fallback on filtered networks. Do not force a template: `automatic` alone upgrades the resolver that the user already chose ([Microsoft](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-browser-policies/dnsoverhttpsmode)).
-- `NetworkPredictionOptions=2` disables prediction (`::SAFEPS background` writes `2` for Edge with backup/restore); `::BROWSERPS setup` writes `0` (enable prediction) only when neither `NetworkPredictionOptions` nor `BackgroundModeEnabled` is already set. `NewTabPagePrerenderEnabled` affects only new tabs.
+- Do not force `HardwareAccelerationModeEnabled`, `QuicAllowed` or `DnsOverHttpsMode` as mandatory policies: all three already default to enabled/`automatic` natively in Edge and Chrome on Windows 11, cannot be set as `Recommended` in Edge, and mandatory writes grey out user controls (e.g. preventing users from toggling graphics acceleration off for DRM screen sharing or choosing a custom Secure DNS provider). Legacy mandatory values are cleaned in `::HISTPS` (`R`).
+- `EfficiencyModeEnabled` in Edge is deprecated by Microsoft in favor of `BatterySaverModeAvailability`; retired from `::BROWSERPS` and cleaned in `::HISTPS` (`R`) and `eco` migration.
+- All user-toggleable browser performance/background settings (`NetworkPredictionOptions`, `SleepingTabsEnabled`, `BatterySaverModeAvailability`, `HighEfficiencyModeEnabled`, `StartupBoostEnabled`, `BackgroundModeEnabled`, `NewTabPagePrerenderEnabled`) support Chromium's `\Recommended` registry subkey (`SOFTWARE\Policies\Microsoft\Edge\Recommended`, `SOFTWARE\Policies\Google\Chrome\Recommended`) and are written there by `::BROWSERPS` and `::SAFEPS background` so users can override any toggle in browser settings without being locked out. `::SAFEPS` retains `legacyBackground` definitions so backups created before the move to `\Recommended` remain restorable. `NewTabPagePrerenderEnabled` affects only new tabs.
 - Thread Director `Attributes` controls visibility, not scheduling (`2` visible, stock `1`); Eco hides it.
 - `SCHEDPOLICY` affects hybrid CPUs only; do not confuse Core Parking GUIDs ending `583` (E/class 0) and `584` (P/class 1), or Energy Saver `de830923...` with PCIe ASPM `ee12f906...` in its PCI Express subgroup.
 
