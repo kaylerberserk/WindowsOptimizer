@@ -75,5 +75,7 @@
   "hklm\\software\\microsoft\\windows\\currentversion\\explorer\\volumecaches\\windows error reporting system archive files\\stateflags": "Measured: temporary cleanmgr marker, now written and removed by CLEAN_MANAGER; none left after the VM cleanup (2026-12-24).",
   "hklm\\software\\microsoft\\windows\\currentversion\\explorer\\volumecaches\\windows error reporting system queue files\\stateflags": "Measured: temporary cleanmgr marker, now written and removed by CLEAN_MANAGER; none left after the VM cleanup (2026-12-24).",
   "hklm\\software\\microsoft\\windows\\currentversion\\explorer\\volumecaches\\windows error reporting temp files\\stateflags": "Measured: temporary cleanmgr marker, now written and removed by CLEAN_MANAGER; none left after the VM cleanup (2026-12-24).",
+  "hkcu\\software\\microsoft\\windows\\currentversion\\storagesense\\parameters\\storagepolicy\\04": "Measured: standard Windows 11 Storage Sense value; StorageUsage.dll!GetStoragePolicyDefaultValue re-applies the default when absent (2026-12-25).",
+  "hkcu\\software\\microsoft\\windows\\currentversion\\storagesense\\parameters\\storagepolicy\\08": "Measured: standard Windows 11 Storage Sense value; StorageUsage.dll!GetStoragePolicyDefaultValue re-applies the default when absent (2026-12-25).",
   "hklm\\software\\microsoft\\windows\\currentversion\\explorer\\volumecaches\\windows upgrade log files\\stateflags": "Measured: temporary cleanmgr marker, now written and removed by CLEAN_MANAGER; none left after the VM cleanup (2026-12-24)."
 }
