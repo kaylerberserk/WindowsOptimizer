@@ -2681,6 +2681,7 @@ if exist "%STR_EXE%" (
         echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Calibrage automatique de la resolution timer...%COLOR_RESET%
         call :CALIBRATE_TIMER_RESOLUTION
         if /i "!STR_CAL_DELTA!"=="LOCKED" set "STR_DEFER_TIMER=1"
+        if /i "!STR_CAL_DELTA!"=="RETRY" set "STR_DEFER_TIMER=1"
     )
     if "!STR_DEFER_TIMER!"=="1" (
         call :RUN_STR_TIMER_PS install
@@ -7364,7 +7365,7 @@ exit /b 0
 ::TIMERPS     if (NtSetTimerResolution((uint)row.Res, true, out cur) != 0) throw new InvalidOperationException("NtSetTimerResolution");
 ::TIMERPS     try {
 ::TIMERPS       Thread.Sleep(2);
-::TIMERPS       if ((int)Query(out maxR) < row.Res - 5) return false;
+::TIMERPS       if (Math.Abs((int)Query(out maxR) - row.Res) > 5) return false;
 ::TIMERPS       double limit = 1.0 + 0.000075 * row.Res;
 ::TIMERPS       for (int i = 0; i < samples; i++) {
 ::TIMERPS         long t0 = Stopwatch.GetTimestamp();
@@ -7414,29 +7415,30 @@ exit /b 0
 ::TIMERPS       }
 ::TIMERPS       if (curR <= 5500) return "5275;LOCKED;0";
 ::TIMERPS       Dictionary<int, Row> map = new Dictionary<int, Row>();
-::TIMERPS       double bSum = 0;
-::TIMERPS       int bN = 0;
+::TIMERPS       int bLate = 0, bCount = 0;
 ::TIMERPS       foreach (int a in new int[] { 5400, 5450, 5500 }) {
 ::TIMERPS         if (a < low) continue;
 ::TIMERPS         Row ar = GetRow(map, a);
 ::TIMERPS         if (!Measure(ar, 25)) return "5275;LOCKED;0";
-::TIMERPS         bSum += (double)ar.Late / ar.Count;
-::TIMERPS         bN++;
+::TIMERPS         bLate += ar.Late;
+::TIMERPS         bCount += ar.Count;
 ::TIMERPS       }
-::TIMERPS       double thresh = Math.Min(0.95, bSum / bN + 0.12);
+::TIMERPS       double bBase = (double)bLate / bCount;
+::TIMERPS       if (bBase > 0.40) return "5275;RETRY;0";
+::TIMERPS       double thresh = Math.Min(0.95, bBase + 0.12);
 ::TIMERPS       int lo = 0, hi = Math.Max(0, (5400 - low) / 10);
 ::TIMERPS       while (lo < hi) {
 ::TIMERPS         int mid = (lo + hi) / 2;
 ::TIMERPS         Row mr = GetRow(map, low + mid * 10);
 ::TIMERPS         int prevLate = mr.Late, prevCount = mr.Count;
-::TIMERPS         if (!Measure(mr, 20)) return "5275;LOCKED;0";
+::TIMERPS         if (!Measure(mr, 30)) return "5275;LOCKED;0";
 ::TIMERPS         if ((double)(mr.Late - prevLate) / (mr.Count - prevCount) <= thresh) hi = mid;
 ::TIMERPS         else lo = mid + 1;
 ::TIMERPS       }
 ::TIMERPS       int cliff = low + lo * 10;
 ::TIMERPS       SortedSet<int> win = new SortedSet<int>();
 ::TIMERPS       for (int r = Math.Max(low, cliff - 20); r <= Math.Min(5500, cliff + 60); r += 10) win.Add(r);
-::TIMERPS       foreach (int r in new int[] { cliff + 80, cliff + 100, 5350, 5450, 5500 }) if (r >= low && r <= 5500) win.Add(r);
+::TIMERPS       foreach (int r in new int[] { cliff + 80, cliff + 100, 5350, 5400, 5450, 5500 }) if (r >= low && r <= 5500) win.Add(r);
 ::TIMERPS       List<Row> list = new List<Row>();
 ::TIMERPS       foreach (int r in win) list.Add(GetRow(map, r));
 ::TIMERPS       Row[] last = list.ToArray();
@@ -7448,9 +7450,11 @@ exit /b 0
 ::TIMERPS       double baseLate = 0, baseCount = 0;
 ::TIMERPS       foreach (Row r in last) if (r.Res >= 5350) { baseLate += r.Late; baseCount += r.Count; }
 ::TIMERPS       double baseRate = baseLate / baseCount;
+::TIMERPS       if (baseRate > 0.40) return "5275;RETRY;0";
 ::TIMERPS       double se = Math.Sqrt(Math.Max(0, baseRate * (1.0 - baseRate) / baseCount));
 ::TIMERPS       int edge = Reach(last, baseRate + Math.Max(0.05, 2.0 * se));
 ::TIMERPS       int target = Math.Min(5500, last[edge].Res + 80);
+::TIMERPS       if (target >= 5500) return "5275;RETRY;0";
 ::TIMERPS       Row best = GetRow(map, target);
 ::TIMERPS       if (best.Count < 50 && !Measure(best, 50)) return "5275;LOCKED;0";
 ::TIMERPS       double mean = best.Sum / best.Count;
@@ -7469,7 +7473,7 @@ exit /b 0
 ::TIMERPS   return '5275;ERROR;0'
 ::TIMERPS }
 ::TIMERPS function Test-TimerResult([string]$result) {
-::TIMERPS   if($result -match '^5275;(LOCKED|ERROR);0$'){return $true}
+::TIMERPS   if($result -match '^5275;(LOCKED|ERROR);0$' -or $result -match '^5275;RETRY;[0-3]$'){return $true}
 ::TIMERPS   return ($result -match '^([0-9]{4,5});-?[0-9]+[.][0-9]{3};[0-9]+[.][0-9]{3}$' -and [int]$Matches[1] -ge 5000 -and [int]$Matches[1] -le 10000)
 ::TIMERPS }
 ::TIMERPS if($mode -eq 'direct'){
@@ -7483,7 +7487,9 @@ exit /b 0
 ::TIMERPS $result=$null
 ::TIMERPS $blocker=''
 ::TIMERPS try{$result=[IO.File]::ReadAllText($state).Trim()}catch{}
-::TIMERPS if($result -like '*LOCKED*' -or $result -like '*ERROR*' -or !(Test-TimerResult $result)){
+::TIMERPS $retryCount=-1
+::TIMERPS if($result -match '^5275;RETRY;([0-3])$'){$retryCount=[int]$Matches[1]}
+::TIMERPS if($result -like '*LOCKED*' -or $result -like '*ERROR*' -or ($retryCount -ge 0 -and $retryCount -lt 3) -or !(Test-TimerResult $result)){
 ::TIMERPS   $result=Get-TimerCalibration
 ::TIMERPS   if($result -like '*LOCKED*'){
 ::TIMERPS     Start-Sleep -Seconds 10
@@ -7491,12 +7497,13 @@ exit /b 0
 ::TIMERPS     $result=Get-TimerCalibration
 ::TIMERPS     if($result -like '*LOCKED*'){$blocker=Get-TimerBlockers}
 ::TIMERPS   }
+::TIMERPS   if($result -eq '5275;RETRY;0' -and $retryCount -ge 0){$result='5275;RETRY;'+([Math]::Min(3,$retryCount+1))}
 ::TIMERPS   try{[IO.File]::WriteAllText($state,$result,[Text.Encoding]::ASCII)}catch{}
 ::TIMERPS }
 ::TIMERPS if(-not [IO.File]::Exists($PSCommandPath)){exit 0}
 ::TIMERPS $best=$result.Split(';')[0]
 ::TIMERPS $lnkNote=''
-::TIMERPS if($result -notmatch 'LOCKED|ERROR' -and $env:STR_STARTUP_LNK){
+::TIMERPS if(($result -notmatch 'LOCKED|ERROR|RETRY' -or $result -eq '5275;RETRY;3') -and $env:STR_STARTUP_LNK){
 ::TIMERPS   try{Set-TimerShortcut $env:STR_EXE ('--resolution '+$best+' --no-console');$lnkNote='Raccourci direct ecrit : '+$best}catch{$lnkNote='Raccourci direct echec'}
 ::TIMERPS }
 ::TIMERPS $rc=2
