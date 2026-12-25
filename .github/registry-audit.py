@@ -250,9 +250,10 @@ def history_rows(batch):
                 key = f"{path}\\{name.casefold()}"
         if key and group != "D":
             if path.startswith("hk"):
-                number = r"[0-9]+|x(?:[0-9A-F]{2})+"
-                valid = all(re.fullmatch(number, v) for v in prior) and (re.fullmatch(number, target) or target == "absent" or
-                        (target == "ndi" and path.endswith(r"\*")))
+                pattern = r"[0-9]+|x(?:[0-9A-F]{2})+"
+                valid = (all(re.fullmatch(pattern, v) for v in prior) and (re.fullmatch(pattern, target) or target == "absent" or
+                        (target == "ndi" and path.endswith(r"\*")))) or (
+                    key.endswith(r"\tasks\games\sfio priority") and prior == ["High"] and target == "Normal")
             elif path.startswith("pow"):
                 valid = name in ("AC", "DC") and target == "defaut" and all(v.isdecimal() for v in prior)
             else:
