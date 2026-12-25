@@ -134,7 +134,7 @@ Choisissez un usage et un niveau d'énergie. Les sections **[1] à [7]** ne dema
 - **Gaming et PC fixes** : compression mémoire coupée au-delà de 8 Go de RAM, activée jusqu'à 8 Go. **Portable en Normal + Eco** : compression mémoire conservée active même au-delà de 8 Go.
 - **Performance Max** : économies d'énergie des disques coupées (Eco les rétablit).
 - Dans **Tout optimiser**, répondre **N** à la question sur Defender conserve ses réglages et ceux de SmartScreen, même en Performance Max. Si vous répondez **O** et que Windows bloque l’arrêt, Performance Max allège les analyses à la place : 5 % du processeur visés, priorité basse, sans analyse hebdomadaire, fichiers réseau et amovibles ignorés. **[G] → [9] → [3]** permet de restaurer les anciens réglages d’analyse sauvegardés.
-- Defender peut signaler les modifications du fichier **hosts**. Le script ne crée plus d’exclusion automatique. **[G] → [9] → [6]** permet de supprimer après confirmation toute exclusion de ce chemin exact, y compris une exclusion personnelle.
+- Defender peut signaler les modifications du fichier **hosts**. Le script ne crée plus d’exclusion automatique. **[G] → [9] → [6]** permet de supprimer après confirmation toute exclusion de ce chemin exact, y compris une exclusion personnelle. **[G] → [9] → [7]** retire uniquement le bloc de télémétrie délimité par `# Telemetry Block Start` / `# Telemetry Block End`, en conservant vos autres entrées.
 - **Menu contextuel** : ajoute « Devenir Propriétaire » aux fichiers et dossiers (prise de possession `takeown`/`icacls`) ; choisi dans **[8]**, le mode **Défaut Windows** restaure l'état capturé.
 
 ### Menu principal

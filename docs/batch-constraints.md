@@ -80,6 +80,7 @@
   - `CacheIsPowerProtected=1` under the disk's device parameters makes Windows report the disk as power protected after a restart (`Get-StorageAdvancedProperty`), so a power cut can lose data. A disk with `UserWriteCacheSetting` is only listed as D: Device Manager writes both.
   - `PowerSettings\501a4d13-... ee12f906-...` (two GUIDs joined by a space, 2026-02-27 to 2026-03-22) stops `powercfg /q` halfway: 119 lines instead of 277. Deleting its value is not enough, the key itself must go.
   - Device power values: deleting them is not the inverse. The installed INF defines some (`input.inf` sets `EnhancedPowerManagementEnabled=1`), and they do not come back after a restart, so the engine reads the INF. `IdleInWorkingState` is the exception: the driver writes it again when the device restarts, so it is deleted.
+  - Audit grey area (`ENUM\*`): `Get-Goal` only rewrites devices whose four tracked values are all zero (`d0/d0/d0/d0` or `d0/b00/d0/d0`, written by old optimizer versions) using `Get-InfTraces`. Stock VM observations show `SelectiveSuspendEnabled=1` on some devices whereas `input.inf` specifies `SelectiveSuspendEnabled=0`. Because the pre-legacy state was not captured, the INF remains the deterministic fallback for zeroed tuples only; non-zero devices are left untouched. Reconciling `SelectiveSuspendEnabled=1` (stock VM) against `input.inf=0` requires device-level hardware/driver evidence before changing the rule.
   - UAC: earlier versions also wrote `ConsentPromptBehaviorAdmin=0` and `PromptOnSecureDesktop=0`, and the reactivation forgot them. The slider's lowest position writes the same pair with `EnableLUA=1`; both are P, so they are reset once.
   - Adapter bindings: file sharing is re-enabled only when the four bindings an old version disabled are still all off.
   - `UserPreferencesMask=9012038010000000` is also Windows' own "best performance" preset: skipped when `VisualFXSetting` is `2` or window animations are off.
@@ -173,6 +174,7 @@
 - Defender reactivation must mirror direct `Start=4` writes even when SCM rejects a loaded-driver change; report effective state on both paths.
 - The `hosts` block makes Defender flag the file (`SettingsModifier:Win32/PossibleHostsFileHijack`); Microsoft documents a Defender exclusion for a deliberately modified `hosts` file.
 - Do not exclude hosts automatically. Remove an existing exact-path exclusion only with explicit confirmation. Declining Defender changes in the full run also skips scan tuning.
+- Telemetry block reversibility: `[G] -> [9] -> [7]` (`:RECUPERATION_HOSTS_BLOCK` -> `HOSTS_UNBLOCK` in `::PSHOST`) removes only the `# Telemetry Block Start` / `# Telemetry Block End` block via `$sbHosts` with `$unblock = $true`. It reuses Latin-1 (`28591`), pre-write backup under `Hosts\hosts_<guid>.bak`, atomic `.tmp` copy, `IsReadOnly`/attribute preservation, and `ipconfig /flushdns`. User entries (including standalone `0.0.0.0` lines outside markers) and unclosed `# Telemetry Block Start` lines without a matching End marker are never deleted; an absent block returns `3` with no backup or write.
 
 ## AI
 
