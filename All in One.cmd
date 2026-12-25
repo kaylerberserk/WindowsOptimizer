@@ -980,7 +980,8 @@ if "!PROFIL_USAGE!"=="0" (
 ) else (
     echo %COLOR_WHITE% Vous avez choisi NORMAL pour un usage quotidien et stable.%COLOR_RESET%
     echo %COLOR_WHITE% Le script peut appliquer sa base de protections Windows,%COLOR_RESET%
-    echo %COLOR_WHITE% dont l'isolation memoire et le blocage des pilotes vulnerables.%COLOR_RESET%
+    echo %COLOR_WHITE% en conservant l'isolation memoire ^(HVCI^) et l'hyperviseur actuels,%COLOR_RESET%
+    echo %COLOR_WHITE% et en reactivant le blocage des pilotes vulnerables.%COLOR_RESET%
     echo.
     echo %COLOR_GREEN% [RECOMMANDE]%COLOR_RESET% %COLOR_WHITE%Adapte a un usage quotidien, stable et polyvalent.%COLOR_RESET%
     echo %COLOR_YELLOW% [INFO]%COLOR_RESET% %COLOR_WHITE%Modifiable ensuite depuis Gerer les protections Windows.%COLOR_RESET%
@@ -988,7 +989,11 @@ if "!PROFIL_USAGE!"=="0" (
     echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
     echo %COLOR_GREEN% [O] APPLIQUER%COLOR_RESET%        - Utiliser la base de protections Windows
 )
-echo %COLOR_GREEN% [N] NE PAS MODIFIER%COLOR_RESET% - Garder les reglages actuels - conseille
+if "!PROFIL_USAGE!"=="0" (
+    echo %COLOR_GREEN% [N] NE PAS MODIFIER%COLOR_RESET% - Garder les reglages actuels - conseille
+) else (
+    echo %COLOR_GREEN% [N] NE PAS MODIFIER%COLOR_RESET% - Garder les reglages actuels
+)
 echo %COLOR_YELLOW% [M] ANNULER%COLOR_RESET%          - Retourner au menu principal
 echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
 echo.
@@ -1155,6 +1160,7 @@ set "AIO_TRIM_IN_PSHOST="
 set "AIO_HOSTS_ASYNC=0"
 set "AIO_BG_JOBS=0"
 if defined WINOPT_PS_PIPE (
+    call :INIT_PROFILS
     set "RAM_GB=0"
     for /f "delims=0123456789" %%X in ("x!HW_RAM!") do if "%%X"=="x" if defined HW_RAM set "RAM_GB=!HW_RAM!"
     set "HOSTS=%SystemRoot%\System32\drivers\etc\hosts"
@@ -1200,6 +1206,15 @@ if "!PROFIL_POWER!"=="0" (
     call :DESACTIVER_ECONOMIES_ENERGIE
     set "AIO_POWER_RC=!errorlevel!"
 ) else (
+    if "!AIO_BG_JOBS!!AIO_NIC_ASYNC!"=="11" (
+        call :PS_AWAIT NIC_CHAIN
+        if !errorlevel! NEQ 0 if defined WINOPT_PS_PIPE (set "AIO_NETWORK_RC=1") else (
+            call :SET_NIC_PROFILE !PROFIL_POWER! !PROFIL_USAGE!
+            if !errorlevel! NEQ 0 set "AIO_NETWORK_RC=1"
+            call :PS_CALL NIC_BINDINGS
+        )
+        set "AIO_NIC_ASYNC=0"
+    )
     call :RESTAURER_ECONOMIES_ENERGIE
     set "AIO_POWER_RC=!errorlevel!"
 )
@@ -1728,6 +1743,7 @@ set "RUNAS_CAPTURE_RC="
 set "RUNAS_APPLY_RC="
 
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Preparation du reglage des installateurs tiers...%COLOR_RESET%
+call :PS_CALL COINSTALLERS_CAPTURE
 reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Device Installer" /v DisableCoInstallers /t REG_DWORD /d 1 /f >nul 2>&1
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Co-installateurs tiers desactives.%COLOR_RESET%
 
@@ -2354,8 +2370,10 @@ if not "!AIO_NIC_ASYNC!"=="1" (
     ipconfig /flushdns >nul 2>&1
     nbtstat -R >nul 2>&1
     nbtstat -RR >nul 2>&1
+    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Caches de connexion purges.%COLOR_RESET%
+) else (
+    echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Purge des caches de connexion planifiee apres le reglage reseau.%COLOR_RESET%
 )
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Caches de connexion purges.%COLOR_RESET%
 
 call :FINISH_ACTION "Reglages reseau"
 exit /b !NETWORK_SECTION_ERROR!
@@ -2601,6 +2619,8 @@ reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Power" /v SleepSt
 
 REM  7.9 - Desactivation des Timer Coalescing et DPC
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Les interruptions du processeur sont reduites.%COLOR_RESET%
+set "WINOPT_GTR_WAS_ON=0"
+reg query "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Kernel" /v GlobalTimerResolutionRequests 2>nul | findstr /i "0x1" >nul 2>&1 && set "WINOPT_GTR_WAS_ON=1"
 call :REG_BLOCK RBLK_17 && goto :REG_DONE_RBLK_17
 REM WINOPT_REG_START RBLK_17
 reg delete "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Kernel" /v MinimumDpcRate /f >nul 2>&1
@@ -2618,6 +2638,8 @@ reg delete "HKLM\SYSTEM\ControlSet001\Control" /v CoalescingTimerInterval /f >nu
 reg add "HKLM\SYSTEM\CurrentControlSet\Control\Power" /v EnergyEstimationEnabled /t REG_DWORD /d 0 /f >nul 2>&1
 REM WINOPT_REG_END RBLK_17
 :REG_DONE_RBLK_17
+set "WINOPT_GTR_SET=0"
+reg query "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Kernel" /v GlobalTimerResolutionRequests 2>nul | findstr /i "0x1" >nul 2>&1 && set "WINOPT_GTR_SET=1"
 set "STR_TIMER_ERROR=0"
 set "WINOPT_DTICK_WAS_ON=0"
 call :PS_CALL BCD_DTICK
@@ -2670,6 +2692,7 @@ if exist "%STR_EXE%" (
     set "STR_DEFER_TIMER=0"
     set "STR_BCD_CHANGED=0"
     if "!WINOPT_DTICK_SET!"=="1" if not "!WINOPT_DTICK_WAS_ON!"=="1" set "STR_BCD_CHANGED=1"
+    if "!WINOPT_GTR_SET!"=="1" if not "!WINOPT_GTR_WAS_ON!"=="1" set "STR_BCD_CHANGED=1"
     if "!STR_BCD_CHANGED!"=="1" (
         set "STR_DEFER_TIMER=1"
     ) else if "!AIO_BG_JOBS!"=="1" (
@@ -2710,6 +2733,8 @@ if exist "%STR_EXE%" (
 )
 set "WINOPT_DTICK_WAS_ON="
 set "WINOPT_DTICK_SET="
+set "WINOPT_GTR_WAS_ON="
+set "WINOPT_GTR_SET="
 
 REM  7.11 - Desactivation du PDC et Power Throttling
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Le processeur ne sera plus limite automatiquement.%COLOR_RESET%
@@ -3163,7 +3188,7 @@ for %%V in (MoveImages EnableGdsMitigation PerformMmioMitigation RestrictIndirec
 reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management" /v FeatureSettings /t REG_DWORD /d 0 /f >nul 2>&1
 for %%V in (KernelSEHOPEnabled DisableExceptionChainValidation MitigationOptions MitigationAuditOptions) do reg delete "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Kernel" /v "%%V" /f >nul 2>&1
 for %%V in (EnableVirtualizationBasedSecurity RequirePlatformSecurityFeatures Locked) do reg delete "HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard" /v "%%V" /f >nul 2>&1
-for %%V in (Enabled Locked WasEnabledBy) do reg delete "HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity" /v "%%V" /f >nul 2>&1
+reg delete "HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity" /v Locked /f >nul 2>&1
 for %%V in (EnableVirtualizationBasedSecurity RequirePlatformSecurityFeatures HypervisorEnforcedCodeIntegrity LsaCfgFlags) do reg delete "HKLM\SOFTWARE\Policies\Microsoft\Windows\DeviceGuard" /v "%%V" /f >nul 2>&1
 reg delete "HKLM\SOFTWARE\Policies\Microsoft\Windows\System" /v RunAsPPL /f >nul 2>&1
 reg delete "HKLM\SYSTEM\CurrentControlSet\Control\Lsa" /v LsaCfgFlags /f >nul 2>&1
@@ -3173,7 +3198,6 @@ reg delete "HKLM\SYSTEM\CurrentControlSet\Control\CI\Policy" /v WHQLSettings /f 
 reg add "HKLM\SYSTEM\CurrentControlSet\Control\CI\Config" /v VulnerableDriverBlocklistEnable /t REG_DWORD /d 1 /f >nul 2>&1
 REM WINOPT_REG_END RBLK_31
 :REG_DONE_RBLK_31
-bcdedit /deletevalue {current} hypervisorlaunchtype >nul 2>&1
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Base de securite stock Windows 25H2 appliquee.%COLOR_RESET%
 set "SECURITY_RESTORE_RC="
 exit /b 0
@@ -5892,7 +5916,7 @@ exit /b 0
 ::HISTPS 'R|POW\54533251-82be-4824-96c1-47b60b740d00\bae08b81-2d5e-4688-ad6a-13243356654b|AC|2,5|defaut'
 ::HISTPS 'R|POW\54533251-82be-4824-96c1-47b60b740d00\bae08b81-2d5e-4688-ad6a-13243356654b|DC|2,5|defaut'
 ::HISTPS 'R|POW\de830923-a562-41af-a086-e3a2c6bad2da\e69653ca-cf7f-4f05-aa73-cb833fa90ad4|DC|20,100|defaut'
-::HISTPS 'R|HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\MsMpEng.exe\PerfOptions|CpuPriorityClass|1|absent'
+::HISTPS 'P|HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\MsMpEng.exe\PerfOptions|CpuPriorityClass|1|absent'
 ::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\*|LOWLATENCY|1|absent'
 ::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\*|Node3DLowLatency|1|absent'
 ::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\*|D3PCLatency|1|absent'
@@ -6678,6 +6702,14 @@ exit /b 0
 ::HISTPS     if(Test-Path -LiteralPath (Join-Path $env:ProgramFiles 'OptimizerAllInOne')){$legacy+='dossier OptimizerAllInOne'}
 ::HISTPS     $bcd=(bcdedit /enum '{current}' 2>$null) -join "`n"
 ::HISTPS     if(!$LASTEXITCODE -and (($bcd -match '(?im)^disabledynamictick\s+(yes|oui|on|true)\s*$') -ne $perf)){$notes+='BCD disabledynamictick et profil energie a verifier.'}
+::HISTPS     if(((Get-State 'HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Kernel' 'GlobalTimerResolutionRequests') -eq '1') -ne $perf){$notes+='GlobalTimerResolutionRequests et profil energie a verifier.'}
+::HISTPS     $trFile=Join-Path $env:LOCALAPPDATA 'WindowsOptimizer\timer_resolution.txt'
+::HISTPS     if([IO.File]::Exists($trFile) -and (([IO.File]::ReadAllText($trFile)).Trim() -match '^5500(\b|;)')){$notes+='Resolution timer figee a 5500 : relancez la section [7] Energie au repos.'}
+::HISTPS     $lm=[Microsoft.Win32.Registry]::LocalMachine
+::HISTPS     $okOvr=$lm.OpenSubKey('SOFTWARE\WindowsOptimizer\PowerOverlay',$false)
+::HISTPS     if($okOvr){try{if($okOvr.GetValue('Captured') -eq 1){$notes+='Mode d alimentation precedent sauvegarde : [V] puis [4] pour le retablir.'}}finally{$okOvr.Dispose()}}
+::HISTPS     $okCi=$lm.OpenSubKey('SOFTWARE\WindowsOptimizer\DeviceInstaller',$false)
+::HISTPS     if($okCi){try{if($okCi.GetValue('Captured') -eq 1){$notes+='Reglage DisableCoInstallers precedent sauvegarde : [V] puis [4] pour le retablir.'}}finally{$okCi.Dispose()}}
 ::HISTPS     foreach($v in 'useplatformclock','useplatformtick','tscsyncpolicy'){if($bcd -match ('(?im)^'+$v+'\s')){$legacy+=('BCD '+$v)}}
 ::HISTPS     if($legacy.Count){$notes+=('Anciens elements du timer : '+($legacy -join ', ')+'. La section [7] Energie les retire.')}
 ::HISTPS     if($env:WINOPT_HISTORY_NV -and $null -eq $cache.Nvc){$notes+='Profil NVIDIA non lu : verifiez le pilote et Profile Inspector.'}
@@ -6788,7 +6820,71 @@ exit /b 0
 ::HISTPS }
 ::HISTPS if($mode -in 'bilan','fin','suivi'){$lignes=[IO.File]::ReadAllLines($env:WINOPT_SELF_BACKUP_SOURCE)}
 ::HISTPS if($mode -eq 'suivi'){Save-Profile $false;exit $bilan.Code}
-::HISTPS if($mode -eq 'restore'){Invoke-Batch $true;exit $bilan.Code}
+::HISTPS function Restore-SavedOverrides{
+::HISTPS     $lm=[Microsoft.Win32.Registry]::LocalMachine
+::HISTPS     $ck=$lm.OpenSubKey('SOFTWARE\WindowsOptimizer\PowerOverlay',$false)
+::HISTPS     if($ck){
+::HISTPS         try{
+::HISTPS             if($ck.GetValue('Captured') -eq 1){
+::HISTPS                 $acP=[int]$ck.GetValue('AcPresent',0);$acV=[string]$ck.GetValue('AcValue','')
+::HISTPS                 $dcP=[int]$ck.GetValue('DcPresent',0);$dcV=[string]$ck.GetValue('DcValue','')
+::HISTPS                 $pk=$lm.OpenSubKey('SYSTEM\CurrentControlSet\Control\Power\User\PowerSchemes',$true)
+::HISTPS                 if($pk){
+::HISTPS                     try{
+::HISTPS                         $curAc=if($pk.GetValueNames() -contains 'ActiveOverlayAcPowerScheme'){[string]$pk.GetValue('ActiveOverlayAcPowerScheme')}else{$null}
+::HISTPS                         $curDc=if($pk.GetValueNames() -contains 'ActiveOverlayDcPowerScheme'){[string]$pk.GetValue('ActiveOverlayDcPowerScheme')}else{$null}
+::HISTPS                         $expAc=if($acP -eq 1){$acV}else{$null}
+::HISTPS                         $expDc=if($dcP -eq 1){$dcV}else{$null}
+::HISTPS                         if($curAc -ne $expAc -or $curDc -ne $expDc){
+::HISTPS                             if((Ask 'Retablir le mode d alimentation (overlay) precedent ? [O/N]') -eq 'O'){
+::HISTPS                                 if($acP -eq 1){$pk.SetValue('ActiveOverlayAcPowerScheme',$acV,[Microsoft.Win32.RegistryValueKind]::String)}else{$pk.DeleteValue('ActiveOverlayAcPowerScheme',$false)}
+::HISTPS                                 if($dcP -eq 1){$pk.SetValue('ActiveOverlayDcPowerScheme',$dcV,[Microsoft.Win32.RegistryValueKind]::String)}else{$pk.DeleteValue('ActiveOverlayDcPowerScheme',$false)}
+::HISTPS                                 if(-not ('WinOptOverlayApi' -as [type])){Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class WinOptOverlayApi { [DllImport("powrprof.dll")] public static extern uint PowerSetUserConfiguredACPowerMode(ref Guid g); [DllImport("powrprof.dll")] public static extern uint PowerSetUserConfiguredDCPowerMode(ref Guid g); }' -ErrorAction SilentlyContinue}
+::HISTPS                                 $gAc=[Guid]::Empty;$gDc=[Guid]::Empty
+::HISTPS                                 if($acP -eq 1 -and [Guid]::TryParse($acV,[ref]$gAc)){$null=[WinOptOverlayApi]::PowerSetUserConfiguredACPowerMode([ref]$gAc)}elseif($acP -eq 0){$null=[WinOptOverlayApi]::PowerSetUserConfiguredACPowerMode([ref]$gAc)}
+::HISTPS                                 if($dcP -eq 1 -and [Guid]::TryParse($dcV,[ref]$gDc)){$null=[WinOptOverlayApi]::PowerSetUserConfiguredDCPowerMode([ref]$gDc)}elseif($dcP -eq 0){$null=[WinOptOverlayApi]::PowerSetUserConfiguredDCPowerMode([ref]$gDc)}
+::HISTPS                                 $null=& powercfg.exe /setactive SCHEME_CURRENT 2>$null
+::HISTPS                                 $chkAc=if($pk.GetValueNames() -contains 'ActiveOverlayAcPowerScheme'){[string]$pk.GetValue('ActiveOverlayAcPowerScheme')}else{$null}
+::HISTPS                                 $chkDc=if($pk.GetValueNames() -contains 'ActiveOverlayDcPowerScheme'){[string]$pk.GetValue('ActiveOverlayDcPowerScheme')}else{$null}
+::HISTPS                                 if($chkAc -eq $expAc -and $chkDc -eq $expDc){
+::HISTPS                                     $lm.DeleteSubKeyTree('SOFTWARE\WindowsOptimizer\PowerOverlay',$false)
+::HISTPS                                     Write-Host '[OK] Mode d alimentation precedent retabli.' -ForegroundColor Green
+::HISTPS                                 }else{Write-Host '[AVERTISSEMENT] Mode d alimentation partiellement retabli ; sauvegarde conservee.' -ForegroundColor Yellow}
+::HISTPS                             }
+::HISTPS                         }
+::HISTPS                     }finally{$pk.Dispose()}
+::HISTPS                 }
+::HISTPS             }
+::HISTPS         }finally{$ck.Dispose()}
+::HISTPS     }
+::HISTPS     $ik=$lm.OpenSubKey('SOFTWARE\WindowsOptimizer\DeviceInstaller',$false)
+::HISTPS     if($ik){
+::HISTPS         try{
+::HISTPS             if($ik.GetValue('Captured') -eq 1){
+::HISTPS                 $pr=[int]$ik.GetValue('Present',0);$kd=[string]$ik.GetValue('Kind','DWord');$vl=$ik.GetValue('Value',$null)
+::HISTPS                 $dk=$lm.OpenSubKey('SOFTWARE\Microsoft\Windows\CurrentVersion\Device Installer',$true)
+::HISTPS                 if($dk){
+::HISTPS                     try{
+::HISTPS                         $curP=$dk.GetValueNames() -contains 'DisableCoInstallers'
+::HISTPS                         $curV=if($curP){$dk.GetValue('DisableCoInstallers')}else{$null}
+::HISTPS                         if(($pr -eq 0 -and $curP) -or ($pr -eq 1 -and (-not $curP -or [string]$curV -cne [string]$vl))){
+::HISTPS                             if((Ask 'Retablir DisableCoInstallers a son etat precedent ? [O/N]') -eq 'O'){
+::HISTPS                                 if($pr -eq 1){$rk=[Microsoft.Win32.RegistryValueKind]::Parse([Microsoft.Win32.RegistryValueKind],$kd);$dk.SetValue('DisableCoInstallers',$vl,$rk)}else{$dk.DeleteValue('DisableCoInstallers',$false)}
+::HISTPS                                 $chkP=$dk.GetValueNames() -contains 'DisableCoInstallers'
+::HISTPS                                 $chkV=if($chkP){$dk.GetValue('DisableCoInstallers')}else{$null}
+::HISTPS                                 if(($pr -eq 0 -and -not $chkP) -or ($pr -eq 1 -and $chkP -and [string]$chkV -ceq [string]$vl)){
+::HISTPS                                     $lm.DeleteSubKeyTree('SOFTWARE\WindowsOptimizer\DeviceInstaller',$false)
+::HISTPS                                     Write-Host '[OK] DisableCoInstallers retabli.' -ForegroundColor Green
+::HISTPS                                 }else{Write-Host '[AVERTISSEMENT] DisableCoInstallers non confirme ; sauvegarde conservee.' -ForegroundColor Yellow}
+::HISTPS                             }
+::HISTPS                         }
+::HISTPS                     }finally{$dk.Dispose()}
+::HISTPS                 }
+::HISTPS             }
+::HISTPS         }finally{$ik.Dispose()}
+::HISTPS     }
+::HISTPS }
+::HISTPS if($mode -eq 'restore'){Invoke-Batch $true;Restore-SavedOverrides;exit $bilan.Code}
 ::HISTPS $list=@(Find-Old)
 ::HISTPS $n=@{R=0;S=0;P=0;D=0}
 ::HISTPS foreach($r in $list){$n[$r.Classe]++}
@@ -8299,7 +8395,7 @@ exit /b 0
 ::PSHOST }
 ::PSHOST 
 ::PSHOST $sbMemProfile = {
-::PSHOST     param($power, $f, $ramStr)
+::PSHOST     param($power, $f, $ramStr, $normalEcoLaptop)
 ::PSHOST     $ErrorActionPreference = 'Stop'
 ::PSHOST     $err = 0; $ram = 0; [void][int]::TryParse($ramStr, [ref]$ram)
 ::PSHOST     try {
@@ -8366,7 +8462,7 @@ exit /b 0
 ::PSHOST     if ($ram -le 0) { try { $ram = [int][math]::Round(((Get-CimInstance Win32_PhysicalMemory -Property Capacity -ErrorAction Stop | Measure-Object Capacity -Sum).Sum) / 1GB, 0) } catch { $ram = 0 } }
 ::PSHOST     if ($ram -le 0) { $err = 1 }
 ::PSHOST     try {
-::PSHOST         if ($ram -le 8) { Enable-MMAgent -MemoryCompression -ErrorAction Stop }
+::PSHOST         if ($ram -le 8 -or $normalEcoLaptop -eq '1') { Enable-MMAgent -MemoryCompression -ErrorAction Stop }
 ::PSHOST         else { Disable-MMAgent -MemoryCompression -ErrorAction Stop }
 ::PSHOST     } catch { $err = 1 }
 ::PSHOST     return $err
@@ -8781,7 +8877,7 @@ exit /b 0
 ::PSHOST             } catch { return 1 } finally { if ($tmp) { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue } }
 ::PSHOST         }
 ::PSHOST         'RESV_STORAGE' { return (& $sbResvStorage $shared) }
-::PSHOST         'MEM_PROFILE' { return (& $sbMemProfile $v['PROFIL_POWER'] $env:WINOPT_FTH_BACKUP $v['RAM_GB']) }
+::PSHOST         'MEM_PROFILE' { return (& $sbMemProfile $v['PROFIL_POWER'] $env:WINOPT_FTH_BACKUP $v['RAM_GB'] $v['IS_NORMAL_ECO_LAPTOP']) }
 ::PSHOST         'MSI_PROFILE' { return (& $sbMsi $v['ARG1'] $v['ARG2']) }
 ::PSHOST         'SELF_BACKUP' { return (& $sbBackup $env:WINOPT_BACKUP_DIR $env:WINOPT_SELF_BACKUP_SOURCE) }
 ::PSHOST         'WAIT_PID' {
@@ -9081,10 +9177,47 @@ exit /b 0
 ::PSHOST                 return 1
 ::PSHOST             } catch { return 2 }
 ::PSHOST         }
+::PSHOST         'COINSTALLERS_CAPTURE' {
+::PSHOST             $ErrorActionPreference = 'Stop'
+::PSHOST             try {
+::PSHOST                 $lm = [Microsoft.Win32.Registry]::LocalMachine
+::PSHOST                 $ck = $lm.CreateSubKey('SOFTWARE\WindowsOptimizer\DeviceInstaller')
+::PSHOST                 try {
+::PSHOST                     if ($ck.GetValue('Captured') -eq 1) { return 0 }
+::PSHOST                     $dk = $lm.OpenSubKey('SOFTWARE\Microsoft\Windows\CurrentVersion\Device Installer', $false)
+::PSHOST                     try {
+::PSHOST                         $present = $dk -and ($dk.GetValueNames() -contains 'DisableCoInstallers')
+::PSHOST                         $ck.SetValue('Present', [int]$present, [Microsoft.Win32.RegistryValueKind]::DWord)
+::PSHOST                         if ($present) {
+::PSHOST                             $kind = $dk.GetValueKind('DisableCoInstallers')
+::PSHOST                             $val = $dk.GetValue('DisableCoInstallers', $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+::PSHOST                             $ck.SetValue('Kind', [string]$kind, [Microsoft.Win32.RegistryValueKind]::String)
+::PSHOST                             $ck.SetValue('Value', $val, $kind)
+::PSHOST                         }
+::PSHOST                         $ck.SetValue('Captured', 1, [Microsoft.Win32.RegistryValueKind]::DWord)
+::PSHOST                     } finally { if ($dk) { $dk.Dispose() } }
+::PSHOST                 } finally { $ck.Dispose() }
+::PSHOST                 return 0
+::PSHOST             } catch { return 1 }
+::PSHOST         }
 ::PSHOST         'ECO_POWER_OVERLAY' {
 ::PSHOST             $ErrorActionPreference = 'SilentlyContinue'
 ::PSHOST             $p = 'HKLM:\SYSTEM\CurrentControlSet\Control\Power\User\PowerSchemes'
 ::PSHOST             $z = '00000000-0000-0000-0000-000000000000'
+::PSHOST             $curAc = (Get-ItemProperty -LiteralPath $p -Name 'ActiveOverlayAcPowerScheme' -ErrorAction SilentlyContinue).ActiveOverlayAcPowerScheme
+::PSHOST             $curDc = (Get-ItemProperty -LiteralPath $p -Name 'ActiveOverlayDcPowerScheme' -ErrorAction SilentlyContinue).ActiveOverlayDcPowerScheme
+::PSHOST             if (($curAc -and $curAc -ne $z) -or ($curDc -and $curDc -ne $z)) {
+::PSHOST                 $ck = [Microsoft.Win32.Registry]::LocalMachine.CreateSubKey('SOFTWARE\WindowsOptimizer\PowerOverlay')
+::PSHOST                 try {
+::PSHOST                     if ($ck.GetValue('Captured') -ne 1) {
+::PSHOST                         $ck.SetValue('AcPresent', [int]($null -ne $curAc), [Microsoft.Win32.RegistryValueKind]::DWord)
+::PSHOST                         if ($null -ne $curAc) { $ck.SetValue('AcValue', [string]$curAc, [Microsoft.Win32.RegistryValueKind]::String) }
+::PSHOST                         $ck.SetValue('DcPresent', [int]($null -ne $curDc), [Microsoft.Win32.RegistryValueKind]::DWord)
+::PSHOST                         if ($null -ne $curDc) { $ck.SetValue('DcValue', [string]$curDc, [Microsoft.Win32.RegistryValueKind]::String) }
+::PSHOST                         $ck.SetValue('Captured', 1, [Microsoft.Win32.RegistryValueKind]::DWord)
+::PSHOST                     }
+::PSHOST                 } finally { $ck.Dispose() }
+::PSHOST             }
 ::PSHOST             foreach ($n in 'ActiveOverlayAcPowerScheme','ActiveOverlayDcPowerScheme') {
 ::PSHOST                 $cur = (Get-ItemProperty -LiteralPath $p -Name $n -ErrorAction SilentlyContinue).$n
 ::PSHOST                 if ($cur -ne $z) {
@@ -9313,7 +9446,7 @@ exit /b 0
 ::PSHOST         $ps.Runspace = $script:netSpace
 ::PSHOST     } else { $ps.RunspacePool = $pool }
 ::PSHOST     switch ($action) {
-::PSHOST         'MEM_PROFILE' { [void]$ps.AddScript($sbMemProfile.ToString()).AddArgument($v['PROFIL_POWER']).AddArgument($env:WINOPT_FTH_BACKUP).AddArgument($v['RAM_GB']) }
+::PSHOST         'MEM_PROFILE' { [void]$ps.AddScript($sbMemProfile.ToString()).AddArgument($v['PROFIL_POWER']).AddArgument($env:WINOPT_FTH_BACKUP).AddArgument($v['RAM_GB']).AddArgument($v['IS_NORMAL_ECO_LAPTOP']) }
 ::PSHOST         'RESV_STORAGE' { [void]$ps.AddScript($sbResvStorage.ToString()).AddArgument($shared) }
 ::PSHOST         'AIO_NIC_CHAIN' {
 ::PSHOST             [void]$ps.AddScript({
@@ -9324,7 +9457,6 @@ exit /b 0
 ::PSHOST                 $env:WINOPT_NIC_POWER = $power
 ::PSHOST                 $env:WINOPT_NIC_USAGE = $usage
 ::PSHOST                 $nicRc = 0
-::PSHOST                 $links = @(Get-NetAdapter -ErrorAction Stop | Where-Object { $_.Status -eq 'Up' -and $_.Virtual -eq $false })
 ::PSHOST                 try {
 ::PSHOST                     $c = @(foreach($line in [IO.File]::ReadAllLines($srcPath)){if($line.StartsWith('::NICPS ')){$line.Substring(8)}})
 ::PSHOST                     if ($c.Count -and $c[-1] -eq 'exit 0') {
@@ -9333,6 +9465,7 @@ exit /b 0
 ::PSHOST                         $nicRc = [int](@($r)[-1])
 ::PSHOST                     } else { $nicRc = 1 }
 ::PSHOST                 } catch { $nicRc = 1 }
+::PSHOST                 $links = @(Get-NetAdapter -ErrorAction Stop | Where-Object { $_.Status -eq 'Up' -and $_.Virtual -eq $false })
 ::PSHOST                 foreach ($link in $links) {
 ::PSHOST                     $name = [WildcardPattern]::Escape($link.Name)
 ::PSHOST                     try {

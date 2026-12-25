@@ -14,6 +14,11 @@ PROFILE = "Tools/NVIDIA Inspector/Kaylers_profile.nip"
 DECISIONS = (".github/retired.json", ".github/nvidia-retired.json", ".github/browser-retired.json")
 CHANGES = ".github/changed.json"
 EVIDENCE = re.compile(r"(?:Measured|Unread|Author): \S")
+PS_COMMON_PARAMS = {
+    "erroraction", "warningaction", "informationaction", "verbose", "debug",
+    "confirm", "whatif", "ea", "wa", "ia", "errorvariable", "warningvariable",
+    "outvariable", "outbuffer", "pipelinevariable",
+}
 IDENT_BYTES = set(b"0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_")
 TYPES = {"DWORD": "DWord", "SZ": "String", "BINARY": "Binary"}
 STATES = {
@@ -168,7 +173,8 @@ def indirect(batch):
     for options in re.findall(r"\bset\s+(?:global|security|supplemental|heuristics)\s+([^&|<>\n]+)", batch, re.I):
         found |= {"netsh:" + name for name in re.findall(r"(\w+)=", options)}
     for options in re.findall(r"\bSet-MpPreference\s+([^;|}\n]+)", batch, re.I):
-        found |= {"defender:" + name for name in re.findall(r"(?:^|\s)-([a-z]\w+)", options, re.I)}
+        found |= {"defender:" + name for name in re.findall(r"(?:^|\s)-([a-z]\w+)", options, re.I)
+                  if name.casefold() not in PS_COMMON_PARAMS}
     found |= {"defender:" + name for name in re.findall(r"\bAdd-MpPreference\s+-(\w+)", batch, re.I)}
     found |= {"binding:" + name for name in re.findall(r"'(ms_\w+)'", batch, re.I)}
     found |= {"power:" + guid for guid in re.findall(rf"\b(?:{GUID}|SUB_\w+)[\s:\"]+({GUID}|[A-Z]{{5,}}\w*)", batch)}
@@ -208,6 +214,44 @@ def overlaps(left, right):
         for i, (x, y) in enumerate(zip(a, b)))
 
 
+def _parse_histps_row(body):
+    row = re.fullmatch(r"'([RPSD])\|([^|']+)\|([^|']+)\|([^|']+)\|([^|']+)'", body)
+    if not row:
+        return None, None
+    group, path, name, old, target = row.groups()
+    prior = old.split(",")
+    fields = (path, name, *prior, target)
+    if any(not field.strip() or field != field.strip() for field in fields) or (
+            len(prior) > 1 and "*" in prior) or "," in target or "\\" in name:
+        return None, None
+    path_cf = path.casefold()
+    if re.fullmatch(r"hk(?:lm|cu|u)(?:\\[^\\%!*]+)+(?:\\\*)?", path_cf) or re.fullmatch(
+            r"hklm\\system\\currentcontrolset\\enum\\\w+\\\*\\\*\\device parameters\\\w+", path_cf):
+        key = registry_key(path_cf, name)
+    elif path_cf == r"nv\base profile" and re.fullmatch(r"[0-9]{1,10}", name) and int(name) <= 0xffffffff:
+        key = f"nip:{int(name)}"
+    elif re.fullmatch(rf"(?:bcd\\current|net\\(?:tcp|ipv[46])|pow\\{GUID}\\{GUID}|(?:enum|nic|plan)\\\*|"
+                      r"file\\systemroot|mp\\defender|fw\\[^\\*]+|cle\\hklm(?:\\[^\\*]+)+|task(?:\\[^\\*]+)+)", path_cf):
+        key = f"{path_cf}\\{name.casefold()}"
+    else:
+        return None, None
+    if key and group != "D":
+        if path_cf.startswith("hk"):
+            pattern = r"[0-9]+|x(?:[0-9A-F]{2})+"
+            valid = (all(re.fullmatch(pattern, v) for v in prior) and (re.fullmatch(pattern, target) or target == "absent" or
+                    (target == "ndi" and path_cf.endswith(r"\*")))) or (
+                key.endswith(r"\tasks\games\sfio priority") and prior == ["High"] and target == "Normal")
+        elif path_cf.startswith("pow"):
+            valid = name in ("AC", "DC") and target == "defaut" and all(v.isdecimal() for v in prior)
+        else:
+            valid = (path_cf, name, old, target) in STATES or (name, old, target) == ("Regle", "Active", "Inactive") or (
+                path_cf.startswith("cle") and re.fullmatch(r"(?:Attributs=\d,)+Vide", old) and target == "absent") or (
+                path_cf.startswith("task") and (old, target) == ("Desactivee", "Activee"))
+        if not valid:
+            return None, None
+    return key, (group, set(prior))
+
+
 def history_rows(batch):
     rows, errors = {}, []
     in_rows = False
@@ -229,48 +273,89 @@ def history_rows(batch):
             if re.match(r"^'[A-Za-z]\|", body):
                 errors.append(f"HISTPS hors catalogue ligne {number}")
             continue
-        row = re.fullmatch(r"'([RPSD])\|([^|']+)\|([^|']+)\|([^|']+)\|([^|']+)'", body)
-        if row:
-            group, path, name, old, target = row.groups()
-            prior = old.split(",")
-            fields = (path, name, *prior, target)
-            if any(not field.strip() or field != field.strip() for field in fields) or (
-                    len(prior) > 1 and "*" in prior) or "," in target or "\\" in name:
-                row = None
-        key = None
-        if row:
-            path = path.casefold()
-            if re.fullmatch(r"hk(?:lm|cu|u)(?:\\[^\\%!*]+)+(?:\\\*)?", path) or re.fullmatch(
-                    r"hklm\\system\\currentcontrolset\\enum\\\w+\\\*\\\*\\device parameters\\\w+", path):
-                key = registry_key(path, name)
-            elif path == r"nv\base profile" and re.fullmatch(r"[0-9]{1,10}", name) and int(name) <= 0xffffffff:
-                key = f"nip:{int(name)}"
-            elif re.fullmatch(rf"(?:bcd\\current|net\\(?:tcp|ipv[46])|pow\\{GUID}\\{GUID}|(?:enum|nic|plan)\\\*|"
-                              r"file\\systemroot|mp\\defender|fw\\[^\\*]+|cle\\hklm(?:\\[^\\*]+)+|task(?:\\[^\\*]+)+)", path):
-                key = f"{path}\\{name.casefold()}"
-        if key and group != "D":
-            if path.startswith("hk"):
-                pattern = r"[0-9]+|x(?:[0-9A-F]{2})+"
-                valid = (all(re.fullmatch(pattern, v) for v in prior) and (re.fullmatch(pattern, target) or target == "absent" or
-                        (target == "ndi" and path.endswith(r"\*")))) or (
-                    key.endswith(r"\tasks\games\sfio priority") and prior == ["High"] and target == "Normal")
-            elif path.startswith("pow"):
-                valid = name in ("AC", "DC") and target == "defaut" and all(v.isdecimal() for v in prior)
-            else:
-                valid = (path, name, old, target) in STATES or (name, old, target) == ("Regle", "Active", "Inactive") or (
-                    path.startswith("cle") and re.fullmatch(r"(?:Attributs=\d,)+Vide", old) and target == "absent") or (
-                    path.startswith("task") and (old, target) == ("Desactivee", "Activee"))
-            if not valid:
-                key = None
+        key, meta = _parse_histps_row(body)
         if key is None:
             errors.append(f"HISTPS invalide ligne {number}")
         elif duplicate := next((prior for prior in rows if overlaps(key, prior)), None):
             errors.append(f"HISTPS en double ligne {number} (ligne {rows[duplicate][1]}) {key}")
         else:
-            rows[key] = (group, number, set(prior))
+            group, prior = meta
+            rows[key] = (group, number, prior)
     if in_rows or not rows:
         errors.append("HISTPS catalogue vide ou non fermé")
     return rows, errors
+
+
+def annulables_errors(batch, rows, current):
+    errors = []
+    for number, line in enumerate(batch.splitlines(), 1):
+        if not line.startswith("::HISTPS "):
+            continue
+        m = re.match(r"^\$annulables\s*=\s*\$rows\s*\+\s*@\((.*)\)\s*$", line[9:].strip())
+        if not m:
+            continue
+        entries = re.findall(r"'[^']+'", m.group(1))
+        if not entries:
+            errors.append(f"HISTPS $annulables vide ligne {number}")
+        seen = set()
+        for entry in entries:
+            key, meta = _parse_histps_row(entry)
+            if key is None:
+                errors.append(f"HISTPS $annulables invalide ligne {number}: {entry}")
+                continue
+            if any(overlaps(key, r) for r in rows):
+                errors.append(f"HISTPS $annulables doublonne $rows ligne {number}: {key}")
+            if key in seen:
+                errors.append(f"HISTPS $annulables en double ligne {number}: {key}")
+            seen.add(key)
+            _, prior = meta
+            if match := next((active for active in sorted(current) if overlaps(key, active)), None):
+                written = current[match]
+                if not (all(v.isdecimal() for v in prior | written) and prior.isdisjoint(written)):
+                    errors.append(f"HISTPS $annulables recouvre une ecriture active ligne {number}: {key}")
+    return errors
+
+
+def defender_symmetry_errors(batch):
+    errors = []
+    actions = {}
+    current = None
+    for line in batch.splitlines():
+        if not line.startswith("::PSHOST "):
+            continue
+        code = line[9:]
+        m = re.match(r"^ {8}'(DEFENDER_(?:OFF|ON|LIGHT|UNLIGHT))'\s*\{$", code)
+        if m:
+            current = m.group(1)
+            actions[current] = []
+        elif current and re.match(r"^ {8}\}$", code):
+            current = None
+        elif current:
+            actions[current].append(code)
+    def mp_params(name):
+        text = "\n".join(actions.get(name, ()))
+        m = re.search(r"\bSet-MpPreference\s+([^;\n]+)", text)
+        if not m:
+            return set()
+        return {p.casefold() for p in re.findall(r"(?:^|\s)-([a-z]\w+)", m.group(1), re.I)
+                if p.casefold() not in PS_COMMON_PARAMS}
+    if "DEFENDER_OFF" in actions and "DEFENDER_ON" in actions:
+        off, on = mp_params("DEFENDER_OFF"), mp_params("DEFENDER_ON")
+        if off != on:
+            errors.append(f"Set-MpPreference DEFENDER_OFF/DEFENDER_ON ecart: "
+                          f"only_off={sorted(off - on)} only_on={sorted(on - off)}")
+    if "DEFENDER_LIGHT" in actions and "DEFENDER_UNLIGHT" in actions:
+        light = mp_params("DEFENDER_LIGHT")
+        light_text = "\n".join(actions["DEFENDER_LIGHT"])
+        unlight_text = "\n".join(actions["DEFENDER_UNLIGHT"])
+        lm = re.search(r"\$m\s*=\s*\[ordered\]@\{([^}]+)\}", light_text)
+        light_cap = {k.casefold() for k in re.findall(r"([A-Za-z]\w+)\s*=", lm.group(1))} if lm else set()
+        um = re.search(r"foreach\s*\(\$n\s+in\s+([^)]+)\)", unlight_text)
+        unlight = {k.casefold() for k in re.findall(r"'([A-Za-z]\w+)'", um.group(1))} if um else set()
+        if light != light_cap or light != unlight:
+            errors.append(f"Set-MpPreference DEFENDER_LIGHT/UNLIGHT ecart: "
+                          f"set={sorted(light)} cap={sorted(light_cap)} unlight={sorted(unlight)}")
+    return errors
 
 
 def settings(data):
@@ -336,6 +421,8 @@ def check(base, batch, current, rows, errors):
                 continue
             errors.append(f"Écriture encore active dans la récupération {key}" +
                           (f" ({match})" if match != key else ""))
+    errors.extend(annulables_errors(batch, rows, current))
+    errors.extend(defender_symmetry_errors(batch))
     if errors:
         print("\n".join(errors))
         raise SystemExit(1)
