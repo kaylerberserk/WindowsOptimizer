@@ -73,7 +73,7 @@ Ouvrez **[V]** quand vous voulez : après une mise à jour de Windows ou d'un pi
 |---|---|
 | **[1] Corriger, conseillé** | Retire les restes techniques et remet les protections affaiblies. Si le profil a changé, propose de le réappliquer sans toucher à Defender, à l'UAC, aux protections, aux animations ni à l'IA. |
 | **[2] Avec les préférences** | Remet aussi à la valeur de Windows les préférences posées par les anciennes versions, y compris celles revenues après un premier nettoyage. |
-| **[3] Valeur par valeur** | Demande **O** pour chaque valeur, même celles d'origine incertaine. Entrée conserve la valeur. |
+| **[3] Valeur par valeur** | Explique chaque réglage et donne un conseil, même pour ceux d'origine incertaine. **O** applique, Entrée conserve. |
 | **[4] Annuler** | Rétablit le dernier lot corrigé sur ce PC avec ce compte, même après un redémarrage. Une valeur modifiée depuis est préservée ; si elle bloque la fin, vous pouvez passer au lot précédent. |
 | **[5] Détails** | Liste tout, avec le plan d'alimentation, le timer, NTFS et, sur NVIDIA, le profil global. Le script peut alors télécharger temporairement Profile Inspector. |
 
