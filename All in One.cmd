@@ -6735,6 +6735,8 @@ exit /b 0
 ::HISTPS     if($okOvr){try{if($okOvr.GetValue('Captured') -eq 1){$notes+='Mode d alimentation precedent sauvegarde : [V] puis [4] pour le retablir.'}}finally{$okOvr.Dispose()}}
 ::HISTPS     $okCi=$lm.OpenSubKey('SOFTWARE\WindowsOptimizer\DeviceInstaller',$false)
 ::HISTPS     if($okCi){try{if($okCi.GetValue('Captured') -eq 1){$notes+='Reglage DisableCoInstallers precedent sauvegarde : [V] puis [4] pour le retablir.'}}finally{$okCi.Dispose()}}
+::HISTPS     $okSvc=$lm.OpenSubKey('SOFTWARE\WindowsOptimizer\Services',$false)
+::HISTPS     if($okSvc){try{if($okSvc.ValueCount -gt 0){$notes+=('Etat initial de '+$okSvc.ValueCount+' service(s) sauvegarde : [V] puis [4] pour le retablir.')}}finally{$okSvc.Dispose()}}
 ::HISTPS     foreach($v in 'useplatformclock','useplatformtick','tscsyncpolicy'){if($bcd -match ('(?im)^'+$v+'\s')){$legacy+=('BCD '+$v)}}
 ::HISTPS     if($legacy.Count){$notes+=('Anciens elements du timer : '+($legacy -join ', ')+'. La section [7] Energie les retire.')}
 ::HISTPS     if($env:WINOPT_HISTORY_NV -and $null -eq $cache.Nvc){$notes+='Profil NVIDIA non lu : verifiez le pilote et Profile Inspector.'}
@@ -6907,6 +6909,71 @@ exit /b 0
 ::HISTPS                 }
 ::HISTPS             }
 ::HISTPS         }finally{$ik.Dispose()}
+::HISTPS     }
+::HISTPS     $sk=$lm.OpenSubKey('SOFTWARE\WindowsOptimizer\Services',$false)
+::HISTPS     if($sk){
+::HISTPS         $names=@();$pending=@();$same=@();$bad=@();$missing=@()
+::HISTPS         try{
+::HISTPS             $names=@($sk.GetValueNames() | Sort-Object)
+::HISTPS             foreach($sn in $names){
+::HISTPS                 if($sk.GetValueKind($sn) -ne [Microsoft.Win32.RegistryValueKind]::DWord){$bad+=$sn;continue}
+::HISTPS                 $exp=$sk.GetValue($sn,$null)
+::HISTPS                 if(-not($exp -is [int])){$bad+=$sn;continue}
+::HISTPS                 $tk=$lm.OpenSubKey('SYSTEM\CurrentControlSet\Services\'+$sn,$false)
+::HISTPS                 if(-not $tk){$missing+=$sn;continue}
+::HISTPS                 try{$cur=$tk.GetValue('Start',$null)}finally{$tk.Dispose()}
+::HISTPS                 if(-not($cur -is [int]) -or $cur -ne $exp){$pending+=[pscustomobject]@{Nom=$sn;Exp=[int]$exp}}else{$same+=$sn}
+::HISTPS             }
+::HISTPS         }finally{$sk.Dispose()}
+::HISTPS         if($names.Count -eq 0){
+::HISTPS             $lm.DeleteSubKeyTree('SOFTWARE\WindowsOptimizer\Services',$false)
+::HISTPS         }elseif($pending.Count -eq 0){
+::HISTPS             if($bad.Count -eq 0){
+::HISTPS                 $skw=$lm.OpenSubKey('SOFTWARE\WindowsOptimizer\Services',$true)
+::HISTPS                 if($skw){
+::HISTPS                     try{
+::HISTPS                         foreach($sn in $same){$skw.DeleteValue($sn,$false)}
+::HISTPS                         foreach($sn in $missing){Write-Host ('[INFO] Service '+$sn+' absent : entree de sauvegarde retiree.') -ForegroundColor Cyan;$skw.DeleteValue($sn,$false)}
+::HISTPS                         $remain=$skw.ValueCount
+::HISTPS                     }finally{$skw.Dispose()}
+::HISTPS                     if($remain -eq 0){
+::HISTPS                         $lm.DeleteSubKeyTree('SOFTWARE\WindowsOptimizer\Services',$false)
+::HISTPS                         Write-Host '[OK] Services deja a leur etat initial ; sauvegarde nettoyee.' -ForegroundColor Green
+::HISTPS                     }
+::HISTPS                 }
+::HISTPS             }else{
+::HISTPS                 Write-Host ('[AVERTISSEMENT] '+$bad.Count+' entree(s) invalide(s) conservee(s) dans la sauvegarde des services.') -ForegroundColor Yellow
+::HISTPS             }
+::HISTPS         }elseif((Ask ('Retablir '+$pending.Count+' service(s) Windows a leur etat initial ? [O/N]')) -eq 'O'){
+::HISTPS             $svcOk=0;$svcKo=$bad.Count
+::HISTPS             $skw=$lm.OpenSubKey('SOFTWARE\WindowsOptimizer\Services',$true)
+::HISTPS             if($skw){
+::HISTPS                 try{
+::HISTPS                     foreach($item in $pending){
+::HISTPS                         try{
+::HISTPS                             $tkw=$lm.OpenSubKey('SYSTEM\CurrentControlSet\Services\'+$item.Nom,$true)
+::HISTPS                             if(-not $tkw){throw 'open'}
+::HISTPS                             try{$tkw.SetValue('Start',$item.Exp,[Microsoft.Win32.RegistryValueKind]::DWord)}finally{$tkw.Dispose()}
+::HISTPS                             $tkr=$lm.OpenSubKey('SYSTEM\CurrentControlSet\Services\'+$item.Nom,$false)
+::HISTPS                             $chk=if($tkr){try{$tkr.GetValue('Start',$null)}finally{$tkr.Dispose()}}else{$null}
+::HISTPS                             if(-not($chk -is [int] -and $chk -eq $item.Exp)){throw 'verify'}
+::HISTPS                             $skw.DeleteValue($item.Nom,$false)
+::HISTPS                             $svcOk++
+::HISTPS                         }catch{$svcKo++;Write-Host ('[AVERTISSEMENT] Service '+$item.Nom+' non confirme (Start attendu '+$item.Exp+').') -ForegroundColor Yellow}
+::HISTPS                     }
+::HISTPS                     foreach($sn in $same){$skw.DeleteValue($sn,$false)}
+::HISTPS                     foreach($sn in $missing){Write-Host ('[INFO] Service '+$sn+' absent : entree de sauvegarde retiree.') -ForegroundColor Cyan;$skw.DeleteValue($sn,$false)}
+::HISTPS                     $remain=$skw.ValueCount
+::HISTPS                 }finally{$skw.Dispose()}
+::HISTPS                 if($svcKo -eq 0 -and $remain -eq 0){
+::HISTPS                     $lm.DeleteSubKeyTree('SOFTWARE\WindowsOptimizer\Services',$false)
+::HISTPS                     Write-Host ('[OK] '+$svcOk+' service(s) retabli(s) a leur etat initial.') -ForegroundColor Green
+::HISTPS                 }else{
+::HISTPS                     Write-Host ('[AVERTISSEMENT] '+$svcOk+' service(s) retabli(s), '+$svcKo+' echec(s) ; sauvegarde conservee pour les services restants.') -ForegroundColor Yellow
+::HISTPS                 }
+::HISTPS                 if($svcOk -gt 0){Write-Host 'Redemarrez le PC pour appliquer les services retablis.'}
+::HISTPS             }
+::HISTPS         }
 ::HISTPS     }
 ::HISTPS }
 ::HISTPS if($mode -eq 'restore'){Invoke-Batch $true;Restore-SavedOverrides;exit $bilan.Code}
@@ -8769,6 +8836,8 @@ exit /b 0
 ::PSHOST             $lines = New-Object Collections.Generic.List[string]
 ::PSHOST             $sk = 0; $fa = 0
 ::PSHOST             $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Default')
+::PSHOST             $ck = $null
+::PSHOST             $saved = @{}
 ::PSHOST             try {
 ::PSHOST                 foreach ($st in @(2, 3, 4)) {
 ::PSHOST                     $rawList = $v['WINOPT_SVC_' + $st]
@@ -8781,14 +8850,28 @@ exit /b 0
 ::PSHOST                         if ($cur -is [int] -and $cur -eq $st) { continue }
 ::PSHOST                         try {
 ::PSHOST                             $kw = $base.OpenSubKey($path, $true); if ($null -eq $kw) { throw 'open' }
-::PSHOST                             try { $kw.SetValue('Start', $st, [Microsoft.Win32.RegistryValueKind]::DWord) } finally { $kw.Dispose() }
+::PSHOST                             try {
+::PSHOST                                 if ($cur -is [int]) {
+::PSHOST                                     if ($null -eq $ck) {
+::PSHOST                                         $ck = $base.CreateSubKey('SOFTWARE\WindowsOptimizer\Services')
+::PSHOST                                         if ($null -eq $ck) { throw 'backup' }
+::PSHOST                                         foreach ($sn in $ck.GetValueNames()) { $saved[$sn.ToLowerInvariant()] = $true }
+::PSHOST                                     }
+::PSHOST                                     $sl = $s.ToLowerInvariant()
+::PSHOST                                     if (-not $saved.ContainsKey($sl)) {
+::PSHOST                                         $ck.SetValue($s, [int]$cur, [Microsoft.Win32.RegistryValueKind]::DWord)
+::PSHOST                                         $saved[$sl] = $true
+::PSHOST                                     }
+::PSHOST                                 }
+::PSHOST                                 $kw.SetValue('Start', $st, [Microsoft.Win32.RegistryValueKind]::DWord)
+::PSHOST                             } finally { $kw.Dispose() }
 ::PSHOST                             $kr = $base.OpenSubKey($path, $false)
 ::PSHOST                             $chk = if ($kr) { try { $kr.GetValue('Start', $null) } finally { $kr.Dispose() } } else { $null }
 ::PSHOST                             if (-not ($chk -is [int] -and $chk -eq $st)) { throw 'verify' }
 ::PSHOST                         } catch { $fa++; $lines.Add('[ERREUR] Demarrage du service ' + $s + ' non confirme : Start attendu ' + $st + '.') }
 ::PSHOST                     }
 ::PSHOST                 }
-::PSHOST             } finally { $base.Dispose() }
+::PSHOST             } finally { if ($ck) { $ck.Dispose() }; $base.Dispose() }
 ::PSHOST             [IO.File]::WriteAllText($v['WINOPT_SVC_RES'], ($sk.ToString() + '|' + $fa.ToString()), [Text.Encoding]::ASCII)
 ::PSHOST             if ($lines.Count) { [IO.File]::WriteAllLines($outFile, $lines, [Text.Encoding]::ASCII) }
 ::PSHOST             if ($fa -gt 0) { return 1 }; return 0
