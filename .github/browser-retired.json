@@ -4,7 +4,7 @@
   "hkcu\\software\\policies\\microsoft\\edge\\backgroundmodeenabled": "Author: 2026-12-23, the owner asked that Tout optimiser put values left by earlier versions back to the Windows state, once and with an undo.",
   "hkcu\\software\\policies\\microsoft\\edge\\dnsoverhttpstemplates": "Deleted only when it still holds the Cloudflare template written by earlier versions.",
   "hkcu\\software\\policies\\microsoft\\edge\\edgecollectionsenabled": "Author: 2026-12-23, the owner asked that Tout optimiser put values left by earlier versions back to the Windows state, once and with an undo.",
-  "hkcu\\software\\policies\\microsoft\\edge\\networkpredictionoptions": "Moved from unconditional reg add to conditional ::BROWSERPS setup (sets 0 only when no Edge policy already exists).",
+  "hkcu\\software\\policies\\microsoft\\edge\\networkpredictionoptions": "Author: 2026-12-25, moved from unconditional reg add to conditional ::BROWSERPS setup (sets 0 only when neither NetworkPredictionOptions nor BackgroundModeEnabled is set); ::SAFEPS background sets 2 with backup and restore.",
   "hkcu\\software\\policies\\microsoft\\edge\\newtabpageprerenderenabled": "Author: 2026-12-23, the owner asked that Tout optimiser put values left by earlier versions back to the Windows state, once and with an undo.",
   "hkcu\\software\\policies\\microsoft\\edge\\startupboostenabled": "Author: 2026-12-23, the owner asked that Tout optimiser put values left by earlier versions back to the Windows state, once and with an undo."
 }
