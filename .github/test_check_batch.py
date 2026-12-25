@@ -108,6 +108,39 @@ class CheckBatchTests(unittest.TestCase):
         self.assertEqual(unsafe_colon_comment.returncode, 1)
         self.assertIn("unescaped ')' in :: comment", unsafe_colon_comment.stdout)
 
+    def test_payload_interface_checks(self):
+        good = self._run(
+            b"@echo off\r\n"
+            b"powershell -Command \"$c=@(foreach($l in $x){if($l.StartsWith('::DEMOPS ')){$l.Substring(9)}});if($c[-1] -ne 'exit 0'){exit 1}\"\r\n"
+            b"exit /b 0\r\n"
+            b"::DEMOPS $a=1\r\n"
+            b"::DEMOPS exit 0\r\n"
+        )
+        self.assertEqual(good.returncode, 0, good.stdout)
+        self.assertIn("[OK] payloads: 1", good.stdout)
+
+        bad_offset = self._run(
+            b"@echo off\r\n"
+            b"powershell -Command \"$c=@(foreach($l in $x){if($l.StartsWith('::DEMOPS ')){$l.Substring(8)}})\"\r\n"
+            b"exit /b 0\r\n"
+            b"::DEMOPS exit 0\r\n"
+        )
+        self.assertEqual(bad_offset.returncode, 1)
+        self.assertIn("Substring(8)", bad_offset.stdout)
+
+        bad_sentinel = self._run(
+            b"@echo off\r\n"
+            b"powershell -Command \"$c=@(foreach($l in $x){if($l.StartsWith('::DEMOPS ')){$l.Substring(9)}});if($c[-1] -ne 'exit 1'){exit 1}\"\r\n"
+            b"exit /b 0\r\n"
+            b"::DEMOPS exit 0\r\n"
+        )
+        self.assertEqual(bad_sentinel.returncode, 1)
+        self.assertIn("sentinel 'exit 1'", bad_sentinel.stdout)
+
+        unloaded = self._run(b"@echo off\r\nexit /b 0\r\n::DEADPS exit 0\r\n")
+        self.assertEqual(unloaded.returncode, 1)
+        self.assertIn("has no loader reference", unloaded.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()
