@@ -473,19 +473,23 @@ echo.
 
 echo %COLOR_CYAN%===============================================================================%COLOR_RESET%
 echo.
-call :SUIVI_PROFIL fin
-set /a "HISTORY_FOUND=!errorlevel!-100"
+call :SUIVI_PROFIL save
+if !errorlevel! GEQ 100 (
+    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Profil enregistre : [V] au menu principal verifie qu'il reste en place.%COLOR_RESET%
+) else (
+    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Profil non enregistre : ouvrez [V] au menu principal.%COLOR_RESET%
+)
+if not defined AIO_PRECLEAN_RC set "AIO_PRECLEAN_RC=0"
+set /a "HISTORY_FOUND=!AIO_PRECLEAN_RC!-100"
 if !HISTORY_FOUND! LSS 0 (
     echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Restes des anciennes versions non verifies : ouvrez [V] au menu principal.%COLOR_RESET%
     set "HISTORY_FOUND=0"
-) else (
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Profil enregistre : [V] au menu principal verifie qu'il reste en place.%COLOR_RESET%
 )
 set /a "HISTORY_KO=HISTORY_FOUND/1000000, HISTORY_PREF=(HISTORY_FOUND/1000)%%1000, HISTORY_FOUND=HISTORY_FOUND%%1000"
 if !HISTORY_FOUND! EQU 999 set "HISTORY_FOUND=999 ou plus"
-if not "!HISTORY_FOUND!"=="0" echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Restes d'anciennes versions nettoyes : !HISTORY_FOUND!. Annulable avec [V] puis [4].%COLOR_RESET%
+if not "!HISTORY_FOUND!"=="0" echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Restes d'anciennes versions nettoyes avant optimisation : !HISTORY_FOUND!. Annulable avec [V] puis [4].%COLOR_RESET%
 if !HISTORY_KO! GTR 0 echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Certains restes n'ont pas pu etre nettoyes : ouvrez [V].%COLOR_RESET%
-if !HISTORY_PREF! GTR 0 echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Protections a revoir ou preferences revenues : !HISTORY_PREF!. Ouvrez [V].%COLOR_RESET%
+if !HISTORY_PREF! GTR 0 echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Anciennes preferences revenues conservees : !HISTORY_PREF!. Ouvrez [V] pour revoir.%COLOR_RESET%
 set "HISTORY_KO="
 set "HISTORY_PREF="
 set "HISTORY_FOUND="
@@ -1110,7 +1114,7 @@ echo.
 echo Reseau : coupure possible. Gaming : VRR et AutoHDR modifies.
 echo Windows et pilotes modifies ; compatibilite non garantie.
 echo Retour arriere partiel. Aucun gain universel de FPS ou latence etabli.
-echo Reglages laisses par nos anciennes versions : remis comme Windows.
+echo Nettoyage automatique des anciens reglages, puis application de votre profil.
 echo Vous pouvez annuler ce nettoyage avec [V] puis [4].
 reg query "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\SessionInfo" >nul 2>&1
 if !errorlevel! NEQ 0 (
@@ -1181,6 +1185,14 @@ if !errorlevel! NEQ 0 (
     goto :MENU_PRINCIPAL
 )
 set "AIO_POWER_PRESELECTED=1"
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Nettoyage automatique des anciens reglages avant optimisation...%COLOR_RESET%
+call :SUIVI_PROFIL pre
+set "AIO_PRECLEAN_RC=!errorlevel!"
+if !AIO_PRECLEAN_RC! GEQ 100 (
+    set /a "AIO_PRECLEAN_OK=(!AIO_PRECLEAN_RC!-100)%%1000"
+    if !AIO_PRECLEAN_OK! GTR 0 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Anciens reglages nettoyes avant optimisation : !AIO_PRECLEAN_OK!.%COLOR_RESET%
+    set "AIO_PRECLEAN_OK="
+)
 set "AIO_TRIM_IN_PSHOST="
 set "AIO_HOSTS_ASYNC=0"
 set "AIO_BG_JOBS=0"
@@ -1297,6 +1309,7 @@ set "AIO_MODE=0"
 set "AIO_BG_JOBS="
 set "SKIP_PAUSE=0"
 set "AIO_POWER_PRESELECTED="
+set "AIO_PRECLEAN_RC="
 set "AIO_USAGE_NAME="
 set "AIO_POWER_NAME="
 set "APPLIQUER_SECURITE="
@@ -1891,7 +1904,11 @@ if "!PROFIL_POWER!"=="0" (
 ) else (
     echo %COLOR_WHITE%  Energie active : %STYLE_BOLD%ECO%COLOR_RESET%
 )
-echo %COLOR_WHITE%  Compression memoire desactivee si la RAM depasse 8 Go.%COLOR_RESET%
+if "!IS_NORMAL_ECO_LAPTOP!"=="1" (
+    echo %COLOR_WHITE%  Compression memoire conservee sur portable en Normal + Eco.%COLOR_RESET%
+) else (
+    echo %COLOR_WHITE%  Compression memoire desactivee si la RAM depasse 8 Go.%COLOR_RESET%
+)
 echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
 echo.
 
@@ -5759,6 +5776,8 @@ ver >nul
     echo PROFIL_POWER=!PROFIL_POWER!
     echo IS_NORMAL_ECO_LAPTOP=!IS_NORMAL_ECO_LAPTOP!
     echo AIO_MODE=!AIO_MODE!
+    echo DESACTIVER_UAC=!DESACTIVER_UAC!
+    echo DESACTIVER_ANIMATIONS=!DESACTIVER_ANIMATIONS!
     echo HW_RAM=!HW_RAM!
     echo RAM_GB=!RAM_GB!
     echo HOSTS=!HOSTS!
@@ -5813,7 +5832,7 @@ exit /b 0
 
 ::HISTPS $ErrorActionPreference='Stop'
 ::HISTPS $rows=@(
-::HISTPS 'P|PLAN\*|Doublon|Present|absent'
+::HISTPS 'R|PLAN\*|Doublon|Present|absent'
 ::HISTPS 'R|FILE\SystemRoot|SetTimerResolution.exe|Present|absent'
 ::HISTPS 'R|FW\Block MS Telemetry Out|Regle|Active|Inactive'
 ::HISTPS 'R|ENUM\*|EnhancedPowerManagementEnabled+SelectiveSuspendEnabled+SelectiveSuspendOn+WaitWakeEnabled+IdleInWorkingState|*|inf'
@@ -5827,27 +5846,27 @@ exit /b 0
 ::HISTPS 'P|NIC\*|ms_server+ms_msclient|Coupe|Actif'
 ::HISTPS 'P|NIC\*|ms_lltdio+ms_rspndr|Coupe|Actif'
 ::HISTPS 'R|NET\tcp|MemoryPressureProtection|Disabled|Enabled'
-::HISTPS 'P|NET\tcp|MaxSynRetransmissions|2|4'
-::HISTPS 'P|HKLM\SYSTEM\CurrentControlSet\Services\iphlpsvc\Teredo|Type|4|absent'
-::HISTPS 'P|HKLM\SYSTEM\CurrentControlSet\Services\iphlpsvc\config|Enable6to4|3|absent'
-::HISTPS 'P|HKLM\SYSTEM\CurrentControlSet\Services\iphlpsvc\config|IsatapState|3|absent'
-::HISTPS 'P|MP\Defender|ScanAvgCPULoadFactor+EnableLowCpuPriority+ScanScheduleDay|5/True/8|50/False/0'
+::HISTPS 'R|NET\tcp|MaxSynRetransmissions|2|4'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Services\iphlpsvc\Teredo|Type|4|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Services\iphlpsvc\config|Enable6to4|3|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Services\iphlpsvc\config|IsatapState|3|absent'
+::HISTPS 'R|MP\Defender|ScanAvgCPULoadFactor+EnableLowCpuPriority+ScanScheduleDay|5/True/8|50/False/0'
 ::HISTPS 'P|HKCU\Software\Policies\Microsoft\Edge|BackgroundModeEnabled|1|absent'
 ::HISTPS 'P|HKCU\Software\Policies\Microsoft\Edge|StartupBoostEnabled|1|absent'
 ::HISTPS 'P|HKCU\Software\Policies\Microsoft\Edge|NewTabPagePrerenderEnabled|1|absent'
 ::HISTPS 'P|HKCU\Software\Policies\Microsoft\Edge|EfficiencyModeEnabled|0|absent'
 ::HISTPS 'P|HKCU\Software\Policies\Microsoft\Edge|SleepingTabsEnabled|0|absent'
 ::HISTPS 'P|HKCU\Software\Policies\Google\Chrome|BackgroundModeEnabled|1|absent'
-::HISTPS 'P|HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore|SystemRestorePointCreationFrequency|0|absent'
-::HISTPS 'P|HKLM\SYSTEM\CurrentControlSet\Services\CDPSvc|Start|3|2'
-::HISTPS 'P|HKLM\SYSTEM\CurrentControlSet\Services\cbdhsvc|Start|3|2'
-::HISTPS 'P|HKLM\SYSTEM\CurrentControlSet\Services\InventorySvc|Start|3|2'
-::HISTPS 'P|HKLM\SYSTEM\CurrentControlSet\Services\PcaSvc|Start|3|2'
-::HISTPS 'P|HKLM\SYSTEM\CurrentControlSet\Services\StateRepository|Start|3|2'
-::HISTPS 'P|HKLM\SYSTEM\CurrentControlSet\Services\StorSvc|Start|3|2'
-::HISTPS 'P|HKLM\SYSTEM\CurrentControlSet\Services\TextInputManagementService|Start|3|2'
-::HISTPS 'P|HKLM\SYSTEM\CurrentControlSet\Services\UsoSvc|Start|3|2'
-::HISTPS 'P|HKLM\SYSTEM\CurrentControlSet\Services\AssignedAccessManagerSvc|Start|4|3'
+::HISTPS 'R|HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore|SystemRestorePointCreationFrequency|0|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Services\CDPSvc|Start|3|2'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Services\cbdhsvc|Start|3|2'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Services\InventorySvc|Start|3|2'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Services\PcaSvc|Start|3|2'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Services\StateRepository|Start|3|2'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Services\StorSvc|Start|3|2'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Services\TextInputManagementService|Start|3|2'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Services\UsoSvc|Start|3|2'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Services\AssignedAccessManagerSvc|Start|4|3'
 ::HISTPS 'R|TASK\Microsoft\Windows\Application Experience|StartupAppTask|Desactivee|Activee'
 ::HISTPS 'R|TASK\Microsoft\Windows\CloudExperienceHost|CreateObjectTask|Desactivee|Activee'
 ::HISTPS 'R|TASK\Microsoft\Windows\PushToInstall|Registration|Desactivee|Activee'
@@ -5883,8 +5902,8 @@ exit /b 0
 ::HISTPS 'R|HKLM\SOFTWARE\NVIDIA Corporation\Global\FTS|EnableRID64640|0|absent'
 ::HISTPS 'R|HKLM\SOFTWARE\NVIDIA Corporation\Global\FTS|EnableRID66610|0|absent'
 ::HISTPS 'R|HKLM\SOFTWARE\NVIDIA Corporation\NvTelemetry|NvTelemetry|0|absent'
-::HISTPS 'P|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e96c-e325-11ce-bfc1-08002be10318}\*|FxNonDestructiveSoftMixer|0|absent'
-::HISTPS 'P|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e96c-e325-11ce-bfc1-08002be10318}\*|FxRender|0|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e96c-e325-11ce-bfc1-08002be10318}\*|FxNonDestructiveSoftMixer|0|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e96c-e325-11ce-bfc1-08002be10318}\*|FxRender|0|absent'
 ::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\FileSystem|MaximumOutstandingRequests|256|absent'
 ::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\FileSystem|NativeNVMePerformance|1|absent'
 ::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\GraphicsDrivers\Power|ComputePreemption|0|absent'
@@ -5941,7 +5960,7 @@ exit /b 0
 ::HISTPS 'R|POW\54533251-82be-4824-96c1-47b60b740d00\bae08b81-2d5e-4688-ad6a-13243356654b|AC|2,5|defaut'
 ::HISTPS 'R|POW\54533251-82be-4824-96c1-47b60b740d00\bae08b81-2d5e-4688-ad6a-13243356654b|DC|2,5|defaut'
 ::HISTPS 'R|POW\de830923-a562-41af-a086-e3a2c6bad2da\e69653ca-cf7f-4f05-aa73-cb833fa90ad4|DC|20,100|defaut'
-::HISTPS 'P|HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\MsMpEng.exe\PerfOptions|CpuPriorityClass|1|absent'
+::HISTPS 'R|HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\MsMpEng.exe\PerfOptions|CpuPriorityClass|1|absent'
 ::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\*|LOWLATENCY|1|absent'
 ::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\*|Node3DLowLatency|1|absent'
 ::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\*|D3PCLatency|1|absent'
@@ -5960,8 +5979,8 @@ exit /b 0
 ::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\kernel|CoalescingTimerInterval|0|absent'
 ::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management|CoalescingTimerInterval|0|absent'
 ::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Power|CoalescingTimerInterval|0|absent'
-::HISTPS 'P|HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\kernel|DisableExceptionChainValidation|1|absent'
-::HISTPS 'P|HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\kernel|DisableTsx|1|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\kernel|DisableExceptionChainValidation|1|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\kernel|DisableTsx|1|absent'
 ::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\kernel|KernelSEHOPEnabled|0|absent'
 ::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\kernel|MinimumDpcRate|1|absent'
 ::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Services\AFD\Parameters|FastSendDatagramThreshold|1500,65536|absent'
@@ -5981,19 +6000,19 @@ exit /b 0
 ::HISTPS 'R|HKLM\SOFTWARE\Policies\Microsoft\Windows\DataCollection|AllowSluggishnessTelemetry|0|absent'
 ::HISTPS 'R|HKLM\SOFTWARE\Policies\Microsoft\Windows\DataCollection|DisableDeviceDiagnosticData|1|absent'
 ::HISTPS 'R|HKLM\SOFTWARE\Policies\Microsoft\Windows\Explorer|DisableSearchSuggestions|1|absent'
-::HISTPS 'P|HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces\*|TcpAckFrequency|1|absent'
-::HISTPS 'P|HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces\*|TcpDelAckTicks|0|absent'
-::HISTPS 'P|HKLM\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters\Interfaces\*|TcpAckFrequency|1|absent'
-::HISTPS 'P|HKLM\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters\Interfaces\*|TcpDelAckTicks|0|absent'
-::HISTPS 'P|HKCU\Control Panel\Desktop|AutoEndTasks|1|absent'
-::HISTPS 'P|HKCU\Control Panel\Desktop|ExtendedUIHoverTime|0|absent'
-::HISTPS 'P|HKCU\Control Panel\Desktop|HungAppTimeout|1000,2000|absent'
-::HISTPS 'P|HKCU\Control Panel\Desktop|LowLevelHooksTimeout|1000|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces\*|TcpAckFrequency|1|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces\*|TcpDelAckTicks|0|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters\Interfaces\*|TcpAckFrequency|1|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters\Interfaces\*|TcpDelAckTicks|0|absent'
+::HISTPS 'R|HKCU\Control Panel\Desktop|AutoEndTasks|1|absent'
+::HISTPS 'R|HKCU\Control Panel\Desktop|ExtendedUIHoverTime|0|absent'
+::HISTPS 'R|HKCU\Control Panel\Desktop|HungAppTimeout|1000,2000|absent'
+::HISTPS 'R|HKCU\Control Panel\Desktop|LowLevelHooksTimeout|1000|absent'
 ::HISTPS 'P|HKCU\Control Panel\Desktop|SmoothScroll|1,0|absent'
-::HISTPS 'P|HKCU\Control Panel\Desktop|WaitToKillAppTimeout|2000|absent'
-::HISTPS 'P|HKCU\Control Panel\Desktop|WaitToKillServiceTimeout|2000|absent'
+::HISTPS 'R|HKCU\Control Panel\Desktop|WaitToKillAppTimeout|2000|absent'
+::HISTPS 'R|HKCU\Control Panel\Desktop|WaitToKillServiceTimeout|2000|absent'
 ::HISTPS 'D|HKCU\Control Panel\Keyboard|InitialKeyboardIndicators|2|0'
-::HISTPS 'P|HKCU\Software\Microsoft\Edge\Main|EnablePreload|1|absent'
+::HISTPS 'R|HKCU\Software\Microsoft\Edge\Main|EnablePreload|1|absent'
 ::HISTPS 'P|HKCU\Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications|Microsoft.YourPhone_8wekyb3d8bbwe|0|absent'
 ::HISTPS 'P|HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced|ListviewWatermark|1|absent'
 ::HISTPS 'P|HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced|ShowInfoTip|0|1'
@@ -6004,24 +6023,24 @@ exit /b 0
 ::HISTPS 'P|HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced|Start_TrackDocs|0|absent'
 ::HISTPS 'P|HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced|Start_TrackProgs|0,1|absent'
 ::HISTPS 'P|HKCU\SOFTWARE\Microsoft\Windows\DWM|Animations|1,0|absent'
-::HISTPS 'P|HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile|Priority|2,6|absent'
-::HISTPS 'P|HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Audio|ImmersiveAudio|0|absent'
-::HISTPS 'P|HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\DriverSearching|SearchOrderConfig|0|1'
-::HISTPS 'P|HKLM\SOFTWARE\Microsoft\Windows\Windows Error Reporting|Disabled|1|absent'
-::HISTPS 'P|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e972-e325-11ce-bfc1-08002be10318}\*|*ModernStandbyWoLMagicPacket|0|ndi'
-::HISTPS 'P|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e972-e325-11ce-bfc1-08002be10318}\*|*PMWiFiRekeyOffload|0|ndi'
-::HISTPS 'P|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e972-e325-11ce-bfc1-08002be10318}\*|EnableDownShift|0|ndi'
-::HISTPS 'P|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e972-e325-11ce-bfc1-08002be10318}\*|EnableLLI|1|ndi'
-::HISTPS 'P|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e972-e325-11ce-bfc1-08002be10318}\*|EnablePME|0|ndi'
-::HISTPS 'P|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e972-e325-11ce-bfc1-08002be10318}\*|WaitAutoNegComplete|0|ndi'
-::HISTPS 'P|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e972-e325-11ce-bfc1-08002be10318}\*|WakeOnLink|0|ndi'
-::HISTPS 'P|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e972-e325-11ce-bfc1-08002be10318}\*|WolShutdownLinkSpeed|2|ndi'
-::HISTPS 'P|HKLM\SYSTEM\CurrentControlSet\Control|WaitToKillServiceTimeout|2000|5000'
-::HISTPS 'P|HKLM\SYSTEM\CurrentControlSet\Services\Dnscache\Parameters|DohFlags|1|absent'
-::HISTPS 'P|HKLM\SYSTEM\CurrentControlSet\Services\Dnscache\Parameters|EnableAutoDoh|2|absent'
-::HISTPS 'P|HKLM\SYSTEM\CurrentControlSet\Services\mouclass\Parameters|ThreadPriority|31,15|absent'
-::HISTPS 'P|HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters|TcpAckFrequency|1|absent'
-::HISTPS 'P|HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters|TcpDelAckTicks|0|absent'
+::HISTPS 'R|HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile|Priority|2,6|absent'
+::HISTPS 'R|HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Audio|ImmersiveAudio|0|absent'
+::HISTPS 'R|HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\DriverSearching|SearchOrderConfig|0|1'
+::HISTPS 'R|HKLM\SOFTWARE\Microsoft\Windows\Windows Error Reporting|Disabled|1|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e972-e325-11ce-bfc1-08002be10318}\*|*ModernStandbyWoLMagicPacket|0|ndi'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e972-e325-11ce-bfc1-08002be10318}\*|*PMWiFiRekeyOffload|0|ndi'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e972-e325-11ce-bfc1-08002be10318}\*|EnableDownShift|0|ndi'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e972-e325-11ce-bfc1-08002be10318}\*|EnableLLI|1|ndi'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e972-e325-11ce-bfc1-08002be10318}\*|EnablePME|0|ndi'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e972-e325-11ce-bfc1-08002be10318}\*|WaitAutoNegComplete|0|ndi'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e972-e325-11ce-bfc1-08002be10318}\*|WakeOnLink|0|ndi'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e972-e325-11ce-bfc1-08002be10318}\*|WolShutdownLinkSpeed|2|ndi'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control|WaitToKillServiceTimeout|2000|5000'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Services\Dnscache\Parameters|DohFlags|1|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Services\Dnscache\Parameters|EnableAutoDoh|2|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Services\mouclass\Parameters|ThreadPriority|31,15|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters|TcpAckFrequency|1|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters|TcpDelAckTicks|0|absent'
 ::HISTPS 'D|HKU\.DEFAULT\Control Panel\Keyboard|InitialKeyboardIndicators|2|2147483648'
 ::HISTPS 'S|HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management|EnableGdsMitigation|0|absent'
 ::HISTPS 'S|HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management|EnableKvashadow|0|absent'
@@ -6072,52 +6091,52 @@ exit /b 0
 ::HISTPS 'D|HKCU\Control Panel\Desktop|Win8DpiScaling|1|0'
 ::HISTPS 'D|HKCU\Software\Microsoft\DirectX\UserGpuPreferences|DirectXUserGlobalSettings|AutoHDREnable=0;VRROptimizeEnable=0;SwapEffectUpgradeEnable=1;|absent'
 ::HISTPS 'D|HKLM\SYSTEM\CurrentControlSet\Control|SvcHostSplitThresholdInKB|*|3670016'
-::HISTPS 'P|BCD\current|bootuxdisabled|*|absent'
-::HISTPS 'P|HKCU\Control Panel\Mouse|MouseDelay|0|absent'
-::HISTPS 'P|HKCU\Control Panel\Mouse|RawMouseThrottleEnabled|0|absent'
-::HISTPS 'P|HKCU\Software\Microsoft\Windows\CurrentVersion\Policies\Attachments|SaveZoneInformation|2,1|absent'
+::HISTPS 'R|BCD\current|bootuxdisabled|*|absent'
+::HISTPS 'R|HKCU\Control Panel\Mouse|MouseDelay|0|absent'
+::HISTPS 'R|HKCU\Control Panel\Mouse|RawMouseThrottleEnabled|0|absent'
+::HISTPS 'R|HKCU\Software\Microsoft\Windows\CurrentVersion\Policies\Attachments|SaveZoneInformation|2,1|absent'
 ::HISTPS 'P|HKCU\Software\Microsoft\Windows\CurrentVersion\Policies\Explorer|NoRecentDocsHistory|1|absent'
 ::HISTPS 'P|HKCU\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy|2048|7|0'
 ::HISTPS 'P|HKCU\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy|32|1|absent'
-::HISTPS 'P|HKCU\Software\Policies\Google\Chrome|StartupBoostEnabled|1|absent'
+::HISTPS 'R|HKCU\Software\Policies\Google\Chrome|StartupBoostEnabled|1|absent'
 ::HISTPS 'P|HKCU\Software\Policies\Microsoft\Edge|EdgeCollectionsEnabled|0|absent'
 ::HISTPS 'P|HKCU\SOFTWARE\Policies\Microsoft\Windows\CloudContent|DisableTailoredExperiences|1|absent'
 ::HISTPS 'P|HKCU\SOFTWARE\Policies\Microsoft\Windows\Explorer|HideCategoryView|1|absent'
-::HISTPS 'P|HKLM\Software\Microsoft\PolicyManager\default\WiFi\AllowAutoConnectToWiFiSenseHotspots|Value|0|1'
-::HISTPS 'P|HKLM\Software\Microsoft\PolicyManager\default\WiFi\AllowWiFiHotSpotReporting|Value|0|absent'
+::HISTPS 'R|HKLM\Software\Microsoft\PolicyManager\default\WiFi\AllowAutoConnectToWiFiSenseHotspots|Value|0|1'
+::HISTPS 'R|HKLM\Software\Microsoft\PolicyManager\default\WiFi\AllowWiFiHotSpotReporting|Value|0|absent'
 ::HISTPS 'P|HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System|DisableStartupAnimation|1|absent'
 ::HISTPS 'D|HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\ReserveManager|ShippedWithReserves|0|1'
-::HISTPS 'P|HKLM\SOFTWARE\NVIDIA Corporation\Global\NvSvc\Telemetry|DisplayWatchdog|0|absent'
-::HISTPS 'P|HKLM\SOFTWARE\NVIDIA Corporation\Global\NvSvc\Telemetry|NvTeleSvc|0|absent'
-::HISTPS 'P|HKLM\SOFTWARE\Policies\Google\Chrome|IntensiveWakeUpThrottlingEnabled|0|absent'
-::HISTPS 'P|HKLM\SOFTWARE\Policies\Microsoft\Edge|IntensiveWakeUpThrottlingEnabled|0|absent'
+::HISTPS 'R|HKLM\SOFTWARE\NVIDIA Corporation\Global\NvSvc\Telemetry|DisplayWatchdog|0|absent'
+::HISTPS 'R|HKLM\SOFTWARE\NVIDIA Corporation\Global\NvSvc\Telemetry|NvTeleSvc|0|absent'
+::HISTPS 'R|HKLM\SOFTWARE\Policies\Google\Chrome|IntensiveWakeUpThrottlingEnabled|0|absent'
+::HISTPS 'R|HKLM\SOFTWARE\Policies\Microsoft\Edge|IntensiveWakeUpThrottlingEnabled|0|absent'
 ::HISTPS 'P|HKLM\SOFTWARE\Policies\Microsoft\Windows\Audio|DisableAudioEnhancement|1|absent'
-::HISTPS 'P|HKLM\SOFTWARE\Policies\Microsoft\Windows\BITS|MaxBandwidthOff-Schedule|0|absent'
-::HISTPS 'P|HKLM\SOFTWARE\Policies\Microsoft\Windows\BITS|MaxBandwidthOn-Schedule|0|absent'
+::HISTPS 'R|HKLM\SOFTWARE\Policies\Microsoft\Windows\BITS|MaxBandwidthOff-Schedule|0|absent'
+::HISTPS 'R|HKLM\SOFTWARE\Policies\Microsoft\Windows\BITS|MaxBandwidthOn-Schedule|0|absent'
 ::HISTPS 'P|HKLM\SOFTWARE\Policies\Microsoft\Windows\Explorer|DisableAnimations|1|absent'
 ::HISTPS 'P|HKLM\SOFTWARE\Policies\Microsoft\Windows\Explorer|HideRecommendedSection|1|absent'
-::HISTPS 'P|HKLM\SOFTWARE\Policies\Microsoft\Windows\Psched|NonBestEffortLimit|0|absent'
-::HISTPS 'P|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\*|MaxFrameLatency|1|absent'
-::HISTPS 'P|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\0000|DisableASPM|1|absent'
-::HISTPS 'P|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\0000|PreferMaxPerf|1|absent'
-::HISTPS 'P|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\0000|RMForcedMaxPerf|1|absent'
-::HISTPS 'P|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e96c-e325-11ce-bfc1-08002be10318}\*|DisableAudioEndpointDucking|1|absent'
+::HISTPS 'R|HKLM\SOFTWARE\Policies\Microsoft\Windows\Psched|NonBestEffortLimit|0|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\*|MaxFrameLatency|1|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\0000|DisableASPM|1|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\0000|PreferMaxPerf|1|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\0000|RMForcedMaxPerf|1|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e96c-e325-11ce-bfc1-08002be10318}\*|DisableAudioEndpointDucking|1|absent'
 ::HISTPS 'D|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e972-e325-11ce-bfc1-08002be10318}\*|PnPCapabilities|0,24|absent'
-::HISTPS 'P|HKLM\SYSTEM\CurrentControlSet\Control\FileSystem|DisableStorageQoS|1|absent'
-::HISTPS 'P|HKLM\SYSTEM\CurrentControlSet\Control\GraphicsDrivers|MaxFrameLatency|1|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\FileSystem|DisableStorageQoS|1|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\GraphicsDrivers|MaxFrameLatency|1|absent'
 ::HISTPS 'D|HKLM\SYSTEM\CurrentControlSet\Control\Power|PlatformAoAcOverride|0|absent'
 ::HISTPS 'D|HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\PrefetchParameters|EnableBoottrace|0|absent'
-::HISTPS 'P|HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management|DisablePagefileEncryption|1|absent'
-::HISTPS 'P|HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management|EnableCfg|0|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management|DisablePagefileEncryption|1|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management|EnableCfg|0|absent'
 ::HISTPS 'D|HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Power|HiberbootEnabled|0|1'
-::HISTPS 'P|HKLM\SYSTEM\CurrentControlSet\Services\amdsbs\Settings\CAM|EnableHDDParking|0|1'
-::HISTPS 'P|HKLM\SYSTEM\CurrentControlSet\Services\hidparse\Parameters|EnableBufferedInput|0|absent'
-::HISTPS 'P|HKLM\SYSTEM\CurrentControlSet\Services\hidparse\Parameters|EnableInputDelayOptimization|1|absent'
-::HISTPS 'P|HKLM\SYSTEM\CurrentControlSet\Services\mouclass\Parameters|MouseTransmitTimeout|0|absent'
-::HISTPS 'P|HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces\*|TCPNoDelay|1|absent'
-::HISTPS 'P|HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters|SackOpts|1|absent'
-::HISTPS 'P|HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters|TCPNoDelay|1|absent'
-::HISTPS 'P|NET\ipv4|DhcpMediaSense|Disabled|Enabled'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Services\amdsbs\Settings\CAM|EnableHDDParking|0|1'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Services\hidparse\Parameters|EnableBufferedInput|0|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Services\hidparse\Parameters|EnableInputDelayOptimization|1|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Services\mouclass\Parameters|MouseTransmitTimeout|0|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces\*|TCPNoDelay|1|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters|SackOpts|1|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters|TCPNoDelay|1|absent'
+::HISTPS 'R|NET\ipv4|DhcpMediaSense|Disabled|Enabled'
 ::HISTPS 'D|NET\ipv4|IcmpRedirects|Disabled|Enabled'
 ::HISTPS 'D|NET\ipv4|SourceRoutingBehavior|Drop|DontForward'
 ::HISTPS 'D|NV\Base Profile|278196567|0|absent'
@@ -6532,7 +6551,8 @@ exit /b 0
 ::HISTPS }
 ::HISTPS function Test-Own($path,$name){
 ::HISTPS     if($path -like 'FILE\*'){return Test-Used $name}
-::HISTPS     if($name -eq 'UserPreferencesMask'){return (Get-State 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\VisualEffects' 'VisualFXSetting') -eq '2' -or (Get-State 'HKCU\Control Panel\Desktop\WindowMetrics' 'MinAnimate') -eq '0'}
+::HISTPS     if($name -eq 'UserPreferencesMask'){return $env:DESACTIVER_ANIMATIONS -eq '1' -or (Get-State 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\VisualEffects' 'VisualFXSetting') -eq '2' -or (Get-State 'HKCU\Control Panel\Desktop\WindowMetrics' 'MinAnimate') -eq '0'}
+::HISTPS     if($name -in 'ConsentPromptBehaviorAdmin','PromptOnSecureDesktop'){return $env:DESACTIVER_UAC -eq '1' -or (Get-State 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' 'EnableLUA') -eq '0'}
 ::HISTPS     if($name -like 'ScanAvg*'){return (Get-State 'HKLM\SOFTWARE\WindowsOptimizer\DefenderPerf' 'Captured') -eq '1'}
 ::HISTPS     if($name -eq 'HiberbootEnabled'){return (Get-State 'HKLM\SYSTEM\CurrentControlSet\Control\Power' 'HibernateEnabled') -eq '0'}
 ::HISTPS     return $false
@@ -6654,7 +6674,8 @@ exit /b 0
 ::HISTPS                 $sure=$false
 ::HISTPS                 try{
 ::HISTPS                     $class,$path,$name,$old,$target=$r.Ligne.Split('|')
-::HISTPS                     if($(if($restore){$annulables}else{$rows}) -cnotcontains $r.Ligne -or $path -like 'NV\*' -or $name -cne $r.Nom -or
+::HISTPS                     $validRow=if($restore){$r.Ligne.Length -gt 2 -and ($annulables -ccontains $r.Ligne -or ($annulables | ForEach-Object {$_.Substring(2)}) -ccontains $r.Ligne.Substring(2))}else{$rows -ccontains $r.Ligne}
+::HISTPS                     if(!$validRow -or $path -like 'NV\*' -or $name -cne $r.Nom -or
 ::HISTPS                         ($old -ne '*' -and $old.Split(',') -cnotcontains $r.Actuel) -or @(Get-Paths $path) -cnotcontains $r.Chemin -or
 ::HISTPS                         (Expected-Kind $path $name $target) -ne $r.Type -or !$r.Cible){throw 'Reglage incompatible ou peripherique absent'}
 ::HISTPS                     if((Get-Identity $r.Chemin) -ne $r.Carte){throw 'Carte modifiee'}
@@ -6845,8 +6866,9 @@ exit /b 0
 ::HISTPS     else{$lignes=[IO.File]::ReadAllLines($env:WINOPT_SELF_BACKUP_SOURCE);$null=Get-ZoneHash;$null=@(foreach($e in Get-Follow){try{Read-Follow $e}catch{}});$bilan.Code=1}
 ::HISTPS     exit $bilan.Code
 ::HISTPS }
-::HISTPS if($mode -in 'bilan','fin','suivi'){$lignes=[IO.File]::ReadAllLines($env:WINOPT_SELF_BACKUP_SOURCE)}
+::HISTPS if($mode -in 'bilan','save','suivi'){$lignes=[IO.File]::ReadAllLines($env:WINOPT_SELF_BACKUP_SOURCE)}
 ::HISTPS if($mode -eq 'suivi'){Save-Profile $false;exit $bilan.Code}
+::HISTPS if($mode -eq 'save'){Save-Profile $true;$bilan.Code=100;exit $bilan.Code}
 ::HISTPS function Restore-SavedOverrides{
 ::HISTPS     $lm=[Microsoft.Win32.Registry]::LocalMachine
 ::HISTPS     $ck=$lm.OpenSubKey('SOFTWARE\WindowsOptimizer\PowerOverlay',$false)
@@ -6980,18 +7002,20 @@ exit /b 0
 ::HISTPS $list=@(Find-Old)
 ::HISTPS $n=@{R=0;S=0;P=0;D=0}
 ::HISTPS foreach($r in $list){$n[$r.Classe]++}
-::HISTPS if($mode -eq 'fin'){
-::HISTPS     $items=@($list | Where-Object {$_.Classe -eq 'R' -or ($_.Classe -eq 'P' -and !$_.Deja)})
+::HISTPS if($mode -eq 'pre'){
+::HISTPS     $items=@($list | Where-Object {$_.Classe -in 'R','S' -or ($_.Classe -eq 'P' -and !$_.Deja)})
 ::HISTPS     $n.P=@($list | Where-Object {$_.Classe -eq 'P' -and $_.Deja}).Count
 ::HISTPS     if($items.Count){try{Invoke-Batch $false}catch{Write-Warning $_}}
-::HISTPS     Save-Profile $true
-::HISTPS     $bilan.Code=100+[Math]::Min(999,$bilan.Ok)+1000*[Math]::Min(999,$n.P+$n.S)+$(if($bilan.Ok -ne $items.Count){1000000}else{0})
+::HISTPS     $bilan.Code=100+[Math]::Min(999,$bilan.Ok)+1000*[Math]::Min(999,$n.P)+$(if($bilan.Ok -ne $items.Count){1000000}else{0})
 ::HISTPS }
 ::HISTPS if($mode -eq 'bilan'){
-::HISTPS     if($n.R+$n.S){$bilan.Code=1}
+::HISTPS     $pNew=@($list | Where-Object {$_.Classe -eq 'P' -and !$_.Deja}).Count
+::HISTPS     $pDeja=$n.P-$pNew
+::HISTPS     if($n.R+$n.S+$pNew){$bilan.Code=1}
 ::HISTPS     if($n.R){Write-Host ('[A CORRIGER] '+$n.R+' reste(s) technique(s) d une ancienne version.') -ForegroundColor Yellow}else{Write-Host '[OK] Aucun reste technique d une ancienne version.' -ForegroundColor Green}
 ::HISTPS     if($n.S){Write-Host ('[A CORRIGER] '+$n.S+' protection(s) de Windows affaiblie(s) par une ancienne version.') -ForegroundColor Yellow}else{Write-Host '[OK] Aucune protection affaiblie par une ancienne version.' -ForegroundColor Green}
-::HISTPS     if($n.P){Write-Host ('[INFO] '+$n.P+' ancienne(s) preference(s) en place : [2] les remet comme Windows.') -ForegroundColor Cyan}
+::HISTPS     if($pNew){Write-Host ('[A CORRIGER] '+$pNew+' ancienne(s) preference(s) a remettre comme Windows.') -ForegroundColor Yellow}
+::HISTPS     if($pDeja){Write-Host ('[INFO] '+$pDeja+' ancienne(s) preference(s) revenue(s) : [2] les remet comme Windows.') -ForegroundColor Cyan}
 ::HISTPS     if($n.D){Write-Host ('[INFO] '+$n.D+' valeur(s) d origine incertaine, conservee(s) : [3] pour choisir.') -ForegroundColor Cyan}
 ::HISTPS     Write-Host ''
 ::HISTPS     Test-Profile
@@ -7011,7 +7035,7 @@ exit /b 0
 ::HISTPS     Write-Ntfs
 ::HISTPS }
 ::HISTPS if($mode -in 'clean','all','one'){
-::HISTPS     $pool=@($list | Where-Object {!(($_.Classe -eq 'D' -and ($mode -ne 'one' -or !$_.Choix)) -or ($mode -eq 'clean' -and $_.Classe -notin 'R','S'))})
+::HISTPS     $pool=@($list | Where-Object {!(($_.Classe -eq 'D' -and ($mode -ne 'one' -or !$_.Choix)) -or ($mode -eq 'clean' -and $_.Classe -notin 'R','S' -and !($_.Classe -eq 'P' -and !$_.Deja)))})
 ::HISTPS     if($mode -eq 'one' -and $pool.Count){
 ::HISTPS         Write-Host ('Mode pas a pas ('+$pool.Count+' element(s)) : [O] = appliquer | [N] ou [Entree] = ne rien changer.') -ForegroundColor Cyan
 ::HISTPS         Write-Host ''
@@ -9282,10 +9306,10 @@ exit /b 0
 ::PSHOST             }
 ::PSHOST         }
 ::PSHOST         'SUIVI_PROFIL' {
-::PSHOST             $prev = $env:WINOPT_HISTORY_MODE, $env:PROFIL_USAGE
-::PSHOST             $env:WINOPT_HISTORY_MODE = $v['ARG1']; $env:PROFIL_USAGE = $v['PROFIL_USAGE']
+::PSHOST             $prev = $env:WINOPT_HISTORY_MODE, $env:PROFIL_USAGE, $env:DESACTIVER_UAC, $env:DESACTIVER_ANIMATIONS
+::PSHOST             $env:WINOPT_HISTORY_MODE = $v['ARG1']; $env:PROFIL_USAGE = $v['PROFIL_USAGE']; $env:DESACTIVER_UAC = $v['DESACTIVER_UAC']; $env:DESACTIVER_ANIMATIONS = $v['DESACTIVER_ANIMATIONS']
 ::PSHOST             try { return (Invoke-History) }
-::PSHOST             catch { return 1 } finally { $env:WINOPT_HISTORY_MODE, $env:PROFIL_USAGE = $prev }
+::PSHOST             catch { return 1 } finally { $env:WINOPT_HISTORY_MODE, $env:PROFIL_USAGE, $env:DESACTIVER_UAC, $env:DESACTIVER_ANIMATIONS = $prev }
 ::PSHOST         }
 ::PSHOST         'BCD_DTICK' {
 ::PSHOST             try {
