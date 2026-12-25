@@ -760,9 +760,11 @@ echo %COLOR_YELLOW%[4]%COLOR_RESET% %COLOR_GREEN%Reactiver Defender et SmartScre
 echo %COLOR_YELLOW%[5]%COLOR_RESET% %COLOR_GREEN%Reactiver UAC - redemarrage requis%COLOR_RESET%
 echo %COLOR_YELLOW%[H]%COLOR_RESET% %COLOR_GREEN%Verifier mon PC et corriger les restes des anciennes versions%COLOR_RESET%
 echo %COLOR_YELLOW%[6]%COLOR_RESET% %COLOR_GREEN%Retirer l'exclusion Defender du fichier hosts%COLOR_RESET%
-call :SUBMENU_CHOICE "Gestion Windows" "Recuperation [1-6, H, M] : " 123456HM
-if !errorlevel! EQU 8 goto :MENU_GESTION_WINDOWS
-if !errorlevel! EQU 7 goto :VERIFIER_PC
+echo %COLOR_YELLOW%[7]%COLOR_RESET% %COLOR_GREEN%Retirer le bloc de telemetrie du fichier hosts%COLOR_RESET%
+call :SUBMENU_CHOICE "Gestion Windows" "Recuperation [1-7, H, M] : " 1234567HM
+if !errorlevel! EQU 9 goto :MENU_GESTION_WINDOWS
+if !errorlevel! EQU 8 goto :VERIFIER_PC
+if !errorlevel! EQU 7 goto :RECUPERATION_HOSTS_BLOCK
 if !errorlevel! EQU 6 goto :RECUPERATION_HOSTS
 if !errorlevel! EQU 5 goto :RECUPERATION_UAC
 if !errorlevel! EQU 4 goto :RECUPERATION_DEFENDER
@@ -877,6 +879,29 @@ if !errorlevel! EQU 0 (
 ) else (
     echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% Retrait de l'exclusion non confirme.
 )
+pause
+goto :MENU_RECUPERATION
+
+:RECUPERATION_HOSTS_BLOCK
+echo Cette action retire uniquement le bloc delimite par # Telemetry Block Start/End.
+echo Vos autres entrees du fichier hosts sont conservees.
+call :ASK_CONFIRM "%STYLE_BOLD%%COLOR_YELLOW%Retirer le bloc de telemetrie du fichier hosts ? [O/N] : %COLOR_RESET%"
+if !errorlevel! NEQ 0 goto :MENU_RECUPERATION
+set "HOSTS=%SystemRoot%\System32\drivers\etc\hosts"
+call :PS_CALL HOSTS_UNBLOCK
+set "HOSTS_RC=!errorlevel!"
+set "HOSTS="
+if "!HOSTS_RC!"=="0" (
+    ipconfig /flushdns >nul 2>&1
+    echo %COLOR_GREEN%[OK]%COLOR_RESET% Bloc de telemetrie retire du fichier hosts.
+) else if "!HOSTS_RC!"=="3" (
+    echo %COLOR_GREEN%[OK]%COLOR_RESET% Aucun bloc de telemetrie trouve dans le fichier hosts.
+) else if "!HOSTS_RC!"=="2" (
+    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% Backup hosts impossible : le fichier n'a pas ete modifie.
+) else (
+    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% Retrait du bloc de telemetrie non confirme.
+)
+set "HOSTS_RC="
 pause
 goto :MENU_RECUPERATION
 
@@ -1656,7 +1681,7 @@ if "!HOSTS_RC!"=="2" (
 ) else if "!HOSTS_RC!"=="0" (
     echo %COLOR_GREEN%[OK]%COLOR_RESET% %COLOR_WHITE%Bloc de telemetrie ajoute au fichier hosts%COLOR_RESET%
     if not "!AIO_MODE!"=="1" ipconfig /flushdns >nul 2>&1
-    echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Defender peut signaler le bloc de telemetrie du fichier hosts.%COLOR_RESET%
+    echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Defender peut signaler le bloc de telemetrie du fichier hosts. Retrait : [G], [9], [7].%COLOR_RESET%
 ) else (
     echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Fichier hosts non modifie. Les autres reglages continuent.%COLOR_RESET%
 )
@@ -8356,16 +8381,24 @@ exit /b 0
 ::PSHOST }
 ::PSHOST 
 ::PSHOST $sbHosts = {
-::PSHOST     param($h, $backupDir)
+::PSHOST     param($h, $backupDir, [bool]$unblock = $false)
 ::PSHOST     $ErrorActionPreference = 'Stop'
 ::PSHOST     $item = $null; $attrs = $null
 ::PSHOST     $tmp = [IO.Path]::Combine([IO.Path]::GetDirectoryName($h), ([IO.Path]::GetFileName($h) + '.' + [guid]::NewGuid().ToString('N') + '.tmp'))
+::PSHOST     $enc = [Text.Encoding]::GetEncoding(28591)
 ::PSHOST     $crlf = [char]13 + [char]10
 ::PSHOST     $s = '# Telemetry Block Start'; $e = '# Telemetry Block End'
-::PSHOST     $domains = 'vortex.data.microsoft.com','vortex-win.data.microsoft.com','v10.vortex-win.data.microsoft.com','v10.events.data.microsoft.com','telecommand.telemetry.microsoft.com','oca.telemetry.microsoft.com','watson.telemetry.microsoft.com','watsonc.microsoft.com','settings.data.microsoft.com','settings-win.data.microsoft.com','mobile.events.data.microsoft.com','browser.events.data.microsoft.com','self.events.data.microsoft.com','v20.events.data.microsoft.com','telemetry.microsoft.com','telemetrycollector.microsoft.com','pipe.aria.microsoft.com','diagnostics.office.com','activity.windows.com','modern.watson.data.microsoft.com','applicationinsights.microsoft.com','azurewatson.microsoft.com'
-::PSHOST     $nb = $crlf + $s + $crlf
-::PSHOST     foreach ($d in $domains) { $nb += '0.0.0.0 ' + $d + $crlf }
-::PSHOST     $nb += $e + $crlf
+::PSHOST     $cur = $null
+::PSHOST     if ($unblock) {
+::PSHOST         if (-not (Test-Path -LiteralPath $h)) { return 3 }
+::PSHOST         try {
+::PSHOST             $cur = [IO.File]::ReadAllText($h, $enc)
+::PSHOST             $pat = '(?ms)^[ \t]*' + [regex]::Escape($s) + '[ \t]*\r?\n.*?^[ \t]*' + [regex]::Escape($e) + '[ \t]*(?:\r?\n|$)'
+::PSHOST             $next = $cur -creplace $pat, ''
+::PSHOST             if ($next -ceq $cur) { return 3 }
+::PSHOST             $cur = $next
+::PSHOST         } catch { return 1 }
+::PSHOST     }
 ::PSHOST     try {
 ::PSHOST         if (Test-Path -LiteralPath $h) {
 ::PSHOST             $bd = Join-Path $backupDir 'Hosts'
@@ -8376,11 +8409,16 @@ exit /b 0
 ::PSHOST         }
 ::PSHOST     } catch { return 2 }
 ::PSHOST     try {
-::PSHOST         $enc = [Text.Encoding]::GetEncoding(28591)
-::PSHOST         $cur = if (Test-Path -LiteralPath $h) { [IO.File]::ReadAllText($h, $enc) } else { '' }
-::PSHOST         $cur = $cur -replace ('(?s)' + [regex]::Escape($s) + '.*?' + [regex]::Escape($e)), ''
-::PSHOST         foreach ($d in $domains) { $cur = $cur -replace ('(?m)^0\.0\.0\.0\s+' + [regex]::Escape($d) + '\s*$'), '' }
-::PSHOST         $cur = $cur.TrimEnd() + $nb
+::PSHOST         if (-not $unblock) {
+::PSHOST             $domains = 'vortex.data.microsoft.com','vortex-win.data.microsoft.com','v10.vortex-win.data.microsoft.com','v10.events.data.microsoft.com','telecommand.telemetry.microsoft.com','oca.telemetry.microsoft.com','watson.telemetry.microsoft.com','watsonc.microsoft.com','settings.data.microsoft.com','settings-win.data.microsoft.com','mobile.events.data.microsoft.com','browser.events.data.microsoft.com','self.events.data.microsoft.com','v20.events.data.microsoft.com','telemetry.microsoft.com','telemetrycollector.microsoft.com','pipe.aria.microsoft.com','diagnostics.office.com','activity.windows.com','modern.watson.data.microsoft.com','applicationinsights.microsoft.com','azurewatson.microsoft.com'
+::PSHOST             $nb = $crlf + $s + $crlf
+::PSHOST             foreach ($d in $domains) { $nb += '0.0.0.0 ' + $d + $crlf }
+::PSHOST             $nb += $e + $crlf
+::PSHOST             $cur = if (Test-Path -LiteralPath $h) { [IO.File]::ReadAllText($h, $enc) } else { '' }
+::PSHOST             $cur = $cur -replace ('(?s)' + [regex]::Escape($s) + '.*?' + [regex]::Escape($e)), ''
+::PSHOST             foreach ($d in $domains) { $cur = $cur -replace ('(?m)^0\.0\.0\.0\s+' + [regex]::Escape($d) + '\s*$'), '' }
+::PSHOST             $cur = $cur.TrimEnd() + $nb
+::PSHOST         }
 ::PSHOST         if (Test-Path -LiteralPath $h) { $item = Get-Item -LiteralPath $h -Force; $attrs = $item.Attributes; $item.IsReadOnly = $false }
 ::PSHOST         [IO.File]::WriteAllText($tmp, $cur, $enc)
 ::PSHOST         [IO.File]::Copy($tmp, $h, $true)
@@ -8721,6 +8759,7 @@ exit /b 0
 ::PSHOST             }
 ::PSHOST         }
 ::PSHOST         'HOSTS_BLOCK' { return (& $sbHosts $v['HOSTS'] $env:WINOPT_BACKUP_DIR) }
+::PSHOST         'HOSTS_UNBLOCK' { return (& $sbHosts $v['HOSTS'] $env:WINOPT_BACKUP_DIR $true) }
 ::PSHOST         'AWAIT_HOSTS' {
 ::PSHOST             if (-not $jobs.ContainsKey('HOSTS_BLOCK')) { return (& $sbHosts $v['HOSTS'] $env:WINOPT_BACKUP_DIR) }
 ::PSHOST             if (-not $shared.HostsEvent.Wait(60000)) { return 1 }
