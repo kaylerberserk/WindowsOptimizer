@@ -181,6 +181,84 @@ def check_engine(lines):
     return len(calls), problems
 
 
+def check_payloads(lines):
+    """All ::*PS payloads must have matching loaders, Substring offsets, sentinels, and AddArgument arities."""
+    payloads = {}
+    for n, line in enumerate(lines, 1):
+        m = re.match(r"^::([A-Z]+PS|PSHOST) (.*)$", line)
+        if m:
+            payloads.setdefault(m.group(1), []).append((n, m.group(2)))
+    problems = []
+    loaded = set()
+    if "SECTARGETPS" in payloads and len(payloads["SECTARGETPS"]) != 1:
+        problems.append(f"::SECTARGETPS must have exactly 1 line, found {len(payloads['SECTARGETPS'])}")
+    sb_params = {}
+    pending_sb = None
+    for line in lines:
+        if not line.startswith("::PSHOST "):
+            pending_sb = None
+            continue
+        code = line[9:]
+        m = re.match(r"^\$(\w+)\s*=\s*\{", code)
+        if m:
+            pending_sb = m.group(1)
+            sb_params[pending_sb] = 0
+        elif pending_sb and code.strip():
+            pm = re.match(r"^\s*param\(([^)]*)\)", code)
+            if pm:
+                sb_params[pending_sb] = len([p for p in pm.group(1).split(",") if p.strip()])
+            pending_sb = None
+    for n, line in enumerate(lines, 1):
+        if re.match(r"^\s*@?rem\b", line, re.I):
+            continue
+        for m in re.finditer(r"StartsWith\('::([A-Z]+PS|PSHOST) '\)", line):
+            name = m.group(1)
+            loaded.add(name)
+            if name not in payloads:
+                problems.append(f"L{n}: loader references missing payload ::{name}")
+                continue
+            prefix_len = len(f"::{name} ")
+            sub = re.search(r"Substring\((\d+)\)", line[m.start():])
+            if sub:
+                offset = int(sub.group(1))
+                allowed = {prefix_len, prefix_len - 1} if name == "SECTARGETPS" else {prefix_len}
+                if offset not in allowed:
+                    problems.append(f"L{n}: ::{name} Substring({offset}) does not match prefix length {prefix_len}")
+            sent = re.search(r"\$c\[-1\]\s+-c?ne\s+'([^']+)'", line[m.start():])
+            if sent:
+                last_line = next((txt for _, txt in reversed(payloads[name]) if txt.strip()), "")
+                if last_line != sent.group(1):
+                    problems.append(f"L{n}: ::{name} sentinel {sent.group(1)!r} != last line {last_line!r}")
+        for m in re.finditer(r"Get-(Payload|Block)\s+'([A-Z]+PS)'(?:\s+'([^']+)')?", line):
+            kind, name, end = m.groups()
+            loaded.add(name)
+            if name not in payloads:
+                problems.append(f"L{n}: Get-{kind} references missing payload ::{name}")
+                continue
+            if kind == "Block" and end:
+                last_line = next((txt for _, txt in reversed(payloads[name]) if txt.strip()), "")
+                if not last_line.endswith(end):
+                    problems.append(f"L{n}: ::{name} Get-Block end {end!r} != last line {last_line!r}")
+        arg_call = re.search(r"AddScript\(\$(\w+)\.ToString\(\)[^)]*\)(.*)", line)
+        if arg_call:
+            sb_name, rest = arg_call.groups()
+            args = re.findall(r"\.AddArgument\(", rest)
+            expected = sb_params.get(sb_name)
+            if expected is not None and len(args) != expected:
+                problems.append(f"L{n}: ${sb_name} expects {expected} arguments, got {len(args)}")
+            for gp in re.findall(r"Get-Payload\s+'([A-Z]+PS)'", rest):
+                if gp in payloads:
+                    pm = next((re.match(r"^\s*param\(([^)]*)\)", txt) for _, txt in payloads[gp] if txt.strip()), None)
+                    if pm:
+                        p_arity = len([p for p in pm.group(1).split(",") if p.strip()])
+                        if len(args) - 1 != p_arity:
+                            problems.append(f"L{n}: ::{gp} param expects {p_arity} arguments, caller passed {len(args) - 1}")
+    for name in sorted(payloads):
+        if name not in loaded:
+            problems.append(f"::{name} payload has no loader reference")
+    return len(payloads), problems
+
+
 def main(path):
     try:
         data = Path(path).read_bytes()
@@ -196,7 +274,8 @@ def main(path):
     struct_problems = check_structure(lines)
     calls, engine_problems = check_engine(lines)
     bars, progress_problems = check_progress(lines)
-    all_problems = problems + struct_problems + engine_problems + progress_problems
+    payload_count, payload_problems = check_payloads(lines)
+    all_problems = problems + struct_problems + engine_problems + progress_problems + payload_problems
     for problem in all_problems:
         print(f"[FAIL] {problem}")
     if all_problems:
@@ -205,6 +284,7 @@ def main(path):
     print("[OK] structure: paren depth 0, no orphan ')', no label/unsafe echo in block")
     print(f"[OK] engine: {calls} PowerShell calls, every action and variable known to both sides")
     print(f"[OK] progress: {bars} bars, every announced total matches its steps")
+    print(f"[OK] payloads: {payload_count} ::*PS/::PSHOST blocks, loaders/offsets/sentinels/arities match")
     return 0
 
 
