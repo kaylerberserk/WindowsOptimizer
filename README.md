@@ -27,11 +27,10 @@ Le lanceur résout la révision publiée via l’API GitHub, télécharge le scr
 ### Premier parcours
 
 1. Créez un point de restauration avec **[R]**.
-2. Choisissez **[O] Tout optimiser**, puis indiquez votre usage et votre priorité d'énergie. Les [profils](#usage-et-énergie--tout-optimiser) sont indépendants, sur PC fixe comme portable.
-3. Répondez aux cinq questions : protections Windows, Defender, animations, IA (Windows, puis Edge et Chrome à part) et UAC. **N** conserve l'option concernée ; **M** annule. Gardez les protections actuelles en cas de doute, y compris pour Defender et l'UAC : les désactiver réduit la protection du PC.
-4. Vérifiez le récapitulatif : **O** lance, **R** repose les cinq questions, **M** annule. Aucun choix de ce parcours n'est appliqué avant confirmation.
+2. Choisissez **[O] Tout optimiser**, puis indiquez votre usage (**Gaming** / **Normal**) et votre priorité d'énergie (**Éco** / **Performance max**). Les [profils](#usage-et-énergie--tout-optimiser) sont indépendants, sur PC fixe comme portable.
+3. Validez le récapitulatif : **O** lance directement (les options sensibles — protections, Defender, animations, IA, UAC — restent conservées par défaut), **P** ouvre les cinq questions pour les personnaliser si besoin, **M** annule. Aucun choix n'est appliqué avant confirmation.
 
-Pour des préférences limitées avec sauvegarde ciblée, utilisez **[G] → [P]** ci-dessous. Les sections **[1] à [7]** restent accessibles séparément, après avertissement. Les limites du [retour arrière](#retour-arrière) s'appliquent aux profils globaux.
+Pour des préférences limitées avec sauvegarde ciblée, utilisez **[G] → [P]** ci-dessous. Les sections manuelles **[1] à [8]** restent regroupées dans **[A] Sections manuelles (avancé)** (et accessibles par raccourci direct). Les limites du [retour arrière](#retour-arrière) s'appliquent aux profils globaux.
 
 ### Préférences Windows avec sauvegarde — [G] → [P]
 
@@ -141,21 +140,14 @@ Choisissez un usage et un niveau d'énergie. Les sections **[1] à [7]** ne dema
 
 | Touche | Section | Fonction |
 |---|---|---|
-| **[O]** | Tout optimiser | Pose les questions d’usage, d’énergie et d’options Windows, puis demande confirmation. |
-| **[V]** | Vérifier mon PC | Cherche les restes d'anciennes versions, les protections affaiblies et les réglages qui ont changé, puis propose de corriger. |
-| **[1]** | Système, avancé | Réglages système, confidentialité, services et suggestions Windows. |
-| **[2]** | Mémoire | Gestion de la RAM selon les profils et de la compression mémoire selon la quantité de RAM. |
-| **[3]** | Disques | Gaming : dates d’accès, noms courts 8.3 et compression NTFS coupés, caches NTFS doublés. Normal : valeurs de Windows. Entretien des SSD et maintenance Windows conservés. |
-| **[4]** | GPU | Réglages graphiques et de latence compatibles avec le matériel. |
-| **[5]** | Réseau | Réglages de connexion et de la carte réseau selon l'usage et l'énergie. |
-| **[6]** | Input | Réglages clavier, souris et contrôleurs compatibles. |
-| **[7]** | Énergie | Plans d'alimentation et économies d'énergie. |
-| **[8]** | Sécurité | Choix du mode de protections Windows décrit ci-dessous. |
-| **[N]** | Nettoyage avancé | Supprime temporaires, caches, rapports et contenu de la corbeille. La suppression de `Windows.old` demande une confirmation séparée. |
+| **[O]** | Tout optimiser | Nettoie les anciens réglages, applique le profil choisi (Usage + Énergie) et propose **[P]** pour personnaliser les options Windows. |
+| **[V]** | Vérifier mon PC | Cherche les restes d'anciennes versions, les protections affaiblies et les réglages qui ont changé, puis propose de corriger ou d'annuler. |
 | **[R]** | Point de restauration | Crée un point de restauration système. |
-| **[G]** | Gestion Windows | Accède aux options de maintenance ci-dessous. |
+| **[G]** | Gestion Windows | Accède aux options de maintenance (Defender, UAC, animations, IA, apps, préférences, récupération, Valorant). |
+| **[N]** | Nettoyage avancé | Supprime temporaires, caches, rapports et contenu de la corbeille. La suppression de `Windows.old` demande une confirmation séparée. |
 | **[W]** | MAS | Lance l'outil externe MAS, à utiliser dans le respect des licences Windows/Office. |
 | **[T]** | WinUtil | Lance l'outil externe WinUtil. |
+| **[A]** | Sections manuelles (avancé) | Ouvre les sections individuelles **[1]** Système, **[2]** Mémoire, **[3]** Disques, **[4]** GPU, **[5]** Réseau, **[6]** Input, **[7]** Énergie et **[8]** Protections. |
 | **[Q]** | Quitter | Ferme le script. |
 
 ### Protections Windows — menu [8]
