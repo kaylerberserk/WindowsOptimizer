@@ -795,12 +795,17 @@ set /a "VERIF_RESTES=VERIF_RC&1"
 set /a "VERIF_ECARTS=(VERIF_RC>>1)&1"
 set /a "VERIF_USAGE=(VERIF_RC>>2)&1"
 set /a "VERIF_ENERGIE=(VERIF_RC>>3)&1"
+if "!VERIF_RESTES!!VERIF_ECARTS!"=="00" (
+    echo %COLOR_GREEN%[OK] Votre PC est a jour. Vous n'avez rien a faire.%COLOR_RESET%
+) else (
+    echo %COLOR_YELLOW%[CONSEIL] Appuyez sur [1] pour tout corriger automatiquement.%COLOR_RESET%
+)
 echo.
-echo %COLOR_YELLOW%[1]%COLOR_RESET% %STYLE_BOLD%%COLOR_GREEN%Corriger ce qui doit l'etre - conseille%COLOR_RESET%
-echo %COLOR_YELLOW%[2]%COLOR_RESET% %COLOR_GREEN%Corriger aussi les anciennes preferences%COLOR_RESET%
-echo %COLOR_YELLOW%[3]%COLOR_RESET% %COLOR_GREEN%Choisir valeur par valeur%COLOR_RESET%
+echo %COLOR_YELLOW%[1]%COLOR_RESET% %STYLE_BOLD%%COLOR_GREEN%Tout corriger automatiquement - conseille%COLOR_RESET%
+echo %COLOR_YELLOW%[2]%COLOR_RESET% %COLOR_GREEN%Remettre aussi les anciennes preferences comme Windows%COLOR_RESET%
+echo %COLOR_YELLOW%[3]%COLOR_RESET% %COLOR_GREEN%Choisir un par un - avec explications et conseils%COLOR_RESET%
 echo %COLOR_YELLOW%[4]%COLOR_RESET% %COLOR_GREEN%Annuler la derniere correction%COLOR_RESET%
-echo %COLOR_YELLOW%[5]%COLOR_RESET% %COLOR_GREEN%Voir tous les details, NVIDIA compris%COLOR_RESET%
+echo %COLOR_YELLOW%[5]%COLOR_RESET% %COLOR_GREEN%Voir le detail complet, NVIDIA compris%COLOR_RESET%
 call :SUBMENU_CHOICE "principal" "Verifier mon PC [1-5, M] : " 12345M
 set "VERIF_CHOIX=!errorlevel!"
 if !VERIF_CHOIX! LSS 1 goto :MENU_PRINCIPAL
@@ -1370,8 +1375,8 @@ if "%HAS_INTERNET%"=="pending" (
 )
 echo.
 echo %STYLE_BOLD%%COLOR_BLUE%--- OPTIMISATION DU PC ---%COLOR_RESET%
-echo %COLOR_YELLOW%[O]%COLOR_RESET% %STYLE_BOLD%%COLOR_GREEN%Tout optimiser - questions puis recapitulatif%COLOR_RESET%
-echo %COLOR_YELLOW%[V]%COLOR_RESET% %STYLE_BOLD%%COLOR_GREEN%Verifier mon PC et corriger%COLOR_RESET%
+echo %COLOR_YELLOW%[O]%COLOR_RESET% %STYLE_BOLD%%COLOR_GREEN%Tout optimiser - guide pas a pas, recommande%COLOR_RESET%
+echo %COLOR_YELLOW%[V]%COLOR_RESET% %STYLE_BOLD%%COLOR_GREEN%Verifier mon PC - controler et remettre a niveau%COLOR_RESET%
 echo.
 echo %STYLE_BOLD%%COLOR_BLUE%--- OPTIMISATIONS PAR SECTION - AVANCE ---%COLOR_RESET%
 echo %COLOR_YELLOW%[1]%COLOR_RESET% %COLOR_GREEN%Optimisations Systeme%COLOR_RESET%    %COLOR_YELLOW%[2]%COLOR_RESET% %COLOR_GREEN%Optimisations Memoire%COLOR_RESET%
@@ -1384,7 +1389,7 @@ echo.
 echo %STYLE_BOLD%%COLOR_BLUE%--- OUTILS ET GESTION WINDOWS ---%COLOR_RESET%
 echo %COLOR_YELLOW%[R]%COLOR_RESET% %COLOR_CYAN%Creer un point de restauration%COLOR_RESET%
 echo %COLOR_YELLOW%[G]%COLOR_RESET% %COLOR_MAGENTA%Gestion Windows : Defender, UAC, applis, interface et recuperation%COLOR_RESET%
-echo %COLOR_YELLOW%[N]%COLOR_RESET% %COLOR_CYAN%Nettoyage avance de Windows%COLOR_RESET%
+echo %COLOR_YELLOW%[N]%COLOR_RESET% %COLOR_CYAN%Nettoyage avance de Windows - fichiers temporaires et caches%COLOR_RESET%
 echo %COLOR_YELLOW%[W]%COLOR_RESET% %COLOR_MAGENTA%Activation Windows et Office avec le script MAS%COLOR_RESET%
 echo %COLOR_YELLOW%[T]%COLOR_RESET% %COLOR_MAGENTA%WinUtil, utilitaire Windows de Chris Titus Tech%COLOR_RESET%
 echo %COLOR_YELLOW%[Q]%COLOR_RESET% %STYLE_BOLD%%COLOR_RED%Quitter le script%COLOR_RESET%
@@ -4638,6 +4643,7 @@ set "CLEAN_EXPLORER_WAS_RUNNING="
 call :CLEAN_PROGRESS "Composants systeme - plusieurs minutes"
 dism /online /Cleanup-Image /StartComponentCleanup /Quiet >nul 2>&1
 set "CLEAN_DISM_RC=!errorlevel!"
+echo.
 if not "!CLEAN_DISM_RC!"=="0" if not "!CLEAN_DISM_RC!"=="3010" (
     set /a "CLEAN_WARNINGS+=1"
     echo %COLOR_RED%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Nettoyage composants : code !CLEAN_DISM_RC!.%COLOR_RESET%
@@ -4650,11 +4656,14 @@ call :PS_AWAIT SERVICES CLEAN_START
 if "%SPACE_MEASURE_OK%"=="1" (
     set "WINOPT_PS_ARG1=!SPACE_BEFORE_MB!"
     call :PS_CALL FREE_SPACE
-    for /f "usebackq tokens=1-3" %%a in ("%WINOPT_PS_DIR%\out.txt") do (
-        set "SPACE_BEFORE_GB=%%a"
-        set "SPACE_AFTER_GB=%%b"
-        set "SPACE_FREED_GB=%%c"
+    if !errorlevel! EQU 0 if exist "%WINOPT_PS_DIR%\out.txt" (
+        for /f "usebackq tokens=1-3" %%a in ("%WINOPT_PS_DIR%\out.txt") do (
+            set "SPACE_BEFORE_GB=%%a"
+            set "SPACE_AFTER_GB=%%b"
+            set "SPACE_FREED_GB=%%c"
+        )
     )
+    set "WINOPT_PS_ARG1="
 )
 if not defined SPACE_FREED_GB (
     set "SPACE_BEFORE_GB=N/D"
@@ -5638,10 +5647,16 @@ set "WINOPT_STARTUP_BACKUP_RC="
 set "WINOPT_STARTUP_HW_FILE="
 if not defined WINOPT_SELF_BACKUP_SOURCE exit /b 1
 set "WINOPT_PS_ID=%RANDOM%_%RANDOM%_%RANDOM%"
-set "WINOPT_PS_DIR=%TEMP%\winopt_ps_%WINOPT_PS_ID%"
+set "WINOPT_PS_DIR=%ProgramData%\WindowsOptimizer\tmp\winopt_ps_%WINOPT_PS_ID%"
 mkdir "%WINOPT_PS_DIR%" >nul 2>&1
-if not exist "%WINOPT_PS_DIR%\" set "WINOPT_PS_DIR=%SystemRoot%\Temp\winopt_ps_%WINOPT_PS_ID%"
-if not exist "%WINOPT_PS_DIR%\" mkdir "%WINOPT_PS_DIR%" >nul 2>&1
+if not exist "%WINOPT_PS_DIR%\" (
+    set "WINOPT_PS_DIR=%TEMP%\winopt_ps_%WINOPT_PS_ID%"
+    mkdir "%WINOPT_PS_DIR%" >nul 2>&1
+)
+if not exist "%WINOPT_PS_DIR%\" (
+    set "WINOPT_PS_DIR=%SystemRoot%\Temp\winopt_ps_%WINOPT_PS_ID%"
+    mkdir "%WINOPT_PS_DIR%" >nul 2>&1
+)
 start "" /b "%WINOPT_PS_EXE%" -NoProfile -ExecutionPolicy Bypass -Command "$c=@(foreach($line in [IO.File]::ReadAllLines($env:WINOPT_SELF_BACKUP_SOURCE)){if($line.StartsWith('::PSHOST ')){$line.Substring(9)}});if($c[-1] -ne '#PSHOST_END'){exit 1};& ([scriptblock]::Create($c-join[Environment]::NewLine))" <nul >nul 2>&1
 set "WINOPT_PS_WAIT=0"
 :PS_START_WAIT
@@ -5686,6 +5701,7 @@ exit /b !errorlevel!
 
 :PS_REQUEST
 if not defined WINOPT_PS_DIR exit /b 1
+if not exist "%WINOPT_PS_DIR%\" mkdir "%WINOPT_PS_DIR%" >nul 2>&1
 set "WINOPT_PS_RC="
 ver >nul
 (
@@ -6012,8 +6028,6 @@ exit /b 0
 ::HISTPS 'P|HKCU\Control Panel\Mouse|RawMouseThrottleEnabled|0|absent'
 ::HISTPS 'P|HKCU\Software\Microsoft\Windows\CurrentVersion\Policies\Attachments|SaveZoneInformation|2,1|absent'
 ::HISTPS 'P|HKCU\Software\Microsoft\Windows\CurrentVersion\Policies\Explorer|NoRecentDocsHistory|1|absent'
-::HISTPS 'D|HKCU\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy|04|1|absent'
-::HISTPS 'D|HKCU\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy|08|1|absent'
 ::HISTPS 'P|HKCU\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy|2048|7|0'
 ::HISTPS 'P|HKCU\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy|32|1|absent'
 ::HISTPS 'P|HKCU\Software\Policies\Google\Chrome|StartupBoostEnabled|1|absent'
@@ -6079,7 +6093,7 @@ exit /b 0
 ::HISTPS 'D|NV\Base Profile|983227|1|absent'
 ::HISTPS 'D|NV\Base Profile|983295|AAAAQAAAAAA=|absent'
 ::HISTPS )
-::HISTPS $annulables=$rows+@('R|HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerSettings\501a4d13-42af-4429-9fd1-a8218c268e20 ee12f906-d277-404b-b6da-e5fa1a558fe8|Attributes|2,0|absent','R|HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerSettings\de830923-a562-41af-a086-e3a2c6bad2da\ee12f906-d277-404b-b6da-e5fa1a576df5|Attributes|0|absent','R|HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerSettings\SUB_ENERGYSAVER\ee12f906-d277-404b-b6da-e5fa1a576df5|Attributes|0|absent','P|HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore|RPSessionInterval|1|0')
+::HISTPS $annulables=$rows+@('R|HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerSettings\501a4d13-42af-4429-9fd1-a8218c268e20 ee12f906-d277-404b-b6da-e5fa1a558fe8|Attributes|2,0|absent','R|HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerSettings\de830923-a562-41af-a086-e3a2c6bad2da\ee12f906-d277-404b-b6da-e5fa1a576df5|Attributes|0|absent','R|HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerSettings\SUB_ENERGYSAVER\ee12f906-d277-404b-b6da-e5fa1a576df5|Attributes|0|absent','P|HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore|RPSessionInterval|1|0','D|HKCU\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy|04|1|absent','D|HKCU\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy|08|1|absent')
 ::HISTPS $mode=if($amorce){$amorce}elseif($env:WINOPT_HISTORY_MODE){$env:WINOPT_HISTORY_MODE}else{'audit'}
 ::HISTPS $backup='SOFTWARE\WindowsOptimizer\Recuperation\'+[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 ::HISTPS $labels=@{R='Technique';S='Protection';P='Preference';D='Origine incertaine'}
@@ -6471,6 +6485,7 @@ exit /b 0
 ::HISTPS     if($path -like 'FILE\*'){return Test-Used $name}
 ::HISTPS     if($name -eq 'UserPreferencesMask'){return (Get-State 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\VisualEffects' 'VisualFXSetting') -eq '2' -or (Get-State 'HKCU\Control Panel\Desktop\WindowMetrics' 'MinAnimate') -eq '0'}
 ::HISTPS     if($name -like 'ScanAvg*'){return (Get-State 'HKLM\SOFTWARE\WindowsOptimizer\DefenderPerf' 'Captured') -eq '1'}
+::HISTPS     if($name -eq 'HiberbootEnabled'){return (Get-State 'HKLM\SYSTEM\CurrentControlSet\Control\Power' 'HibernateEnabled') -eq '0'}
 ::HISTPS     return $false
 ::HISTPS }
 ::HISTPS function Get-Done{
@@ -6515,8 +6530,35 @@ exit /b 0
 ::HISTPS     if($r.Chemin -like 'ENUM\*'){return 'Energie de l appareil '+$r.Chemin.Substring(5)+' : '+$(if($to -eq $r.Actuel){'ancien reglage'}else{'reglage du pilote'})}
 ::HISTPS     $what+' = '+$from+' -> '+$to
 ::HISTPS }
-::HISTPS function Show-Item($r){
+::HISTPS $infos=@{
+::HISTPS     'LogPixels'=@('Echelle d affichage forcee a 100% - ancien reglage Windows 8','[O] Revenir a la gestion automatique Windows 11 (conseille sauf echelle perso)')
+::HISTPS     'Win8DpiScaling'=@('Ancien mode d echelle Windows 8 - peut casser le multi-ecran','[O] Revenir au mode natif Windows 11 (conseille sauf echelle perso)')
+::HISTPS     'HiberbootEnabled'=@('Demarrage rapide Windows (Fast Startup) desactive','[Entree] Conserver a 0 : arret complet plus propre pour pilotes et jeux')
+::HISTPS     'InitialKeyboardIndicators'=@('Verr Num (pave numerique) actif au demarrage','[Entree] Conserver : preference personnelle')
+::HISTPS     'DirectXUserGlobalSettings'=@('Reglage global DirectX (VRR / AutoHDR / SwapEffect)','[Entree] Conserver si regle dans Windows, sinon [O]')
+::HISTPS     'SvcHostSplitThresholdInKB'=@('Seuil de regroupement des services Windows (svchost)','[O] Remettre au defaut Windows')
+::HISTPS     'ShippedWithReserves'=@('Stockage reserve Windows Update desactive','[Entree] Conserver si voulu, ou [O] pour revenir au defaut Windows')
+::HISTPS     'PnPCapabilities'=@('Economie d energie de la carte reseau (peut venir du pilote)','[Entree] Conserver : [5] Reseau gere deja la carte')
+::HISTPS     'PlatformAoAcOverride'=@('Desactivation de la veille moderne (Modern Standby)','[Entree] Conserver si voulu sur portable, sinon [O]')
+::HISTPS     'EnableBoottrace'=@('Trace de demarrage Windows desactivee','[Entree] Conserver ou [O] pour revenir au defaut')
+::HISTPS     'PerfLevelSrc'=@('Reglage d alimentation GPU - peut venir de MSI Afterburner','[Entree] Conserver si vous utilisez Afterburner, sinon [O]')
+::HISTPS     'PowerMizerEnable'=@('Reglage PowerMizer GPU - peut venir de MSI Afterburner','[Entree] Conserver si vous utilisez Afterburner, sinon [O]')
+::HISTPS     'PowerMizerLevel'=@('Niveau PowerMizer GPU - peut venir de MSI Afterburner','[Entree] Conserver si vous utilisez Afterburner, sinon [O]')
+::HISTPS     'PowerMizerLevelAC'=@('Niveau PowerMizer secteur - peut venir de MSI Afterburner','[Entree] Conserver si vous utilisez Afterburner, sinon [O]')
+::HISTPS     'CacheIsPowerProtected'=@('Cache disque marque protege contre coupure - risque perte de donnees','[O] Retirer si le PC n a pas d onduleur')
+::HISTPS     'hypervisorlaunchtype'=@('Hyperviseur Windows (VBS/WSL/VM) coupe au demarrage','Conserve : gere dans [8] Protections Windows')
+::HISTPS     'IcmpRedirects'=@('Redirections reseau ICMP coupees (durcissement reseau)','Conserve : reglage reseau courant')
+::HISTPS     'SourceRoutingBehavior'=@('Routage source IP coupe (durcissement reseau)','Conserve : reglage reseau courant')
+::HISTPS }
+::HISTPS function Show-Item($r,$explain){
 ::HISTPS     $effet=if($r.Classe -eq 'D' -and !$r.Choix){'conserver'}elseif($r.Cible -eq 'absent'){'supprimer'}else{'remettre a '+$r.Cible}
+::HISTPS     if($explain -and $infos.ContainsKey($r.Nom)){
+::HISTPS         $info=$infos[$r.Nom]
+::HISTPS         Write-Host ('  ['+$labels[$r.Classe]+'] '+$info[0]) -ForegroundColor Cyan
+::HISTPS         Write-Host ('    Conseil : '+$info[1]) -ForegroundColor Yellow
+::HISTPS         Write-Host ('    Detail  : '+(Get-Label $r $r.Actuel $effet))
+::HISTPS         return
+::HISTPS     }
 ::HISTPS     Write-Host ('  ['+$labels[$r.Classe]+'] '+(Get-Label $r $r.Actuel $effet))
 ::HISTPS }
 ::HISTPS function Save-Batch{
@@ -6769,11 +6811,11 @@ exit /b 0
 ::HISTPS }
 ::HISTPS if($mode -eq 'audit'){
 ::HISTPS     $sure=@($list | Where-Object Classe -ne 'D');$autres=@($list | Where-Object Classe -eq 'D')
-::HISTPS     if($sure.Count){foreach($r in $sure){Show-Item $r}}else{Write-Host '[OK] Aucun reste d une ancienne version a corriger.'}
+::HISTPS     if($sure.Count){foreach($r in $sure){Show-Item $r $false}}else{Write-Host '[OK] Aucun reste d une ancienne version a corriger.'}
 ::HISTPS     if($autres.Count){
 ::HISTPS         Write-Host ''
-::HISTPS         Write-Host 'Valeurs conservees : origine incertaine, peut-etre votre choix. Le choix [3] peut retirer celles du registre.'
-::HISTPS         foreach($r in $autres){Write-Host ('  '+$r.Nom+' = '+$r.Actuel+'  ('+$r.Chemin+')')}
+::HISTPS         Write-Host 'Valeurs conservees : origine incertaine, peut-etre votre choix. Le choix [3] permet de decider un par un.'
+::HISTPS         foreach($r in $autres){Show-Item $r $true}
 ::HISTPS         Write-Host ''
 ::HISTPS     }
 ::HISTPS     try{Get-Plans}catch{Write-Warning $_}
@@ -6781,14 +6823,22 @@ exit /b 0
 ::HISTPS     Write-Ntfs
 ::HISTPS }
 ::HISTPS if($mode -in 'clean','all','one'){
-::HISTPS     $items=@(foreach($r in $list){
-::HISTPS         if(($r.Classe -eq 'D' -and ($mode -ne 'one' -or !$r.Choix)) -or ($mode -eq 'clean' -and $r.Classe -notin 'R','S')){continue}
+::HISTPS     $pool=@($list | Where-Object {!(($_.Classe -eq 'D' -and ($mode -ne 'one' -or !$_.Choix)) -or ($mode -eq 'clean' -and $_.Classe -notin 'R','S'))})
+::HISTPS     if($mode -eq 'one' -and $pool.Count){
+::HISTPS         Write-Host ('Mode pas a pas ('+$pool.Count+' element(s)) : [O] = appliquer | [N] ou [Entree] = ne rien changer.') -ForegroundColor Cyan
+::HISTPS         Write-Host ''
+::HISTPS     }
+::HISTPS     $idx=0
+::HISTPS     $items=@(foreach($r in $pool){
 ::HISTPS         if($mode -ne 'one'){$r;continue}
-::HISTPS         Show-Item $r
-::HISTPS         if((Ask 'Inclure cette valeur ? [O/N, Entree = conserver]') -eq 'O'){$r}
+::HISTPS         $idx++
+::HISTPS         Write-Host ('--- '+$idx+' / '+$pool.Count+' ---')
+::HISTPS         Show-Item $r $true
+::HISTPS         if((Ask 'Appliquer ce changement ? [O=Oui / N ou Entree=Conserver]') -eq 'O'){$r}
+::HISTPS         Write-Host ''
 ::HISTPS     })
 ::HISTPS     if($mode -ne 'one'){
-::HISTPS         foreach($r in ($items | Select-Object -First 15)){Show-Item $r}
+::HISTPS         foreach($r in ($items | Select-Object -First 15)){Show-Item $r $false}
 ::HISTPS         if($items.Count -gt 15){Write-Host ('  ... et '+($items.Count-15)+' autre(s). Liste complete : [5].')}
 ::HISTPS     }
 ::HISTPS     if(!$items.Count){Write-Host 'Aucun changement selectionne.'}
@@ -8320,6 +8370,7 @@ exit /b 0
 ::PSHOST             } else { $rc = @($_) }
 ::PSHOST         }
 ::PSHOST     } catch { [void]$text.Append('[ERREUR] ' + $_.Exception.Message + [Environment]::NewLine); $rc = @(1) }
+::PSHOST     if (-not [IO.Directory]::Exists($dir)) { [void][IO.Directory]::CreateDirectory($dir) }
 ::PSHOST     [IO.File]::WriteAllText($outFile, $text.ToString(), [Console]::OutputEncoding)
 ::PSHOST     if ($rc.Count) { return [int]$rc[-1] }
 ::PSHOST     return 1
@@ -9120,6 +9171,7 @@ exit /b 0
 ::PSHOST             if($ok){[IO.File]::WriteAllText($outFile,$ts,[Text.Encoding]::ASCII); return 0}else{return 1}
 ::PSHOST         }
 ::PSHOST         'FREE_SPACE' {
+::PSHOST             if (-not [IO.Directory]::Exists($dir)) { [void][IO.Directory]::CreateDirectory($dir) }
 ::PSHOST             $mb = [int]([IO.DriveInfo]::new($env:SystemDrive).AvailableFreeSpace / 1MB)
 ::PSHOST             if ($v['ARG1']) {
 ::PSHOST                 $before = [long]$v['ARG1'] * 1MB; $after = [long]$mb * 1MB
