@@ -247,6 +247,8 @@
 
 ## Sources
 
+- [Edge NetworkPredictionOptions](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies/networkpredictionoptions) (2026-12-26). A mandatory policy overrides the user setting. The system section removes legacy background policies only when the original account and machine receipt shows absence and the current DWORD still matches the old target. An extension can independently [disable prefetching](https://github.com/gorhill/uBlock/wiki/Dashboard%3A-Settings).
+
 - [BCDEdit /deletevalue](https://learn.microsoft.com/en-us/windows-hardware/drivers/devtest/bcdedit--deletevalue) (2026-12-21). Removing a boot option can involve BitLocker or Secure Boot. The historical diagnostic leaves boot entries intact.
 
 - `cleanmgr` waiting until the mouse moves: [Microsoft Q&A](https://learn.microsoft.com/en-us/answers/questions/2197296/disk-cleanup-(cleanmgr)-wont-close-at-end-until-th) and [Ten Forums](https://www.tenforums.com/threads/cleanmgr-sagerun-in-batch-scripts.197231/) (2026-12-24). Neither names a cause; the wake-up was proven in the VM.
