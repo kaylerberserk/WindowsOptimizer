@@ -68,7 +68,7 @@ On hp-dev only, use `winopt-bench` (`./vmlab` for disposable Windows 11 menu rep
 
 ## Retired settings and registry evidence
 
-Start with what was already tried. Between March and December 2026, 57 of 469 settings went back to a value that an earlier commit had abandoned, some of them five times. This lists every past value change in under a second:
+Start with what was already tried. Many settings went back to a value that an earlier commit had abandoned, some of them five times. This lists every past value change in under a second:
 
 ```bash
 git log --first-parent -i -G'<ValueName or powercfg GUID>' --format='%h %ad %s' --date=short origin/main -- "All in One.cmd"
