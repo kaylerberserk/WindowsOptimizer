@@ -28,7 +28,7 @@
 - The four answers map to usage/power: play `0/0`, play but economical `0/1`, office `1/1`, creation `1/0` (`:USAGE_PROFIL`). `Invoke-DetectHardware` advises one from the chassis, the game launchers, the creation programs and the graphics card; it only reads, and shows its reason. Without a readable answer every action falls back to office.
 - *Tout optimiser* stores the other answers as `Choix` (extras, look, Valorant) beside the profile. The detection corrects them when the user changed Copilot or the animations since, so a second run never undoes that choice.
 - Timer diagnostic BCD overrides are removed for every profile.
-- Silently select the target power plan before sections 1–6 write `SCHEME_CURRENT`; section 7 still executes in sequence.
+- Wait for the restore point attempt, then silently select the target power plan before sections 1–6 write `SCHEME_CURRENT`; section 7 still executes in sequence.
 - Finish runtime downloads before restarting network adapters.
 
 ## Helpers
@@ -46,7 +46,7 @@
 ## Interaction
 
 - Every menu key is a letter: digits need Shift on AZERTY, and `choice.exe` cannot show it. Each prompt names its screen (`Usage [`, `Outils [`), because the lab drives the menus by that text. No prompt may repeat another, and no other line may end with `:`.
-- A question belongs in *Tout optimiser* only when its answer changes the result and the PC cannot tell it. "Oui, ou je ne sais pas" keeps everything. A tool that *Tout optimiser* already covers stays under **[A]** only when it is useful alone.
+- A question belongs in *Tout optimiser* only when its answer changes the result and the PC cannot tell it. Keep edits local until **[O]** confirms the summary. **[M]** discards the whole draft, including edits from the verification screen. List the app targets from the same catalogue used for removal. A tool that *Tout optimiser* already covers stays under **[A]** only when it is useful alone.
 - During *Tout optimiser*, each section writes to its own file under `AIO_DIR`: a resident child keeps an inherited log handle, and a second `>>` to that file fails and skips the command. `JOURNAL` joins them without colours into `%ProgramData%\WindowsOptimizer\Journal.txt`. The tools under **[A]** do the same: `:OUTIL_DEBUT`, the action redirected to `!AIO_LOG!`, then `:OUTIL_FIN rc "done" "refused"`, which appends to the same file. A redirected action must never pause or ask: put its question before `:OUTIL_DEBUT`. The screen shows one line per step, and a sentence without jargon for each failure.
 - `:SCREEN_HEADER` draws every title. A screen fits in 79 columns and 29 rows.
 - `shutdown /r /t N` with `N>0` implies `/f`: keep the restart question.
@@ -87,7 +87,7 @@
 - Gaming writes `NtfsDisableLastAccessUpdate=0x80000001`, `NtfsDisable8dot3NameCreation=1`, `NtfsDisableCompression=1`, `NtfsMemoryUsage=2` and `NtfsMftZoneReservation=2`; Normal writes the stock values. They were retired on 2026-07-15 without a measurement and restored on the author's decision (2026-12-22). Mechanism read in `ntfs.sys` build 26300 with Microsoft symbols: `NtfsMemoryUsage=2` doubles the extent-map cache limits (16000/8000 to 32000/16000) and the free ERESOURCE limit, any other value counts as `1`; `NtfsMftZoneReservation` multiplies an MFT zone capped at 200 MB, `0` counts as `1`. Keep the high bit of the last-access value: a plain `1` was reset to `0x80000002` at the next boot in the VM (26100.9949). The stock last-access policy is managed by Windows and depends on the size of the system volume. No gaming gain is measured.
 - Keep Windows TRIM scheduling.
 - *Tout optimiser* starts manual TRIM in the persistent host or the runtime worker. Both background paths enable delete notifications first because they can run before section 3. Standalone execution uses section 3 directly. The Storage module contains scripts and needs `-ExecutionPolicy Bypass`.
-- Native `nvmedisk.sys` support is documented for Server 2025; do not revive undocumented client `FeatureManagement`/`Storport` overrides.
+- Native `nvmedisk.sys` support is documented for Server 2025; leave existing feature overrides and storage driver parameters alone. In **[V]**, resolve the system volume to one disk and check the present device service for its exact instance. Neither a feature ID, the existence of a driver file nor another SSD proves the active stack.
 
 ## History engine
 
@@ -269,6 +269,8 @@
 - Preserve here-string settings, first backup, encoding detection, read-only attribute and write verification; the separate template is not an extraction source.
 
 ## Sources
+
+- [Microsoft’s native NVMe announcement for Windows Server 2025](https://techcommunity.microsoft.com/blog/WindowsServerNewsandBestPractices/announcing-native-nvme-in-windows-server-2025-ushering-in-a-new-era-of-storage-p/4477353) and [community notes on client build compatibility](https://github.com/SysAdminDoc/win11-nvme-driver-patcher#windows-version-compatibility). The Server opt-in is not a validated Windows 11 procedure.
 
 - [Edge NetworkPredictionOptions](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies/networkpredictionoptions) (2026-12-26). A mandatory policy overrides the user setting. Old versions also wrote it, and the other background and Edge suggestion policies, as mandatory values: the historical catalogue removes them once, with an undo, unless the preferences receipt shows that the user chose them (`Test-Own`). On 2026-12-26 a VM seeded with 259 historical values ended *Tout optimiser* with only the values this version writes, those of class `D` and those kept on purpose (display scale, Storage Sense defaults, boot trace). An extension can independently [disable prefetching](https://github.com/gorhill/uBlock/wiki/Dashboard%3A-Settings).
 

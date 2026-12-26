@@ -57,9 +57,9 @@ if not defined ESC set "ESC="
 
 if not "%ESC%"=="" (
     set "COLOR_GREEN=%ESC%[92m" & set "COLOR_YELLOW=%ESC%[93m" & set "COLOR_RED=%ESC%[91m"
-    set "COLOR_CYAN=%ESC%[96m"  & set "COLOR_WHITE=%ESC%[97m"  & set "COLOR_BLUE=%ESC%[94m"
+    set "COLOR_CYAN=%ESC%[96m"  & set "COLOR_WHITE=%ESC%[97m"  & set "COLOR_BLUE=%ESC%[96m"
     set "COLOR_MAGENTA=%ESC%[95m" & set "COLOR_RESET=%ESC%[0m" & set "STYLE_BOLD=%ESC%[1m"
-    set "STYLE_GRIS=%ESC%[90m" & set "STYLE_TITRE=%ESC%[1;97;44m" & set "STYLE_TOUCHE=%ESC%[1;96m"
+    set "STYLE_GRIS=%ESC%[37m" & set "STYLE_TITRE=%ESC%[1;97;48;2;24;64;93m" & set "STYLE_TOUCHE=%ESC%[1;96m"
 ) else (
     set "COLOR_GREEN=" & set "COLOR_YELLOW=" & set "COLOR_RED="
     set "COLOR_CYAN="  & set "COLOR_WHITE="  & set "COLOR_BLUE="
@@ -139,72 +139,97 @@ set "LOAD_TOTAL="
 goto :MENU_PRINCIPAL
 
 :TOUT_OPTIMISER
+setlocal
+set "AIO_TOUCHES="
+set "AIO_EDITION="
 if defined AIO_SAVED if defined AIO_PREFS goto :AIO_PRET
 
 :AIO_QUESTIONS
-call :DEMANDER_USAGE "TOUT OPTIMISER  -  QUESTION 1 SUR 3"
-if !errorlevel! NEQ 0 goto :MENU_PRINCIPAL
-call :SCREEN_HEADER " TOUT OPTIMISER  -  QUESTION 2 SUR 3"
-echo   %STYLE_BOLD%%COLOR_WHITE%Utilisez-vous l'IA et les Widgets de Windows ?%COLOR_RESET%
+call :DEMANDER_USAGE "TOUT OPTIMISER  /  1 SUR 3     USAGE"
+if !errorlevel! NEQ 0 goto :AIO_ANNULER
+if defined AIO_EDITION goto :AIO_PRET
+
+:AIO_EXTRAS_CHOIX
+call :SCREEN_HEADER " TOUT OPTIMISER  /  2 SUR 3     APPLICATIONS"
+echo   %STYLE_BOLD%%COLOR_WHITE%Que voulez-vous retirer ?%COLOR_RESET%
+echo   %STYLE_GRIS%L'IA comprend Copilot, Recall et les fonctions IA d'Edge et Chrome.%COLOR_RESET%
 echo.
 set "AIO_CONSEIL=!AIO_EXTRAS!"
 set "AIO_CONSEIL_TEXTE=votre choix actuel"
-call :REPONSE A "Non, tout retirer" "L'IA (Copilot, Recall, Gemini) et les Widgets (meteo, actualites)."
-if defined HW_APPLIS echo       %STYLE_GRIS%Desinstalle aussi : !HW_APPLIS!.%COLOR_RESET%
-echo       %STYLE_GRIS%Edge et Chrome s'arretent vraiment quand vous les fermez.%COLOR_RESET%
+call :REPONSE A "IA, widgets et applis" "Coupe les widgets et retire ces applis si elles sont installees."
+call :AIO_LISTE_APPLIS
+echo       %STYLE_GRIS%Edge et Chrome fermes, vous ne recevrez plus de notifications.%COLOR_RESET%
 echo.
-call :REPONSE B "Retirer seulement l'IA" "Copilot, Recall et Gemini. Les Widgets restent."
+call :REPONSE B "L'IA uniquement" "Conserve les widgets et les autres applis."
 echo.
-call :REPONSE C "Oui, ou je ne sais pas" "Tout reste en place."
+call :REPONSE C "Ne rien retirer" "En cas de doute, choisissez cette option."
 echo.
-echo   %STYLE_GRIS%A et B effacent les captures d'ecran deja prises par Recall.%COLOR_RESET%
+echo   %COLOR_YELLOW%Avec A ou B, les captures de Recall seront effacees.%COLOR_RESET%
 echo.
-echo   %STYLE_TOUCHE%[M]%COLOR_RESET% %COLOR_WHITE%Annuler%COLOR_RESET%
+echo   %STYLE_TOUCHE%[M]%COLOR_RESET% Annuler
 echo.
 call :AZCHOICE ABCM "Extras [A/B/C/M] : "
 set "AIO_REP=!errorlevel!"
-if !AIO_REP! GEQ 4 goto :MENU_PRINCIPAL
-if !AIO_REP! EQU 3 set "AIO_EXTRAS=C"
-if !AIO_REP! EQU 2 set "AIO_EXTRAS=B"
-if !AIO_REP! EQU 1 set "AIO_EXTRAS=A"
-call :SCREEN_HEADER " TOUT OPTIMISER  -  QUESTION 3 SUR 3"
-echo   %STYLE_BOLD%%COLOR_WHITE%Comment aimez-vous Windows ?%COLOR_RESET%
+if !AIO_REP! GEQ 4 goto :AIO_ANNULER
+for /f "tokens=%AIO_REP%" %%A in ("A B C") do set "AIO_EXTRAS=%%A"
+if defined AIO_EDITION goto :AIO_PRET
+
+:AIO_APPARENCE
+call :SCREEN_HEADER " TOUT OPTIMISER  /  3 SUR 3     AFFICHAGE"
+echo   %STYLE_BOLD%%COLOR_WHITE%Comment les fenetres doivent-elles s'ouvrir ?%COLOR_RESET%
 echo.
 set "AIO_CONSEIL=!AIO_ALLURE!"
+set "AIO_CONSEIL_TEXTE=votre choix actuel"
 if not defined AIO_ALLURE (
     set "AIO_CONSEIL_TEXTE=conseille pour ce PC"
     set "AIO_CONSEIL=A"
     if !RAM_GB! GTR 0 if !RAM_GB! LEQ 8 set "AIO_CONSEIL=B"
 )
-call :REPONSE A "Joli" "Fenetres animees et transparentes."
+call :REPONSE A "Avec animations" "Transitions et effets de transparence de Windows."
 echo.
-call :REPONSE B "Rapide" "Sans animations : tout s'ouvre d'un coup."
+call :REPONSE B "Sans animations" "Ouverture directe des fenetres, sans transparence."
 echo.
-echo   %STYLE_TOUCHE%[M]%COLOR_RESET% %COLOR_WHITE%Annuler%COLOR_RESET%
+echo   %STYLE_TOUCHE%[M]%COLOR_RESET% Annuler
 echo.
 call :AZCHOICE ABM "Apparence [A/B/M] : "
 set "AIO_REP=!errorlevel!"
-if !AIO_REP! GEQ 3 goto :MENU_PRINCIPAL
+if !AIO_REP! GEQ 3 goto :AIO_ANNULER
 if !AIO_REP! EQU 2 set "AIO_ALLURE=B"
 if !AIO_REP! EQU 1 set "AIO_ALLURE=A"
+if defined AIO_EDITION goto :AIO_PRET
 if not "!PROFIL_USAGE!!HW_VALORANT!"=="01" goto :AIO_PRET
-call :SCREEN_HEADER " TOUT OPTIMISER  -  VALORANT"
+:AIO_JEU
+call :SCREEN_HEADER " TOUT OPTIMISER  /  VALORANT"
 echo   %STYLE_BOLD%%COLOR_WHITE%Valorant est installe. Que faire de ses graphismes ?%COLOR_RESET%
 echo.
 set "AIO_CONSEIL=!AIO_VALORANT!"
 set "AIO_CONSEIL_TEXTE=votre choix actuel"
 call :REPONSE A "Garder mes reglages" "Rien ne change dans le jeu."
 echo.
-call :REPONSE B "Viser le maximum d'images par seconde" "Qualite minimale, plein ecran. Resolution conservee, ancien reglage sauvegarde."
+call :REPONSE B "Viser le maximum d'images par seconde" "Plein ecran, qualite minimale. Resolution gardee, profil sauvegarde."
 echo.
 echo   %STYLE_TOUCHE%[M]%COLOR_RESET% %COLOR_WHITE%Annuler%COLOR_RESET%
 echo.
 call :AZCHOICE ABM "Valorant [A/B/M] : "
 set "AIO_REP=!errorlevel!"
-if !AIO_REP! GEQ 3 goto :MENU_PRINCIPAL
+if !AIO_REP! GEQ 3 goto :AIO_ANNULER
 if !AIO_REP! EQU 2 set "AIO_VALORANT=B"
 if !AIO_REP! EQU 1 set "AIO_VALORANT=A"
 goto :AIO_PRET
+
+:AIO_LISTE_APPLIS
+if not defined HW_APPLIS (
+    echo       %STYLE_GRIS%Liste indisponible. Choisissez B ou C pour garder vos applis.%COLOR_RESET%
+    exit /b 0
+)
+echo       %STYLE_GRIS%Applis : !HW_APPLIS!%COLOR_RESET%
+if defined HW_APPLIS_SUITE echo                %STYLE_GRIS%!HW_APPLIS_SUITE!%COLOR_RESET%
+if defined HW_APPLIS_FIN echo                %STYLE_GRIS%!HW_APPLIS_FIN!%COLOR_RESET%
+exit /b 0
+
+:AIO_ANNULER
+endlocal
+goto :MENU_PRINCIPAL
 
 :DEMANDER_USAGE
 call :SCREEN_HEADER " %~1"
@@ -212,20 +237,20 @@ echo   %STYLE_BOLD%%COLOR_WHITE%A quoi sert surtout ce PC ?%COLOR_RESET%
 echo.
 set "AIO_CONSEIL=!HW_CONSEIL!"
 set "AIO_CONSEIL_TEXTE=conseille pour ce PC"
-if defined AIO_SAVED (
+if defined AIO_TOUCHES (
     set "AIO_CONSEIL_TEXTE=votre choix actuel"
     call :USAGE_LETTRE
 )
-call :REPONSE A "Jouer" "Toute la puissance. Plus de bruit, de chaleur et de consommation."
+call :REPONSE A "Jeux  /  Performance" "Priorite a la reactivite. Le PC peut chauffer et faire plus de bruit."
 echo.
-call :REPONSE B "Jouer, en restant econome" "Jeux reactifs, avec moins de bruit et de chaleur."
+call :REPONSE B "Jeux  /  Equilibre" "Reglages de jeu avec les economies d'energie de Windows."
 echo.
-call :REPONSE C "Internet, films, bureautique" "Silencieux et econome."
+call :REPONSE C "Internet, films et bureautique" "Mode equilibre pour limiter la consommation et le bruit."
 echo.
-call :REPONSE D "Montage video, 3D, creation" "Toute la puissance, sans les reglages propres aux jeux."
+call :REPONSE D "Montage video et creation 3D" "Mode performance sans les reglages propres aux jeux."
 echo.
-if not defined AIO_SAVED if defined HW_RAISON (
-    echo   %STYLE_GRIS%Conseil base sur ce PC : !HW_RAISON!.%COLOR_RESET%
+if not defined AIO_TOUCHES if defined HW_RAISON (
+    echo   %STYLE_GRIS%Detection : !HW_RAISON!.%COLOR_RESET%
     echo.
 )
 echo   %STYLE_TOUCHE%[M]%COLOR_RESET% %COLOR_WHITE%Annuler%COLOR_RESET%
@@ -246,17 +271,17 @@ exit /b 0
 
 :REPONSE
 set "REPONSE_NOTE="
-if "%~1"=="!AIO_CONSEIL!" set "REPONSE_NOTE=   %COLOR_GREEN%<-- !AIO_CONSEIL_TEXTE!"
+if "%~1"=="!AIO_CONSEIL!" set "REPONSE_NOTE=   %COLOR_GREEN%[!AIO_CONSEIL_TEXTE!]"
 echo   %STYLE_TOUCHE%[%~1]%COLOR_RESET% %STYLE_BOLD%%COLOR_WHITE%%~2%COLOR_RESET%!REPONSE_NOTE!%COLOR_RESET%
 echo       %STYLE_GRIS%%~3%COLOR_RESET%
 set "REPONSE_NOTE="
 exit /b 0
 
 :NOMMER_PROFIL
-set "AIO_USAGE_NAME=Jouer, toute la puissance"
-if "!PROFIL_USAGE!!PROFIL_POWER!"=="01" set "AIO_USAGE_NAME=Jouer, en restant econome"
-if "!PROFIL_USAGE!!PROFIL_POWER!"=="11" set "AIO_USAGE_NAME=Internet, films, bureautique"
-if "!PROFIL_USAGE!!PROFIL_POWER!"=="10" set "AIO_USAGE_NAME=Montage, 3D, creation"
+set "AIO_USAGE_NAME=Jeux / Performance"
+if "!PROFIL_USAGE!!PROFIL_POWER!"=="01" set "AIO_USAGE_NAME=Jeux / Equilibre"
+if "!PROFIL_USAGE!!PROFIL_POWER!"=="11" set "AIO_USAGE_NAME=Internet, films et bureautique"
+if "!PROFIL_USAGE!!PROFIL_POWER!"=="10" set "AIO_USAGE_NAME=Montage video et creation 3D"
 exit /b 0
 
 :BACKUP_SELF_BEFORE_EXECUTION
@@ -294,7 +319,7 @@ endlocal
 exit /b
 
 :DETECT_HARDWARE
-for %%V in (AIO_SAVED AIO_PREFS AIO_EXTRAS AIO_ALLURE AIO_VALORANT HW_CONSEIL HW_RAISON HW_APPLIS) do set "%%V="
+for %%V in (AIO_SAVED AIO_PREFS AIO_EXTRAS AIO_ALLURE AIO_VALORANT HW_CONSEIL HW_RAISON HW_APPLIS HW_APPLIS_SUITE HW_APPLIS_FIN AIO_TOUCHES) do set "%%V="
 set "HW_OS=Windows" & set "HW_GPU=Inconnu" & set "HW_RAM=0" & set "HAS_NVIDIA=0" & set "HW_VALORANT=0"
 set "PROFIL_USAGE=1"
 set "PROFIL_POWER=1"
@@ -317,6 +342,8 @@ if exist "%WINOPT_HW_FILE%" (
         if /i "%%a"=="LAPTOP" set "DETECTE_PORTABLE=%%b"
         if /i "%%a"=="RAISON" set "HW_RAISON=%%b"
         if /i "%%a"=="APPLIS" set "HW_APPLIS=%%b"
+        if /i "%%a"=="APPLIS2" set "HW_APPLIS_SUITE=%%b"
+        if /i "%%a"=="APPLIS3" set "HW_APPLIS_FIN=%%b"
         if /i "%%a"=="VALORANT" set "HW_VALORANT=%%b"
         if /i "%%a"=="CONSEIL" for %%s in (A B C D) do if "%%b"=="%%s" set "HW_CONSEIL=%%s"
         if /i "%%a"=="SAVED" for %%s in (00 01 10 11) do if "%%b"=="%%s" set "AIO_SAVED=%%s"
@@ -391,9 +418,9 @@ set "WINOPT_PS_ARG2="
 set "AIO_RUNTIME_LOG="
 echo.
 if "!AIO_ALERTES!"=="0" (
-    echo   %STYLE_BOLD%%COLOR_GREEN%C'est fini : votre PC est optimise.%COLOR_RESET%
+    echo   %STYLE_BOLD%%COLOR_GREEN%Optimisation terminee.%COLOR_RESET%
 ) else (
-    echo   %STYLE_BOLD%%COLOR_GREEN%C'est fini.%COLOR_RESET% %COLOR_WHITE%Le reste est en place, sauf :%COLOR_RESET%
+    echo   %STYLE_BOLD%%COLOR_YELLOW%Optimisation terminee avec des points a verifier%COLOR_RESET%
     type "!AIO_DIR!\alertes.txt"
     echo   %STYLE_GRIS%Details : !AIO_JOURNAL!%COLOR_RESET%
 )
@@ -406,7 +433,7 @@ if !errorlevel! EQU 0 (
     if defined AIO_PLACE if !AIO_PLACE! LSS 15360 echo   %COLOR_YELLOW%Disque presque plein : [A] puis [N] fait plus de place.%COLOR_RESET%
     set "AIO_PLACE="
 )
-echo   %STYLE_GRIS%Pour revenir en arriere : [V] Verifier mon PC, puis [A].%COLOR_RESET%
+if "!AIO_POINT_RC!"=="0" echo   %STYLE_GRIS%Retour arriere : [V] Verifier mon PC, puis [A].%COLOR_RESET%
 echo.
 rd /s /q "!AIO_DIR!" >nul 2>&1
 call :AZCHOICE ON "Dernier geste : redemarrer maintenant ? [O/N] : "
@@ -482,13 +509,13 @@ if defined AIO_PREFS (
     set "AIO_PREFS=!AIO_EXTRAS!!AIO_ALLURE!!AIO_VALORANT!"
 )
 call :SCREEN_HEADER " AUTRES OUTILS"
-echo   %STYLE_GRIS%Tout optimiser suffit d'habitude. Ici, une seule chose a la fois.%COLOR_RESET%
+echo   %STYLE_GRIS%Choisissez un outil pour agir sans relancer toute l'optimisation.%COLOR_RESET%
 echo.
 echo   %STYLE_BOLD%%COLOR_BLUE%Entretien%COLOR_RESET%
 echo    %STYLE_TOUCHE%[R]%COLOR_RESET% Creer un point de restauration    %STYLE_TOUCHE%[N]%COLOR_RESET% Nettoyer en profondeur
 echo    %STYLE_TOUCHE%[J]%COLOR_RESET% Installer Visual C++ et DirectX   %STYLE_TOUCHE%[S]%COLOR_RESET% Appliquer une seule partie
 echo.
-echo   %STYLE_BOLD%%COLOR_BLUE%Windows%COLOR_RESET%   %STYLE_GRIS%La lettre change l'etat affiche.%COLOR_RESET%
+echo   %STYLE_BOLD%%COLOR_BLUE%Windows%COLOR_RESET%   %STYLE_GRIS%Etat actuel a gauche du nom. Une lettre pour le changer.%COLOR_RESET%
 echo    %STYLE_TOUCHE%[P]%COLOR_RESET% !ETAT_ENERGIE! Energie                     %STYLE_TOUCHE%[C]%COLOR_RESET% !ETAT_COPILOT! Copilot
 echo    %STYLE_TOUCHE%[B]%COLOR_RESET% !ETAT_ANIMATIONS! Animations                  %STYLE_TOUCHE%[G]%COLOR_RESET% !ETAT_IANAV! IA d'Edge et de Chrome
 echo    %STYLE_TOUCHE%[D]%COLOR_RESET% !ETAT_DEFENDER! Antivirus Defender          %STYLE_TOUCHE%[L]%COLOR_RESET% !ETAT_RECALL! Recall
@@ -501,7 +528,9 @@ echo    %STYLE_TOUCHE%[O]%COLOR_RESET% Desinstaller OneDrive             %STYLE_
 echo.
 echo   %STYLE_BOLD%%COLOR_BLUE%Depannage et programmes externes%COLOR_RESET%
 echo    %STYLE_TOUCHE%[H]%COLOR_RESET% Reparer d'anciens reglages        %STYLE_TOUCHE%[X]%COLOR_RESET% Activer Windows ou Office (MAS)
-echo    %STYLE_TOUCHE%[T]%COLOR_RESET% WinUtil de Chris Titus            %STYLE_TOUCHE%[M]%COLOR_RESET% Retour
+echo    %STYLE_TOUCHE%[T]%COLOR_RESET% WinUtil de Chris Titus
+echo.
+echo   %STYLE_TOUCHE%[M]%COLOR_RESET% Retour au menu
 echo.
 call :AZCHOICE RNJSPBDUKCGLWFAOVEHXTM "Outils [une lettre] : "
 if !errorlevel! EQU 22 goto :MENU_PRINCIPAL
@@ -717,18 +746,22 @@ exit /b !errorlevel!
 
 :VERIFIER_PC
 call :SCREEN_HEADER " VERIFIER MON PC"
-echo   %STYLE_GRIS%Analyse en cours. Rien n'est modifie sans votre accord.%COLOR_RESET%
+echo   %STYLE_GRIS%Cette analyse ne modifie aucun reglage.%COLOR_RESET%
 echo.
 set "WINOPT_HISTORY_MODE=bilan"
 call :EXECUTER_HISTORIQUE
 set "VERIF_RC=!errorlevel!"
-if !VERIF_RC! LSS 100 set "VERIF_RC=101"
+if !VERIF_RC! LSS 100 goto :VERIF_INCOMPLETE
+if !VERIF_RC! GTR 163 goto :VERIF_INCOMPLETE
 set /a "VERIF_RC-=100"
 set /a "VERIF_RESTES=VERIF_RC&1"
 set /a "VERIF_ECARTS=(VERIF_RC>>1)&1"
 set /a "VERIF_USAGE=(VERIF_RC>>2)&1"
 set /a "VERIF_ENERGIE=(VERIF_RC>>3)&1"
 set /a "VERIF_JAMAIS=(VERIF_RC>>4)&1"
+set /a "VERIF_PARTIEL=(VERIF_RC>>5)&1"
+call :PS_CALL DISQUE_WINDOWS SHOW
+if !errorlevel! NEQ 0 echo   %COLOR_YELLOW%Pilote du disque Windows non identifie.%COLOR_RESET%
 set "VERIF_POINT="
 call :PS_CALL POINT_DATE
 if !errorlevel! EQU 0 set /p VERIF_POINT=<"!WINOPT_PS_DIR!\out.txt"
@@ -736,12 +769,12 @@ echo.
 if "!VERIF_RESTES!!VERIF_ECARTS!!VERIF_JAMAIS!"=="001" (
     echo   %STYLE_TOUCHE%[O]%COLOR_RESET% %STYLE_BOLD%%COLOR_GREEN%Tout optimiser%COLOR_RESET%   %COLOR_GREEN%^<-- conseille%COLOR_RESET%
 ) else if "!VERIF_RESTES!!VERIF_ECARTS!"=="00" (
-    echo   %STYLE_BOLD%%COLOR_GREEN%Tout va bien. Rien a corriger.%COLOR_RESET%
+    if "!VERIF_PARTIEL!"=="0" echo   %STYLE_BOLD%%COLOR_GREEN%Rien a corriger.%COLOR_RESET%
     echo.
 ) else (
     echo   %STYLE_TOUCHE%[C]%COLOR_RESET% %STYLE_BOLD%%COLOR_GREEN%Tout corriger%COLOR_RESET%   %COLOR_GREEN%^<-- conseille%COLOR_RESET%
 )
-if defined VERIF_POINT echo   %STYLE_TOUCHE%[A]%COLOR_RESET% %COLOR_WHITE%Revenir en arriere%COLOR_RESET%   %STYLE_GRIS%Windows comme au !VERIF_POINT!%COLOR_RESET%
+if defined VERIF_POINT echo   %STYLE_TOUCHE%[A]%COLOR_RESET% %COLOR_WHITE%Revenir en arriere%COLOR_RESET%   %STYLE_GRIS%Point du !VERIF_POINT!%COLOR_RESET%
 echo   %STYLE_TOUCHE%[D]%COLOR_RESET% %COLOR_WHITE%Voir les details ou choisir un par un%COLOR_RESET%
 echo   %STYLE_TOUCHE%[M]%COLOR_RESET% %COLOR_WHITE%Retour%COLOR_RESET%
 echo.
@@ -753,9 +786,16 @@ if !VERIF_CHOIX! EQU 3 goto :VERIFIER_DETAILS
 if !VERIF_CHOIX! EQU 2 goto :REVENIR_EN_ARRIERE
 if "!VERIF_RESTES!!VERIF_ECARTS!"=="00" goto :VERIFIER_PC
 if "!VERIF_ECARTS!"=="0" goto :VERIFIER_NETTOYER
+setlocal
 set "PROFIL_USAGE=!VERIF_USAGE!"
 set "PROFIL_POWER=!VERIF_ENERGIE!"
 goto :AIO_PRET
+
+:VERIF_INCOMPLETE
+echo   %COLOR_YELLOW%Verification interrompue. Aucun correctif applique.%COLOR_RESET%
+echo   Relancez le script pour reessayer.
+call :ATTENDRE
+goto :MENU_PRINCIPAL
 
 :VERIFIER_NETTOYER
 echo.
@@ -933,39 +973,61 @@ if not defined AIO_ALLURE set "AIO_ALLURE=A"
 if not defined AIO_VALORANT set "AIO_VALORANT=A"
 call :INIT_PROFILS
 call :NOMMER_PROFIL
-call :SCREEN_HEADER " TOUT OPTIMISER  -  TOUT EST PRET"
-echo   %STYLE_GRIS%Usage%COLOR_RESET%       %STYLE_BOLD%%COLOR_WHITE%!AIO_USAGE_NAME!%COLOR_RESET%
-set "AIO_LIGNE=Tout est garde"
-if "!AIO_EXTRAS!"=="B" set "AIO_LIGNE=IA retiree"
-if "!AIO_EXTRAS!"=="A" set "AIO_LIGNE=IA et Widgets retires"
-if "!AIO_EXTRAS!"=="A" if defined HW_APPLIS set "AIO_LIGNE=IA, Widgets et applis inutiles retires"
-echo   %STYLE_GRIS%Extras%COLOR_RESET%      %STYLE_BOLD%%COLOR_WHITE%!AIO_LIGNE!%COLOR_RESET%
-set "AIO_LIGNE=Joli, avec animations"
-if "!AIO_ALLURE!"=="B" set "AIO_LIGNE=Rapide, sans animations"
-echo   %STYLE_GRIS%Apparence%COLOR_RESET%   %STYLE_BOLD%%COLOR_WHITE%!AIO_LIGNE!%COLOR_RESET%
-if "!PROFIL_USAGE!!HW_VALORANT!!AIO_VALORANT!"=="01B" echo   %STYLE_GRIS%Valorant%COLOR_RESET%    %STYLE_BOLD%%COLOR_WHITE%Maximum d'images par seconde%COLOR_RESET%
-set "AIO_LIGNE="
+set "AIO_EDITION=1"
+call :SCREEN_HEADER " TOUT OPTIMISER  /  AVANT DE LANCER"
+echo   %STYLE_BOLD%%COLOR_WHITE%Vos choix%COLOR_RESET%    %STYLE_GRIS%Appuyez sur la lettre de la ligne pour la modifier.%COLOR_RESET%
 echo.
-echo   %STYLE_BOLD%%COLOR_BLUE%Le script s'occupe de tout%COLOR_RESET%
-echo     %COLOR_WHITE%1. Point de restauration, pour pouvoir revenir en arriere%COLOR_RESET%
-echo     %COLOR_WHITE%2. Nettoyage des anciens reglages et des fichiers temporaires%COLOR_RESET%
-echo     %COLOR_WHITE%3. Reglages de Windows, des pilotes et composants pour les jeux%COLOR_RESET%
-echo     %COLOR_WHITE%4. Verification, puis redemarrage si vous etes d'accord%COLOR_RESET%
+echo   %STYLE_TOUCHE%[U]%COLOR_RESET% Usage          %COLOR_WHITE%!AIO_USAGE_NAME!%COLOR_RESET%
+set "AIO_LIGNE=Rien a retirer"
+if "!AIO_EXTRAS!"=="B" set "AIO_LIGNE=Retirer l'IA de Windows, Edge et Chrome"
+if "!AIO_EXTRAS!"=="A" set "AIO_LIGNE=Retirer IA, widgets et applis ci-dessous si presentes"
+echo   %STYLE_TOUCHE%[I]%COLOR_RESET% IA et applis   %COLOR_WHITE%!AIO_LIGNE!%COLOR_RESET%
+if "!AIO_EXTRAS!"=="A" (
+    call :AIO_LISTE_APPLIS
+    echo       %STYLE_GRIS%Plus de notifications une fois Edge et Chrome fermes.%COLOR_RESET%
+)
+if not "!AIO_EXTRAS!"=="C" echo       %COLOR_YELLOW%Les captures de Recall seront effacees.%COLOR_RESET%
+set "AIO_LIGNE=Avec animations et transparence"
+if "!AIO_ALLURE!"=="B" set "AIO_LIGNE=Sans animations ni transparence"
+echo   %STYLE_TOUCHE%[F]%COLOR_RESET% Fenetres       %COLOR_WHITE%!AIO_LIGNE!%COLOR_RESET%
+set "AIO_TOUCHES=OUIFCM"
+if "!PROFIL_USAGE!!HW_VALORANT!"=="01" (
+    set "AIO_TOUCHES=OUIFCVM"
+    set "AIO_LIGNE=Conserver mes graphismes"
+    if "!AIO_VALORANT!"=="B" set "AIO_LIGNE=Qualite minimale, plein ecran"
+    echo   %STYLE_TOUCHE%[V]%COLOR_RESET% Valorant       %COLOR_WHITE%!AIO_LIGNE!%COLOR_RESET%
+)
 echo.
-echo   %STYLE_GRIS%Quelques minutes. Enregistrez votre travail : Internet peut se couper%COLOR_RESET%
-echo   %STYLE_GRIS%un instant. Vos documents et votre antivirus ne changent pas.%COLOR_RESET%
+echo   %STYLE_BOLD%%COLOR_BLUE%AU PROGRAMME%COLOR_RESET%
+echo   Point de restauration si possible, nettoyage des fichiers temporaires,
+echo   reglages de Windows et des pilotes, installation des composants.
+echo   %STYLE_GRIS%Vos documents sont conserves. Le script ne coupe pas l'antivirus.%COLOR_RESET%
+echo.
+echo   %COLOR_YELLOW%Enregistrez votre travail. Internet peut se couper un instant.%COLOR_RESET%
+echo   %STYLE_GRIS%Comptez quelques minutes. Vous choisirez quand redemarrer.%COLOR_RESET%
 reg query "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\SessionInfo" >nul 2>&1
 if !errorlevel! NEQ 0 (
     echo.
-    echo   %COLOR_YELLOW%Attention : les preferences du compte !USERNAME! changeront, pas les votres.%COLOR_RESET%
+    echo   %COLOR_YELLOW%Attention : le script applique les preferences au compte !USERNAME!.%COLOR_RESET%
     echo   %COLOR_YELLOW%Pour les votres, lancez le script depuis un compte administrateur.%COLOR_RESET%
 )
 echo.
-echo   %STYLE_TOUCHE%[O]%COLOR_RESET% %STYLE_BOLD%%COLOR_GREEN%Lancer%COLOR_RESET%      %STYLE_TOUCHE%[C]%COLOR_RESET% %COLOR_WHITE%Changer mes reponses%COLOR_RESET%      %STYLE_TOUCHE%[M]%COLOR_RESET% %COLOR_WHITE%Annuler%COLOR_RESET%
+echo   %STYLE_TOUCHE%[O]%COLOR_RESET% %STYLE_BOLD%%COLOR_GREEN%Lancer l'optimisation%COLOR_RESET%     %STYLE_TOUCHE%[C]%COLOR_RESET% Tout revoir     %STYLE_TOUCHE%[M]%COLOR_RESET% Annuler
 echo.
-call :AZCHOICE OCM "Pret [O/C/M] : "
-if !errorlevel! EQU 2 goto :AIO_QUESTIONS
-if !errorlevel! NEQ 1 goto :MENU_PRINCIPAL
+call :AZCHOICE !AIO_TOUCHES! "Pret [une lettre] : "
+set "AIO_REP=!errorlevel!"
+if !AIO_REP! EQU 2 goto :AIO_QUESTIONS
+if !AIO_REP! EQU 3 goto :AIO_EXTRAS_CHOIX
+if !AIO_REP! EQU 4 goto :AIO_APPARENCE
+if !AIO_REP! EQU 5 (
+    set "AIO_EDITION="
+    goto :AIO_QUESTIONS
+)
+if !AIO_REP! EQU 6 if "!AIO_TOUCHES!"=="OUIFCVM" goto :AIO_JEU
+if !AIO_REP! NEQ 1 goto :AIO_ANNULER
+if "!AIO_EXTRAS!"=="A" if not defined HW_APPLIS goto :AIO_EXTRAS_CHOIX
+endlocal & set "PROFIL_USAGE=%PROFIL_USAGE%" & set "PROFIL_POWER=%PROFIL_POWER%" & set "AIO_EXTRAS=%AIO_EXTRAS%" & set "AIO_ALLURE=%AIO_ALLURE%" & set "AIO_VALORANT=%AIO_VALORANT%"
+call :INIT_PROFILS
 
 set "AIO_MODE=1"
 set "DESACTIVER_ANIMATIONS=0"
@@ -981,18 +1043,6 @@ mkdir "!AIO_DIR!" >nul 2>&1
 call :SCREEN_HEADER " TOUT OPTIMISER  -  TRAVAIL EN COURS"
 echo   %COLOR_WHITE%Vous n'avez rien a faire. Laissez cette fenetre ouverte.%COLOR_RESET%
 echo.
-set "AIO_POWER_PRESELECTED=0"
-call :SELECT_TARGET_POWER_SCHEME !PROFIL_POWER!
-if !errorlevel! NEQ 0 (
-    echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Windows refuse le mode d'energie choisi. Rien n'a ete modifie.%COLOR_RESET%
-    set "AIO_MODE=0"
-    set "AIO_POWER_PRESELECTED="
-    call :ATTENDRE
-    goto :MENU_PRINCIPAL
-)
-set "AIO_POWER_PRESELECTED=1"
-call :INIT_PROFILS
-
 call :AIO_DEBUT "Point de restauration"
 set "AIO_POINT_ASYNC=0"
 call :PS_ASYNC POINT AIO_POINT
@@ -1003,10 +1053,26 @@ set "AIO_LIBERE=0"
 if "!AIO_CLEAN_RC!"=="0" set /p AIO_LIBERE=<"!WINOPT_PS_DIR!\out.txt"
 if "!AIO_POINT_ASYNC!"=="1" (call :PS_AWAIT POINT AIO_POINT) else (call :PS_CALL AIO_POINT)
 set "AIO_POINT_RC=!errorlevel!"
-if "!AIO_POINT_RC!"=="3" set "AIO_POINT_RC=0"
+if "!AIO_POINT_RC!"=="3" (
+    set "AIO_TITRE=Point de restauration conserve, moins de 24 h"
+    set "AIO_POINT_RC=0"
+)
 call :AIO_FIN !AIO_POINT_RC! "Windows n'a pas cree de point de restauration."
 call :AIO_DEBUT "Fichiers temporaires"
 call :AIO_FIN !AIO_CLEAN_RC! "Des fichiers temporaires n'ont pas pu etre effaces."
+
+set "AIO_POWER_PRESELECTED=0"
+call :SELECT_TARGET_POWER_SCHEME !PROFIL_POWER!
+if !errorlevel! NEQ 0 (
+    echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Mode d'energie refuse. Arret apres le nettoyage temporaire.%COLOR_RESET%
+    rd /s /q "!AIO_DIR!" >nul 2>&1
+    set "AIO_MODE=0"
+    set "AIO_POWER_PRESELECTED="
+    call :ATTENDRE
+    goto :MENU_PRINCIPAL
+)
+set "AIO_POWER_PRESELECTED=1"
+call :INIT_PROFILS
 
 call :AIO_DEBUT "Restes des anciennes versions"
 call :SUIVI_PROFIL pre >"!AIO_LOG!" 2>&1
@@ -1081,7 +1147,7 @@ call :AIO_FIN !AIO_POWER_RC! "Quelques reglages d'energie ont ete refuses."
 call :AIO_DEBUT "Vos preferences"
 call :AIO_PREFERENCES >"!AIO_LOG!" 2>&1
 call :AIO_FIN !errorlevel! "Certaines preferences n'ont pas ete acceptees par Windows."
-call :AIO_DEBUT "Verification finale"
+call :AIO_DEBUT "Enregistrement des reglages"
 if "!AIO_BG_JOBS!"=="1" (
     if "!AIO_NIC_ASYNC!"=="1" call :AIO_ATTENDRE_CARTE
     if "!AIO_HOSTS_ASYNC!"=="1" if defined WINOPT_PS_PIPE call :PS_AWAIT HOSTS_BLOCK
@@ -1097,7 +1163,6 @@ call :SUIVI_PROFIL save
 if !errorlevel! GEQ 100 (set "AIO_SAVE_RC=0") else (set "AIO_SAVE_RC=1")
 if "!AIO_SAVE_RC!"=="0" set "AIO_SAVED=!PROFIL_USAGE!!PROFIL_POWER!"
 call :AIO_FIN !AIO_SAVE_RC! "Vos reponses n'ont pas pu etre enregistrees."
-if "!AIO_EXTRAS!"=="A" set "HW_APPLIS="
 
 call :AFFICHER_RESUME_OPTIMISATION
 for %%V in (AIO_BG_JOBS AIO_POWER_PRESELECTED AIO_PRECLEAN_RC AIO_PRECLEAN_KO AIO_NETWORK_RC AIO_POWER_RC AIO_NIC_ASYNC AIO_TCP_ASYNC AIO_RECALL_ASYNC AIO_HOSTS_ASYNC AIO_TRIM_IN_PSHOST AIO_POINT_ASYNC AIO_POINT_RC AIO_CLEAN_RC AIO_LIBERE AIO_SAVE_RC AIO_DIR AIO_LOG AIO_TITRE AIO_ETAPE AIO_ALERTES DESACTIVER_IA DESACTIVER_ANIMATIONS) do set "%%V="
@@ -1212,32 +1277,32 @@ exit /b 0
 :MENU_PRINCIPAL
 set "AIO_MODE=0"
 call :SCREEN_HEADER " WINDOWS OPTIMIZER"
-echo   %STYLE_GRIS%!HW_OS!   !HW_RAM! Go de memoire%COLOR_RESET%
-echo   %STYLE_GRIS%!HW_GPU!%COLOR_RESET%
-if defined WINOPT_PS_PIPE if exist "!WINOPT_PS_DIR!\offline" set "HAS_INTERNET=0"
-if defined WINOPT_PS_PIPE if exist "!WINOPT_PS_DIR!\online" set "HAS_INTERNET=1"
-if "!HAS_INTERNET!"=="0" (
-    echo.
-    echo   %COLOR_YELLOW%Pas d'Internet : connectez-vous d'abord pour installer les composants.%COLOR_RESET%
-)
+echo   %STYLE_BOLD%%COLOR_WHITE%Que voulez-vous faire ?%COLOR_RESET%
 echo.
-echo.
-echo   %STYLE_TOUCHE%[O]%COLOR_RESET% %STYLE_BOLD%%COLOR_GREEN%TOUT OPTIMISER%COLOR_RESET%
-if defined AIO_PREFS (
-    echo       %STYLE_GRIS%Deux touches : vos reponses sont deja enregistrees.%COLOR_RESET%
-) else (
-    echo       %STYLE_GRIS%Trois questions simples, puis le script fait tout.%COLOR_RESET%
+echo   %STYLE_TOUCHE%[O]%COLOR_RESET% %STYLE_BOLD%%COLOR_GREEN%Tout optimiser%COLOR_RESET%
+if defined AIO_SAVED if defined AIO_PREFS (
+    echo       %STYLE_GRIS%Relisez vos choix avant de lancer. Vous pouvez encore les modifier.%COLOR_RESET%
+    goto :MENU_SUITE
 )
+echo       %STYLE_GRIS%Choisissez votre usage et vos preferences. Vous validerez ensuite.%COLOR_RESET%
+:MENU_SUITE
 echo.
 echo   %STYLE_TOUCHE%[V]%COLOR_RESET% %STYLE_BOLD%%COLOR_WHITE%Verifier mon PC%COLOR_RESET%
-echo       %STYLE_GRIS%Corriger ce qui a change, ou revenir en arriere.%COLOR_RESET%
+echo       %STYLE_GRIS%Voir ce qui a change, corriger ou revenir en arriere.%COLOR_RESET%
 echo.
-echo   %STYLE_TOUCHE%[A]%COLOR_RESET% %COLOR_WHITE%Autres outils%COLOR_RESET%
+echo   %STYLE_TOUCHE%[A]%COLOR_RESET% %STYLE_BOLD%%COLOR_WHITE%Autres outils%COLOR_RESET%
+echo       %STYLE_GRIS%Nettoyer, gerer les applis ou modifier un seul reglage.%COLOR_RESET%
 echo.
-echo   %STYLE_TOUCHE%[Q]%COLOR_RESET% %COLOR_WHITE%Quitter%COLOR_RESET%
+echo   %STYLE_TOUCHE%[Q]%COLOR_RESET% Quitter
 echo.
+echo   %COLOR_BLUE%VOTRE PC%COLOR_RESET%
+if "!HW_RAM!"=="0" (echo   !HW_OS:~0,74!) else echo   !HW_OS:~0,52!  /  !HW_RAM! Go de memoire
+echo   %STYLE_GRIS%!HW_GPU:~0,74!%COLOR_RESET%
+if defined WINOPT_PS_PIPE if exist "!WINOPT_PS_DIR!\offline" set "HAS_INTERNET=0"
+if defined WINOPT_PS_PIPE if exist "!WINOPT_PS_DIR!\online" set "HAS_INTERNET=1"
+if "!HAS_INTERNET!"=="0" echo   %COLOR_YELLOW%Hors ligne. Internet est necessaire pour les telechargements.%COLOR_RESET%
 echo.
-call :AZCHOICE OVAQ "Appuyez sur une lettre. Menu [O/V/A/Q] : "
+call :AZCHOICE OVAQ "Menu [O/V/A/Q] : "
 if !errorlevel! EQU 4 goto :END_SCRIPT
 if !errorlevel! EQU 3 goto :MENU_OUTILS
 if !errorlevel! EQU 2 goto :VERIFIER_PC
@@ -1747,18 +1812,7 @@ call :SHOW_TRIM_RESULT !errorlevel!
 :TRIM_DEFERRED
 
 REM  3.4 - Pile NVMe prise en charge par Windows
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Nettoyage des forcages NVMe experimentaux...%COLOR_RESET%
-call :REG_BLOCK RBLK_12 && goto :REG_DONE_RBLK_12
-REM WINOPT_REG_START RBLK_12
-reg delete "HKLM\SYSTEM\CurrentControlSet\Policies\Microsoft\FeatureManagement\Overrides" /v 1853569164 /f >nul 2>&1
-reg delete "HKLM\SYSTEM\CurrentControlSet\Policies\Microsoft\FeatureManagement\Overrides" /v 156965516 /f >nul 2>&1
-reg delete "HKLM\SYSTEM\CurrentControlSet\Policies\Microsoft\FeatureManagement\Overrides" /v 735209102 /f >nul 2>&1
-reg delete "HKLM\SYSTEM\CurrentControlSet\Policies\Microsoft\FeatureManagement\Overrides" /v 1176759950 /f >nul 2>&1
-reg delete "HKLM\SYSTEM\CurrentControlSet\Services\storport\Parameters" /v "IoRingEnabled" /f >nul 2>&1
-reg delete "HKLM\SYSTEM\CurrentControlSet\Services\stornvme\Parameters" /v "MaxOutstandingIORequests" /f >nul 2>&1
-REM WINOPT_REG_END RBLK_12
-:REG_DONE_RBLK_12
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Pile NVMe laissee au pilote pris en charge par Windows%COLOR_RESET%
+echo %COLOR_CYAN%[INFO]%COLOR_RESET% Pilote NVMe conserve. Consultez son etat dans Verifier mon PC.
 
 REM  3.5 - Defragmentation automatique geree par Windows (TRIM automatique)
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Activation de la maintenance automatique des disques...%COLOR_RESET%
@@ -6143,16 +6197,17 @@ exit /b 0
 ::HISTPS     try{$usage=[string]$k.GetValue('Usage');$power=[string]$k.GetValue('Energie');$date=$k.GetValue('Date');$zone=$k.GetValue('Script');$saved=@($k.GetValue('Valeurs'))}finally{$k.Dispose()}
 ::HISTPS     if($usage -notin '0','1' -or $power -notin '0','1' -or !$saved.Count){throw 'Profil enregistre illisible'}
 ::HISTPS     $bilan.Code+=4*[int]$usage+8*[int]$power
-::HISTPS     Write-Host ('  Derniere optimisation : '+$date+' - '+@('Jouer, toute la puissance','Jouer, en restant econome','Montage, 3D, creation','Internet, films, bureautique')[2*[int]$usage+[int]$power])
+::HISTPS     if(!$date){$date='date inconnue'}
+::HISTPS     Write-Host ('  Derniere optimisation : '+$date+' - '+@('Jeux / Performance','Jeux / Equilibre','Montage video et creation 3D','Internet, films et bureautique')[2*[int]$usage+[int]$power])
 ::HISTPS     $now=@{};foreach($e in Get-Follow){$now[$e]=$true}
-::HISTPS     $total=0;$diff=@()
+::HISTPS     $total=0;$illisibles=0;$diff=@()
 ::HISTPS     foreach($v in $saved){
 ::HISTPS         $p,$n,$avant=$v.Split('|',3)
 ::HISTPS         if(!$now.ContainsKey($p+'|'+$n)){
 ::HISTPS             if($p -notmatch '\\Class\\'){continue}
 ::HISTPS         }
+::HISTPS         try{$apres=Read-Follow ($p+'|'+$n)}catch{$illisibles++;continue}
 ::HISTPS         $total++
-::HISTPS         try{$apres=Read-Follow ($p+'|'+$n)}catch{continue}
 ::HISTPS         if($apres -cne $avant){$diff+=[pscustomobject]@{Nom=$n;Avant=$avant;Apres=$apres;Chemin=$p}}
 ::HISTPS     }
 ::HISTPS     if($diff.Count){
@@ -6160,7 +6215,11 @@ exit /b 0
 ::HISTPS         Write-Host ('  [VOIR] '+$diff.Count+' reglages sur '+$total+' ont change depuis.') -ForegroundColor Yellow
 ::HISTPS         if($mode -eq 'audit'){foreach($d in $diff){Write-Host ('   '+$d.Nom+' : '+$d.Avant+' -> '+$d.Apres+'  ('+$(if($d.Chemin -match '\\Services\\'){'service '}else{''})+($d.Chemin -split '\\')[-1]+')')}}
 ::HISTPS         Write-Host '         Souvent apres une mise a jour de Windows ou d''un pilote.' -ForegroundColor DarkGray
-::HISTPS     }else{Write-Host ('  [ OK ] '+$total+' reglages verifies, tous en place.') -ForegroundColor Green}
+::HISTPS     }elseif($total){Write-Host ('  [ OK ] '+$total+' reglages verifies, tous en place.') -ForegroundColor Green}
+::HISTPS     if(!$total -or $illisibles){
+::HISTPS         $bilan.Code+=32
+::HISTPS         Write-Host $(if(!$total){'  [VOIR] Aucun reglage comparable. Relancez Tout optimiser.'}else{'  [VOIR] Lecture impossible pour '+$illisibles+' reglage(s).'}) -ForegroundColor Yellow
+::HISTPS     }
 ::HISTPS     if($zone -cne (Get-ZoneHash)){Write-Host '  [INFO] Nouvelle version du script : relancez Tout optimiser pour en profiter.' -ForegroundColor Cyan}
 ::HISTPS }
 ::HISTPS if($mode -match '^amorce(\d+)$'){
@@ -7734,8 +7793,7 @@ exit /b 0
 ::PSHOST [void]$wd.BeginInvoke()
 ::PSHOST }
 ::PSHOST 
-::PSHOST $extras = [ordered]@{ 'Microsoft.BingNews' = 'Actualites'; 'Microsoft.MicrosoftSolitaireCollection' = 'Solitaire'; 'Microsoft.WindowsFeedbackHub' = 'Hub de commentaires'; 'Microsoft.Getstarted' = 'Astuces'; 'Microsoft.SkypeApp' = 'Skype'; 'Microsoft.OneConnect' = 'Forfaits mobiles'; 'Microsoft.MixedReality.Portal' = 'Realite mixte'; 'Microsoft.People' = 'Contacts'; 'king.com.' = 'Candy Crush'; 'Microsoft.Copilot' = 'Copilot' }
-::PSHOST 
+::PSHOST $extras = [ordered]@{ 'Microsoft.BingNews' = 'Actualites'; 'Microsoft.MicrosoftSolitaireCollection' = 'Solitaire'; 'Microsoft.WindowsFeedbackHub' = 'Hub de commentaires'; 'Microsoft.Getstarted' = 'Astuces'; 'Microsoft.SkypeApp' = 'Skype'; 'Microsoft.OneConnect' = 'Forfaits mobiles'; 'Microsoft.MixedReality.Portal' = 'Realite mixte'; 'Microsoft.People' = 'Contacts'; 'king.com.' = 'jeux King'; 'Microsoft.Copilot' = 'Copilot' }
 ::PSHOST function Invoke-DetectHardware([string]$targetPath) {
 ::PSHOST     $ErrorActionPreference = 'SilentlyContinue'
 ::PSHOST     $cv = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -EA SilentlyContinue
@@ -7802,12 +7860,9 @@ exit /b 0
 ::PSHOST     $res += 'CONSEIL:' + $advice
 ::PSHOST     $res += 'RAISON:' + ($why -replace '[^\w ,.-]', '')
 ::PSHOST     if (Test-Path -LiteralPath ($env:LOCALAPPDATA + '\VALORANT\Saved\Config')) { $res += 'VALORANT:1' }
-::PSHOST     $repo = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\Repository\Packages')
-::PSHOST     if ($repo) {
-::PSHOST         $have = $repo.GetSubKeyNames() -join '|'; $repo.Dispose()
-::PSHOST         $names = @(foreach ($k in $extras.Keys) { if ($k -ne 'Microsoft.Copilot' -and $have -match [regex]::Escape($k)) { $extras[$k] } })
-::PSHOST         if ($names.Count -gt 4) { $names = @($names[0..2]) + ('et ' + ($names.Count - 3) + ' autres') }
-::PSHOST         if ($names.Count) { $res += 'APPLIS:' + ($names -join ', ') }
+::PSHOST     $names = @(foreach ($k in $extras.Keys) { if ($k -ne 'Microsoft.Copilot') { $extras[$k] } })
+::PSHOST     for ($i = 0; $i -lt $names.Count; $i += 3) {
+::PSHOST         $res += @('APPLIS:', 'APPLIS2:', 'APPLIS3:')[$i / 3] + ($names[$i..($i+2)] -join ', ')
 ::PSHOST     }
 ::PSHOST     if ([string]$savedProfile.Choix -cmatch '^[ABC][AB][AB]$') {
 ::PSHOST         $choice = [string]$savedProfile.Choix
@@ -8062,7 +8117,6 @@ exit /b 0
 ::PSHOST         return 0
 ::PSHOST     } catch { return 1 }
 ::PSHOST }
-::PSHOST 
 ::PSHOST $sbResvStorage = {
 ::PSHOST     param($sh)
 ::PSHOST     [void]$sh.Dism.Wait()
@@ -8952,6 +9006,26 @@ exit /b 0
 ::PSHOST         }
 ::PSHOST         'AIO_POINT' { return (& $sbPoint $env:SystemDrive $true) }
 ::PSHOST         'RESTORE_POINT' { return (& $sbPoint $env:SystemDrive $false) }
+::PSHOST         'DISQUE_WINDOWS' {
+::PSHOST             try {
+::PSHOST                 $disk = @(Get-Partition -DriveLetter $env:SystemDrive[0] -ErrorAction Stop | Get-Disk -ErrorAction Stop)
+::PSHOST                 if ($disk.Count -ne 1 -or !$disk[0].BusType) { return 1 }
+::PSHOST                 $bus = [string]$disk[0].BusType
+::PSHOST                 $line = 'Disque Windows : ' + $bus
+::PSHOST                 if ($bus -eq 'NVMe') {
+::PSHOST                     $path = [string]$disk[0].Path
+::PSHOST                     if ($path -notmatch '^\\\\\?\\(.+)#\{[0-9a-f-]+\}$') { return 1 }
+::PSHOST                     $instance = $Matches[1].Replace('#','\')
+::PSHOST                     $device = @(Get-PnpDevice -PresentOnly -InstanceId $instance -ErrorAction Stop)
+::PSHOST                     if ($device.Count -ne 1 -or $device[0].Status -ne 'OK' -or !$device[0].Service) { return 1 }
+::PSHOST                     $line += if ($device[0].Service -eq 'nvmedisk') { ' natif actif (nvmedisk.sys)' }
+::PSHOST                              elseif ($device[0].Service -eq 'disk') { ' standard (disk.sys)' }
+::PSHOST                              else { ' - autre pilote : ' + $device[0].Service }
+::PSHOST                 }
+::PSHOST                 [IO.File]::WriteAllText($outFile, '  ' + $line + [Environment]::NewLine, [Console]::OutputEncoding)
+::PSHOST                 return 0
+::PSHOST             } catch { return 1 }
+::PSHOST         }
 ::PSHOST         'POINT_DATE' {
 ::PSHOST             $p = @(Get-ComputerRestorePoint -ErrorAction Stop | Where-Object { $_.Description -match '^(WindowsOptimizer|Optimizations)_' } | Sort-Object SequenceNumber)
 ::PSHOST             if (-not $p.Count) { return 1 }
