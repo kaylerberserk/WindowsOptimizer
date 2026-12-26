@@ -1143,7 +1143,7 @@ if "!APPLIQUER_SECURITE!"=="1" (
 )
 if "!DESACTIVER_DEFENDER!"=="1" (
     echo %COLOR_RED% [DESACTIVER]%COLOR_RESET% %COLOR_WHITE%Windows Defender%COLOR_RESET%
-    if "!PROFIL_POWER!"=="0" echo    En cas de refus, analyses Defender allegees.
+    if "!PROFIL_POWER!"=="0" echo    Si Windows bloque l'arret : analyses allegees.
 ) else (
     echo %COLOR_GREEN% [INCHANGE]%COLOR_RESET% %COLOR_WHITE%Windows Defender et SmartScreen%COLOR_RESET%
 )
