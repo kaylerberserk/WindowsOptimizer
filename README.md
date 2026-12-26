@@ -26,29 +26,30 @@ Le lanceur résout la révision publiée via l’API GitHub, télécharge le scr
 
 ### Tout optimiser — [O]
 
-Appuyez sur **[O]**, puis répondez avec une lettre. Une flèche verte montre la réponse conseillée pour votre PC.
+Appuyez sur **[O]**, puis répondez avec une lettre. Le conseil en vert tient compte de votre PC. Vous gardez la main sur chaque choix.
 
 | Question | Réponses |
 |---|---|
-| **À quoi sert surtout ce PC ?** | **[A]** Jouer · **[B]** Jouer, en restant économe · **[C]** Internet, films, bureautique · **[D]** Montage vidéo, 3D, création |
-| **Utilisez-vous l'IA et les Widgets de Windows ?** | **[A]** Non, tout retirer · **[B]** Retirer seulement l'IA · **[C]** Oui, ou je ne sais pas : rien n'est retiré |
-| **Comment aimez-vous Windows ?** | **[A]** Joli, avec animations · **[B]** Rapide, sans animations |
+| À quoi sert surtout ce PC ? | **[A]** Jeux en mode Performance · **[B]** Jeux en mode Équilibré · **[C]** Internet, films et bureautique · **[D]** Montage vidéo et création 3D |
+| Que voulez-vous retirer ? | **[A]** IA, widgets et applications indiquées · **[B]** IA uniquement · **[C]** Ne rien retirer |
+| Comment les fenêtres doivent-elles s’ouvrir ? | **[A]** Avec animations et transparence · **[B]** Sans ces effets |
 
-Une quatrième question apparaît si Valorant est installé et que vous jouez : garder vos graphismes, ou viser le maximum d'images par seconde.
+Si vous choisissez les jeux et que le script détecte une configuration Valorant, vous pouvez garder vos graphismes ou passer en plein écran avec la qualité minimale.
 
-Un écran récapitule, **[O]** lance. Ensuite, vous n'avez plus rien à faire. Le script :
+**Avant de lancer**, relisez le récapitulatif. Avec **A ou B à la question sur les applications**, les captures de Recall seront effacées définitivement. Si vous hésitez, choisissez **C**.
 
-1. crée un point de restauration, sauf s'il en a déjà créé un depuis moins de 24 heures ;
-2. efface les fichiers temporaires qui ne servent plus et les restes des anciennes versions du script ;
-3. règle Windows et les pilotes, et installe Visual C++ et DirectX s'ils manquent ;
-4. vérifie, enregistre vos réponses et propose de redémarrer.
+- Pour changer une seule réponse, tapez **[U]** pour l’usage, **[I]** pour l’IA et les applications, **[F]** pour les fenêtres ou **[V]** pour Valorant si la ligne apparaît.
+- **[C]** reprend toutes les questions. **[M]** annule vos modifications.
+- **[O]** lance l’optimisation. Enregistrez votre travail avant de confirmer. La connexion Internet peut être interrompue brièvement.
 
-La fois suivante, vos réponses sont reprises : **[O]**, puis **[O]**. **[C]** permet de les changer.
+Le script tente de créer un point de restauration ou reprend le sien s’il date de moins de 24 heures. Il nettoie les fichiers temporaires et les anciens réglages, configure Windows et les pilotes, puis installe les composants Visual C++ et DirectX manquants. Il enregistre vos réponses et propose de redémarrer.
+
+La fois suivante, **[O]** affiche directement vos choix enregistrés. Un deuxième **[O]** les applique.
 
 <details>
 <summary>D'où vient le conseil</summary>
 
-Le script regarde seulement si le PC est portable ou fixe, sa carte graphique, et si des plateformes de jeu (Steam, Epic Games, Riot, Battle.net, EA, Ubisoft, GOG, Roblox) ou des logiciels de création (Premiere, After Effects, DaVinci Resolve, Blender, 3ds Max) sont installés. Rien n'est envoyé. La raison du conseil est affichée sous les réponses.
+Le script regarde seulement si le PC est portable ou fixe, sa carte graphique, sa mémoire et si des plateformes de jeu (Steam, Epic Games, Riot, Battle.net, EA, Ubisoft, GOG, Roblox) ou des logiciels de création (Premiere, After Effects, DaVinci Resolve, Blender, 3ds Max) sont installés. Rien n'est envoyé. La raison du conseil est affichée sous les réponses.
 
 </details>
 
@@ -70,12 +71,14 @@ Il efface les fichiers temporaires de Windows et de votre compte qui datent d'av
 
 ### Vérifier mon PC — [V]
 
-Ouvrez cet écran quand vous voulez, par exemple après une mise à jour de Windows. L'analyse ne modifie rien.
+Après une mise à jour de Windows, ouvrez cet écran pour voir ce qui a changé. L’analyse ne modifie aucun réglage. Si des valeurs sont illisibles, le script le signale.
+
+La ligne **Disque Windows** indique le type de disque qui contient Windows. Sur un SSD NVMe, elle distingue le pilote natif actif (`nvmedisk.sys`) du pilote standard (`disk.sys`) quand Windows permet de les identifier. Le script conserve le pilote actuel et ne force pas de changement au démarrage.
 
 | Touche | Effet |
 |---|---|
 | **[C] Tout corriger** | Remet ce qui a changé depuis votre dernière optimisation et retire les restes d'anciennes versions du script. |
-| **[A] Revenir en arrière** | Remet Windows, les pilotes et les programmes à la date du dernier point créé par le script. Vos documents ne changent pas ; les programmes installés depuis sont retirés. Vous pouvez aussi choisir une autre date. |
+| **[A] Revenir en arrière** | Propose de revenir au dernier point de restauration disponible du script. Vérifiez le mode d’alimentation après la restauration. Vos documents ne changent pas ; les programmes installés depuis sont retirés. Vous pouvez aussi choisir une autre date. |
 | **[D] Détails** | Tout afficher, choisir un réglage à la fois avec un conseil, remettre d'anciennes préférences ou annuler la dernière correction. |
 
 <details>
@@ -108,8 +111,8 @@ Visual C++ est considéré présent à partir de 14.40 pour chaque architecture 
 
 | Réponse | Réglages | Énergie |
 |---|---|---|
-| **Jouer** | Jeu et latence : carte graphique, clavier, souris, réseau | Performance Max : plus de bruit, de chaleur et de consommation |
-| **Jouer, en restant économe** | Les mêmes | Éco : plan Équilibré et économies d'énergie |
+| **Jeux / Performance** | Jeu et latence : carte graphique, clavier, souris, réseau | Performance Max : plus de bruit, de chaleur et de consommation |
+| **Jeux / Équilibré** | Les mêmes | Éco : plan Équilibré et économies d'énergie |
 | **Internet, films, bureautique** | Quotidien : sans les réglages propres aux jeux | Éco |
 | **Montage vidéo, 3D, création** | Quotidien | Performance Max |
 
@@ -202,7 +205,7 @@ Le résultat dépend du matériel, des pilotes, des logiciels et de la charge. A
 <details>
 <summary><strong>Est-ce sans risque pour mon PC ?</strong></summary>
 
-Des incompatibilités sont possibles après des changements de services, de réseau ou de sécurité. Le script crée d'abord un point de restauration : **[V] → [A]** y revient. **[A] → [S]** applique une seule partie.
+Des incompatibilités sont possibles après des changements de services, de réseau ou de sécurité. Si un point de restauration est disponible, **[V] → [A]** permet d’y revenir. Vérifiez ensuite le mode d’alimentation, qui peut rester inchangé. **[A] → [S]** applique une seule partie.
 
 </details>
 
