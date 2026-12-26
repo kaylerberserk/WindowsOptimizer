@@ -273,13 +273,13 @@ echo %COLOR_CYAN%---------------------------------------------------------------
 echo %COLOR_WHITE%Utilisez-vous ce PC pour jouer ?%COLOR_RESET%
 echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
 echo.
-echo %COLOR_YELLOW%[1]%COLOR_RESET% %COLOR_GREEN%OUI - GAMING%COLOR_RESET% : Jeux, meme avec du travail au quotidien
-echo %COLOR_YELLOW%[2]%COLOR_RESET% %COLOR_CYAN%NON - NORMAL%COLOR_RESET% : Bureautique, multimedia ou creation sans jeu
+echo %COLOR_YELLOW%[1]%COLOR_RESET% %COLOR_GREEN%OUI - JEU%COLOR_RESET% : Jeux, meme avec du travail au quotidien
+echo %COLOR_YELLOW%[2]%COLOR_RESET% %COLOR_CYAN%NON - QUOTIDIEN%COLOR_RESET% : Bureautique, multimedia ou creation sans jeu
 echo %COLOR_YELLOW%[M]%COLOR_RESET% %COLOR_CYAN%Retour au menu precedent%COLOR_RESET%
 echo.
 echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Les reglages GPU, entrees et reseau suivent ce choix.%COLOR_RESET%
 echo.
-call :AZCHOICE 12M "%STYLE_BOLD%%COLOR_YELLOW%Choisissez votre usage [1=Gaming / 2=Normal / M=Retour] : %COLOR_RESET%"
+call :AZCHOICE 12M "%STYLE_BOLD%%COLOR_YELLOW%Choisissez votre usage [1=Jeu / 2=Quotidien / M=Retour] : %COLOR_RESET%"
 if !errorlevel! LSS 1 (
     set "PROFILE_PROMPT="
     exit /b 1
@@ -338,9 +338,9 @@ goto :CHOISIR_PROFILS_DONE
 call :INIT_PROFILS
 if /i not "!PROFILE_PROMPT!"=="POWER" if "!IS_GAMING_ECO!"=="1" (
     echo.
-    echo %COLOR_RED%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Combinaison GAMING + ECO selectionnee.%COLOR_RESET%
+    echo %COLOR_RED%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Combinaison JEU + ECO selectionnee.%COLOR_RESET%
     echo %COLOR_WHITE%    Les optimisations de latence restent actives et reduiront l'autonomie.%COLOR_RESET%
-    echo %COLOR_WHITE%    Si l'autonomie est prioritaire, preferez NORMAL + ECO.%COLOR_RESET%
+    echo %COLOR_WHITE%    Si l'autonomie est prioritaire, preferez QUOTIDIEN + ECO.%COLOR_RESET%
     echo.
     call :AZCHOICE ON "%STYLE_BOLD%%COLOR_YELLOW%Continuer quand meme ? [O/N] : %COLOR_RESET%"
     if !errorlevel! NEQ 1 (
@@ -554,8 +554,6 @@ goto :MENU_PRINCIPAL
 :MENU_GESTION_WINDOWS
 set "SKIP_PAUSE=0"
 call :SCREEN_HEADER " GESTION DES COMPOSANTS WINDOWS"
-echo %COLOR_WHITE%Securite, interface, applications et retour arriere.%COLOR_RESET%
-echo.
 echo %STYLE_BOLD%%COLOR_BLUE%--- SECURITE ---%COLOR_RESET%
 echo %COLOR_YELLOW%[1]%COLOR_RESET% %COLOR_GREEN%Gerer Windows Defender%COLOR_RESET%
 echo %COLOR_YELLOW%[2]%COLOR_RESET% %COLOR_GREEN%Gerer UAC, le controle du compte utilisateur%COLOR_RESET%
@@ -618,14 +616,12 @@ call :INSTALLER_VISUAL_REDIST
 goto :MENU_GESTION_WINDOWS
 
 :CONFIRMER_REGLAGES_AVANCES
-call :SCREEN_HEADER " REGLAGES AVANCES - CONSEQUENCES"
-echo Ces anciens profils changent des valeurs globales Windows et pilotes.
-echo Ils peuvent interrompre le reseau, modifier VRR/HDR et les entrees,
-echo reduire la compatibilite applicative et augmenter chauffe/consommation.
-echo Les reductions de securite sont des choix distincts, deconseilles.
-echo Aucun gain universel de latence, de FPS ou de memoire n'est etabli.
-echo Normal/Eco applique des defauts ; ce n'est pas un retour arriere complet.
-echo Pour des changements limites avec sauvegarde : [G] puis [P].
+call :SCREEN_HEADER " UNE SECTION SEULE"
+echo Vous allez appliquer une seule partie des reglages.
+echo [O] Tout optimiser, au menu principal, les applique toutes dans le bon ordre.
+echo.
+echo Internet peut se couper quelques instants. Gain de FPS non garanti.
+echo Le retour arriere est partiel : creez d'abord un point de restauration avec [R].
 echo.
 call :ASK_CONFIRM "Continuer avec les reglages avances ? [O=Continuer / N=Annuler] : "
 exit /b !errorlevel!
@@ -991,7 +987,7 @@ goto :TOUT_OPTIMISER_RECAPITULATIF
 :AIO_PROTECTIONS
 call :AIO_QUESTION_HEADER 1 "PROTECTIONS WINDOWS"
 if "!PROFIL_USAGE!"=="0" (
-    echo %COLOR_WHITE% Vous avez choisi GAMING pour privilegier les jeux et la reactivite.%COLOR_RESET%
+    echo %COLOR_WHITE% Vous avez choisi JEU pour privilegier les jeux et la reactivite.%COLOR_RESET%
     echo %COLOR_WHITE% Le script peut adapter les protections Windows a cet usage :%COLOR_RESET%
     echo %COLOR_WHITE% il active VBS et HVCI, utiles aux anti-cheats modernes, et reduit%COLOR_RESET%
     echo %COLOR_WHITE% les mitigations CPU et la protection des pilotes.%COLOR_RESET%
@@ -1002,7 +998,7 @@ if "!PROFIL_USAGE!"=="0" (
     echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
     echo %COLOR_GREEN% [O] APPLIQUER%COLOR_RESET%        - Adapter les protections Windows aux jeux
 ) else (
-    echo %COLOR_WHITE% Vous avez choisi NORMAL pour un usage quotidien et stable.%COLOR_RESET%
+    echo %COLOR_WHITE% Vous avez choisi QUOTIDIEN pour un usage quotidien et stable.%COLOR_RESET%
     echo %COLOR_WHITE% Le script peut appliquer sa base de protections Windows,%COLOR_RESET%
     echo %COLOR_WHITE% en conservant l'isolation memoire ^(HVCI^) et l'hyperviseur actuels,%COLOR_RESET%
     echo %COLOR_WHITE% et en reactivant le blocage des pilotes vulnerables.%COLOR_RESET%
@@ -1018,11 +1014,11 @@ if "!PROFIL_USAGE!"=="0" (
 ) else (
     echo %COLOR_GREEN% [N] NE PAS MODIFIER%COLOR_RESET% - Garder les reglages actuels
 )
-echo %COLOR_YELLOW% [M] ANNULER%COLOR_RESET%          - Retourner au menu principal
+echo %COLOR_YELLOW% [M] RETOUR%COLOR_RESET%          - Revenir aux options sans rien changer
 echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
 echo.
 call :COMMON_YES_NO "%STYLE_BOLD%%COLOR_YELLOW% Votre choix [O/N/M] : %COLOR_RESET%" APPLIQUER_SECURITE
-if !errorlevel! EQU 2 goto :MENU_PRINCIPAL
+if !errorlevel! EQU 2 goto :TOUT_OPTIMISER_QUESTIONS
 goto :TOUT_OPTIMISER_RECAPITULATIF
 
 :AIO_DEFENDER
@@ -1038,11 +1034,11 @@ echo.
 echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
 echo %COLOR_RED% [O] DESACTIVER%COLOR_RESET%        - Couper Defender et les protections associees
 echo %COLOR_GREEN% [N] NE PAS DESACTIVER%COLOR_RESET% - Laisser Defender tel quel %COLOR_GREEN%[RECOMMANDE]%COLOR_RESET%
-echo %COLOR_YELLOW% [M] ANNULER%COLOR_RESET%           - Retourner au menu principal
+echo %COLOR_YELLOW% [M] RETOUR%COLOR_RESET%           - Revenir aux options sans rien changer
 echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
 echo.
 call :COMMON_YES_NO "%STYLE_BOLD%%COLOR_YELLOW% Votre choix [O/N/M] : %COLOR_RESET%" DESACTIVER_DEFENDER
-if !errorlevel! EQU 2 goto :MENU_PRINCIPAL
+if !errorlevel! EQU 2 goto :TOUT_OPTIMISER_QUESTIONS
 goto :TOUT_OPTIMISER_RECAPITULATIF
 
 :AIO_ANIMATIONS
@@ -1056,11 +1052,11 @@ echo.
 echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
 echo %COLOR_CYAN% [O] DESACTIVER%COLOR_RESET%      - Retirer les animations et la transparence
 echo %COLOR_GREEN% [N] NE PAS MODIFIER%COLOR_RESET% - Garder les effets visuels actuels
-echo %COLOR_YELLOW% [M] ANNULER%COLOR_RESET%         - Retourner au menu principal
+echo %COLOR_YELLOW% [M] RETOUR%COLOR_RESET%         - Revenir aux options sans rien changer
 echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
 echo.
 call :COMMON_YES_NO "%STYLE_BOLD%%COLOR_YELLOW% Votre choix [O/N/M] : %COLOR_RESET%" DESACTIVER_ANIMATIONS
-if !errorlevel! EQU 2 goto :MENU_PRINCIPAL
+if !errorlevel! EQU 2 goto :TOUT_OPTIMISER_QUESTIONS
 goto :TOUT_OPTIMISER_RECAPITULATIF
 
 :AIO_IA
@@ -1077,19 +1073,19 @@ echo.
 echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
 echo %COLOR_CYAN% [O] DESACTIVER%COLOR_RESET%      - Bloquer Copilot, Widgets et Recall
 echo %COLOR_GREEN% [N] NE PAS MODIFIER%COLOR_RESET% - Garder ces fonctions telles quelles
-echo %COLOR_YELLOW% [M] ANNULER%COLOR_RESET%         - Retourner au menu principal
+echo %COLOR_YELLOW% [M] RETOUR%COLOR_RESET%         - Revenir aux options sans rien changer
 echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
 echo.
 call :COMMON_YES_NO "%STYLE_BOLD%%COLOR_YELLOW% Votre choix [O/N/M] : %COLOR_RESET%" DESACTIVER_IA
-if !errorlevel! EQU 2 goto :MENU_PRINCIPAL
+if !errorlevel! EQU 2 goto :TOUT_OPTIMISER_QUESTIONS
 goto :TOUT_OPTIMISER_RECAPITULATIF
 
 :AIO_IA_NAV
 call :AIO_QUESTION_HEADER 5 "IA DES NAVIGATEURS"
 echo %COLOR_WHITE% Edge et Chrome : Gemini, mode IA, aide a l'ecriture, themes IA.%COLOR_RESET%
 echo %COLOR_WHITE% Leurs modeles IA locaux ne sont plus telecharges ; Chrome efface le sien.%COLOR_RESET%
-call :COMMON_YES_NO "%STYLE_BOLD%%COLOR_YELLOW% IA des navigateurs [O=Couper / N=Conserver / M=Annuler] : %COLOR_RESET%" DESACTIVER_IA_NAV
-if !errorlevel! EQU 2 goto :MENU_PRINCIPAL
+call :COMMON_YES_NO "%STYLE_BOLD%%COLOR_YELLOW% IA des navigateurs [O=Couper / N=Conserver / M=Retour] : %COLOR_RESET%" DESACTIVER_IA_NAV
+if !errorlevel! EQU 2 goto :TOUT_OPTIMISER_QUESTIONS
 goto :TOUT_OPTIMISER_RECAPITULATIF
 
 :AIO_UAC
@@ -1105,11 +1101,11 @@ echo.
 echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
 echo %COLOR_RED% [O] DESACTIVER%COLOR_RESET%        - Supprimer les confirmations apres redemarrage
 echo %COLOR_GREEN% [N] NE PAS DESACTIVER%COLOR_RESET% - Laisser l'UAC tel quel %COLOR_GREEN%[RECOMMANDE]%COLOR_RESET%
-echo %COLOR_YELLOW% [M] ANNULER%COLOR_RESET%           - Retourner au menu principal
+echo %COLOR_YELLOW% [M] RETOUR%COLOR_RESET%           - Revenir aux options sans rien changer
 echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
 echo.
 call :COMMON_YES_NO "%STYLE_BOLD%%COLOR_YELLOW% Votre choix [O/N/M] : %COLOR_RESET%" DESACTIVER_UAC
-if !errorlevel! EQU 2 goto :MENU_PRINCIPAL
+if !errorlevel! EQU 2 goto :TOUT_OPTIMISER_QUESTIONS
 goto :TOUT_OPTIMISER_RECAPITULATIF
 
 :TOUT_OPTIMISER_RECAPITULATIF
@@ -1120,8 +1116,9 @@ if "!PROFIL_POWER!"=="0" echo    Plus de consommation et de chaleur possibles.
 if "!IS_GAMING_ECO!"=="1" echo    Jeu : les reglages de latence peuvent reduire l'autonomie.
 if "!PROFIL_USAGE!"=="0" echo    Jeu : VRR et Auto HDR modifies. Gain de FPS non garanti.
 echo.
-echo    Nettoyage des anciens reglages puis optimisation de Windows et des pilotes.
-echo    Coupure reseau possible. Retour arriere partiel. [V] puis [4] pour le nettoyage.
+echo    Nettoie les anciens reglages, puis optimise Windows et les pilotes.
+echo    Internet peut se couper quelques instants. Un redemarrage termine le travail.
+echo    Pour remettre les anciens reglages nettoyes : [V] puis [4].
 reg query "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\SessionInfo" >nul 2>&1
 if !errorlevel! NEQ 0 (
     echo %COLOR_YELLOW% [ATTENTION]%COLOR_RESET% %COLOR_WHITE%Le compte !USERNAME! n'est pas celui de la session ouverte.%COLOR_RESET%
@@ -1174,7 +1171,7 @@ echo.
 echo %COLOR_GREEN% [O] Lancer%COLOR_RESET%             [M] Annuler
 echo %COLOR_CYAN% [J] Jeu    [B] Quotidien    [E] Changer d'energie%COLOR_RESET%
 echo %COLOR_CYAN% [P] Personnaliser les options Windows%COLOR_RESET%
-echo    Changer de profil ou d'energie remet les options sur Conserver.
+echo    Changer de profil ou d'energie efface vos choix d'options.
 echo.
 call :AZCHOICE OPMJBE "%STYLE_BOLD%%COLOR_YELLOW% Votre choix [O/P/M/J/B/E] : %COLOR_RESET%"
 if !errorlevel! EQU 6 goto :AIO_ENERGIE
@@ -1375,9 +1372,9 @@ set "DESACTIVER_ANIMATIONS=0"
 set "DESACTIVER_IA=0"
 set "DESACTIVER_IA_NAV=0"
 set "DESACTIVER_UAC=0"
-set "AIO_USAGE_NAME=NORMAL"
+set "AIO_USAGE_NAME=QUOTIDIEN"
 set "AIO_POWER_NAME=ECO"
-if "!PROFIL_USAGE!"=="0" set "AIO_USAGE_NAME=GAMING"
+if "!PROFIL_USAGE!"=="0" set "AIO_USAGE_NAME=JEU"
 if "!PROFIL_POWER!"=="0" set "AIO_POWER_NAME=PERFORMANCE MAX"
 exit /b 0
 
@@ -1392,7 +1389,7 @@ exit /b 0
 :AIO_QUESTION_HEADER
 cls
 echo %COLOR_CYAN%===============================================================================%COLOR_RESET%
-echo %STYLE_BOLD%%COLOR_WHITE% TOUT OPTIMISER - QUESTION %~1 / 6%COLOR_RESET%
+echo %STYLE_BOLD%%COLOR_WHITE% TOUT OPTIMISER - OPTION %~1 / 6%COLOR_RESET%
 echo %COLOR_CYAN%===============================================================================%COLOR_RESET%
 echo.
 echo %STYLE_BOLD%%COLOR_CYAN% %~2%COLOR_RESET%
@@ -1401,7 +1398,6 @@ echo.
 exit /b 0
 
 :COMMON_YES_NO
-set "%~2=0"
 call :AZCHOICE ONM "%~1"
 set "COMMON_CHOICE=!errorlevel!"
 if "!COMMON_CHOICE!"=="3" (
@@ -1410,6 +1406,7 @@ if "!COMMON_CHOICE!"=="3" (
     exit /b 2
 )
 if "!COMMON_CHOICE!"=="2" (
+    set "%~2=0"
     set "COMMON_CHOICE="
     exit /b 0
 )
@@ -1523,9 +1520,9 @@ echo %COLOR_WHITE%  les services et le demarrage de Windows.%COLOR_RESET%
 echo.
 echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
 if "!PROFIL_USAGE!"=="0" (
-    echo %COLOR_WHITE%  Profil actif : %STYLE_BOLD%GAMING%COLOR_RESET%%COLOR_WHITE% : Reactivite maximale%COLOR_RESET%
+    echo %COLOR_WHITE%  Profil actif : %STYLE_BOLD%JEU%COLOR_RESET%%COLOR_WHITE% : Reactivite maximale%COLOR_RESET%
 ) else (
-    echo %COLOR_WHITE%  Profil actif : %STYLE_BOLD%NORMAL%COLOR_RESET%%COLOR_WHITE% : Usage quotidien, stabilite et confort%COLOR_RESET%
+    echo %COLOR_WHITE%  Profil actif : %STYLE_BOLD%QUOTIDIEN%COLOR_RESET%%COLOR_WHITE% : Usage quotidien, stabilite et confort%COLOR_RESET%
 )
 echo.
 
@@ -2100,9 +2097,9 @@ echo.
 echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
 
 if "!PROFIL_USAGE!"=="0" (
-    echo %COLOR_WHITE%  Profil actif : %STYLE_BOLD%GAMING%COLOR_RESET%%COLOR_WHITE% : Priorite a la latence et a la reactivite du GPU%COLOR_RESET%
+    echo %COLOR_WHITE%  Profil actif : %STYLE_BOLD%JEU%COLOR_RESET%%COLOR_WHITE% : Priorite a la latence et a la reactivite du GPU%COLOR_RESET%
 ) else (
-    echo %COLOR_WHITE%  Profil actif : %STYLE_BOLD%NORMAL%COLOR_RESET%%COLOR_WHITE% : Priorite a la stabilite et a la veille du GPU%COLOR_RESET%
+    echo %COLOR_WHITE%  Profil actif : %STYLE_BOLD%QUOTIDIEN%COLOR_RESET%%COLOR_WHITE% : Priorite a la stabilite et a la veille du GPU%COLOR_RESET%
 )
 echo.
 
@@ -2238,9 +2235,9 @@ if "!SKIP_PAUSE!"=="0" if "!DETECTE_PORTABLE!"=="1" (
 )
 
 if "!PROFIL_USAGE!"=="0" (
-    echo %COLOR_WHITE%  Profil actif : %STYLE_BOLD%GAMING%COLOR_RESET%%COLOR_WHITE% : connexion et carte reseau reglees pour la reactivite.%COLOR_RESET%
+    echo %COLOR_WHITE%  Profil actif : %STYLE_BOLD%JEU%COLOR_RESET%%COLOR_WHITE% : connexion et carte reseau reglees pour la reactivite.%COLOR_RESET%
 ) else (
-    echo %COLOR_WHITE%  Profil actif : %STYLE_BOLD%NORMAL%COLOR_RESET%%COLOR_WHITE% : connexion et stabilite preservees.%COLOR_RESET%
+    echo %COLOR_WHITE%  Profil actif : %STYLE_BOLD%QUOTIDIEN%COLOR_RESET%%COLOR_WHITE% : connexion et stabilite preservees.%COLOR_RESET%
 )
 if "!PROFIL_POWER!"=="0" (
     echo %COLOR_WHITE%  Energie active : %STYLE_BOLD%Performance max%COLOR_RESET%%COLOR_WHITE% : economies de la carte reduites.%COLOR_RESET%
@@ -2469,11 +2466,11 @@ if "!SKIP_PAUSE!"=="0" if "!DETECTE_PORTABLE!"=="1" if not "!IS_NORMAL_ECO_LAPTO
 )
 
 if "!PROFIL_USAGE!"=="0" (
-    echo %COLOR_WHITE%  Profil actif : %STYLE_BOLD%GAMING%COLOR_RESET%%COLOR_WHITE% : souris 1:1 sans acceleration.%COLOR_RESET%
+    echo %COLOR_WHITE%  Profil actif : %STYLE_BOLD%JEU%COLOR_RESET%%COLOR_WHITE% : souris 1:1 sans acceleration.%COLOR_RESET%
 ) else if "!IS_NORMAL_ECO_LAPTOP!"=="1" (
-    echo %COLOR_WHITE%  Profil actif : %STYLE_BOLD%NORMAL + ECO%COLOR_RESET%%COLOR_WHITE% : comportement pointeur Windows conserve.%COLOR_RESET%
+    echo %COLOR_WHITE%  Profil actif : %STYLE_BOLD%QUOTIDIEN + ECO%COLOR_RESET%%COLOR_WHITE% : comportement pointeur Windows conserve.%COLOR_RESET%
 ) else (
-    echo %COLOR_WHITE%  Profil actif : %STYLE_BOLD%NORMAL%COLOR_RESET%%COLOR_WHITE% : souris 1:1 sans acceleration.%COLOR_RESET%
+    echo %COLOR_WHITE%  Profil actif : %STYLE_BOLD%QUOTIDIEN%COLOR_RESET%%COLOR_WHITE% : souris 1:1 sans acceleration.%COLOR_RESET%
 )
 echo.
 
@@ -3285,7 +3282,7 @@ call :SCREEN_HEADER " GERER LES PROTECTIONS WINDOWS"
 echo %COLOR_YELLOW%[1]%COLOR_RESET% %COLOR_GREEN%DEFAUT WINDOWS%COLOR_RESET%
 echo %COLOR_WHITE%    Restaure le snapshot ou applique la base stock 25H2 mesuree.%COLOR_RESET%
 echo.
-echo %COLOR_YELLOW%[2]%COLOR_RESET% %COLOR_CYAN%GAMING%COLOR_RESET%  %COLOR_RED%AVANCE - PROTECTION REDUITE%COLOR_RESET%
+echo %COLOR_YELLOW%[2]%COLOR_RESET% %COLOR_CYAN%JEU%COLOR_RESET%  %COLOR_RED%AVANCE - PROTECTION REDUITE%COLOR_RESET%
 echo %COLOR_WHITE%    Reduit des mitigations CPU et la protection contre certains pilotes.%COLOR_RESET%
 echo %COLOR_WHITE%    Conserve les protections utiles aux anti-cheats modernes.%COLOR_RESET%
 echo.

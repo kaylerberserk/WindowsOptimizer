@@ -27,10 +27,10 @@ Le lanceur résout la révision publiée via l’API GitHub, télécharge le scr
 ### Premier parcours
 
 1. Créez un point de restauration avec **[R]**.
-2. Appuyez sur **[O] Tout optimiser** pour voir la proposition. Le script reprend l’usage et l’énergie enregistrés pour ce compte. Sans profil lisible, il propose **Normal + Éco**.
+2. Appuyez sur **[O] Tout optimiser** pour voir la proposition. Le script reprend l’usage et l’énergie enregistrés pour ce compte. Sans profil lisible, il propose **Quotidien + Éco**.
 3. Si la proposition convient, appuyez sur **[O]** pour lancer. **[M]** annule avant toute application.
 
-Vous jouez sur ce PC ? **[J]** propose Gaming avec Performance max sur fixe ou Éco sur portable. **[B]** revient au quotidien (Normal + Éco). **[E]** change uniquement l’énergie. Vous pouvez ajuster ces deux [axes](#usage-et-énergie--tout-optimiser) sans quitter l’écran.
+Vous jouez sur ce PC ? **[J]** choisit ce profil avec Performance max sur fixe ou Éco sur portable. **[B]** propose Quotidien + Éco. **[E]** change uniquement l’énergie. Vous pouvez ajuster ces deux [axes](#usage-et-énergie--tout-optimiser) sans quitter l’écran.
 
 **[P]** permet de choisir une option à la fois parmi six. Après chaque réponse, vous revenez au résumé. **[P] → [R]** efface toutes les demandes en attente. Par défaut, le script conserve ces choix. Les modifier se fait en dernier, car changer de profil ou d’énergie réinitialise ces options sur « Conserver ». Une désactivation demandée lors d’une utilisation précédente n’est jamais reconduite automatiquement.
 
@@ -118,23 +118,23 @@ Vérifiez l’usage et l’énergie proposés avant de lancer. Les sections **[1
 
 | Choix | Effet |
 |---|---|
-| **Gaming** | Réglages jeu et latence : carte graphique, clavier, souris, réseau. Convient aussi à un PC qui sert à jouer et à travailler. |
-| **Normal** | Annule les réglages propres à Gaming. |
+| **Jeu** | Réglages jeu et latence : carte graphique, clavier, souris, réseau. Convient aussi à un PC qui sert à jouer et à travailler. |
+| **Quotidien** | Annule les réglages propres à Jeu. |
 | **Eco** | Plan Équilibré et économies d'énergie. |
 | **Performance Max** | Performances maximales, au prix de plus de consommation et de chaleur. |
 
-**Normal + Eco** est la combinaison la plus prudente. Changer de profil annule seulement les réglages propres à l'ancien profil : Windows n'est pas remis à zéro.
+**Quotidien + Eco** est la combinaison la plus prudente. Changer de profil annule seulement les réglages propres à l'ancien profil : Windows n'est pas remis à zéro.
 
 ### Effets à connaître dans les profils
 
-- **Tous les profils** : moins de suggestions, d'historique (Explorateur, recherche) et de diagnostics Edge ; le son ne baisse plus pendant les appels. La recherche Windows reste disponible. Normal et Eco ne les rétablissent pas tous.
+- **Tous les profils** : moins de suggestions, d'historique (Explorateur, recherche) et de diagnostics Edge ; le son ne baisse plus pendant les appels. La recherche Windows reste disponible. Quotidien et Eco ne les rétablissent pas tous.
 - **Navigateurs** : l'accélération matérielle, QUIC et le DNS sécurisé automatique restent gérés nativement par Edge et Chrome (vous pouvez par exemple couper l'accélération graphique pour partager un flux protégé). Les réglages de préchargement, d'onglets en veille, d'économiseur d'énergie et d'arrière-plan (`[G] → [P]`) passent par le canal recommandé (`\Recommended`) : la valeur conseillée est proposée sans bloquer vos paramètres.
-- **Portable en Normal + Eco** : le journal de batterie et la page Alimentation et batterie des Paramètres restent fonctionnels. Aucun profil ne modifie l'hibernation ni le démarrage rapide.
-- **Normal + Eco** : le mode d'alimentation Windows est remis sur Équilibré (les surcharges « Performances maximales » sont retirées ; l'ancien mode est sauvegardé pour restauration via **[V] → [4]**), le Wi-Fi reste en économie d'énergie sur batterie (0 sur secteur, 2 sur batterie). Sur portable, le lissage TCP (pacing) est activé et la compression mémoire reste active même au-delà de 8 Go de RAM.
-- **Réseau, Performance Max** : économies d'énergie de la carte réseau réduites, selon ce que propose le pilote ; avec Gaming, regroupement des paquets (RSC, LSO) coupé en plus.
+- **Portable en Quotidien + Eco** : le journal de batterie et la page Alimentation et batterie des Paramètres restent fonctionnels. Aucun profil ne modifie l'hibernation ni le démarrage rapide.
+- **Quotidien + Eco** : le mode d'alimentation Windows est remis sur Équilibré (les surcharges « Performances maximales » sont retirées ; l'ancien mode est sauvegardé pour restauration via **[V] → [4]**), le Wi-Fi reste en économie d'énergie sur batterie (0 sur secteur, 2 sur batterie). Sur portable, le lissage TCP (pacing) est activé et la compression mémoire reste active même au-delà de 8 Go de RAM.
+- **Réseau, Performance Max** : économies d'énergie de la carte réseau réduites, selon ce que propose le pilote ; avec Jeu, regroupement des paquets (RSC, LSO) coupé en plus.
 - **Menu Réseau [5] et Tout optimiser** demandent la désactivation d’ECN pour TCP. Performance Max écarte le travail de la carte réseau du premier cœur du processeur, si le pilote l’accepte. Éco restaure les valeurs sauvegardées pour le délai de connexion TCP, le nombre de retransmissions, les algorithmes de congestion et la répartition RSS par carte. Sans sauvegarde, ces réglages restent en place.
-- **Gaming** demande la fréquence de rafraîchissement variable (VRR) pour les jeux et écrans compatibles. Tous les profils laissent Windows gérer les accusés de réception TCP, gardent les files d’attente de la souris et du clavier à la valeur de Windows et préservent la mise à l’échelle de l’affichage. Normal restaure les trois préférences DirectX sauvegardées par Gaming et conserve les autres options.
-- **Gaming et PC fixes** : compression mémoire coupée au-delà de 8 Go de RAM, activée jusqu'à 8 Go. **Portable en Normal + Eco** : compression mémoire conservée active même au-delà de 8 Go.
+- **Jeu** demande la fréquence de rafraîchissement variable (VRR) pour les jeux et écrans compatibles. Tous les profils laissent Windows gérer les accusés de réception TCP, gardent les files d’attente de la souris et du clavier à la valeur de Windows et préservent la mise à l’échelle de l’affichage. Quotidien restaure les trois préférences DirectX sauvegardées par Jeu et conserve les autres options.
+- **Jeu et PC fixes** : compression mémoire coupée au-delà de 8 Go de RAM, activée jusqu'à 8 Go. **Portable en Quotidien + Eco** : compression mémoire conservée active même au-delà de 8 Go.
 - **Performance Max** : économies d'énergie des disques coupées (Eco les rétablit).
 - Dans **Tout optimiser**, répondre **N** à la question sur Defender conserve ses réglages et ceux de SmartScreen, même en Performance Max. Si vous répondez **O** et que Windows bloque l’arrêt, Performance Max allège les analyses à la place : 5 % du processeur visés, priorité basse, sans analyse hebdomadaire, fichiers réseau et amovibles ignorés. **[G] → [9] → [3]** permet de restaurer les anciens réglages d’analyse sauvegardés.
 - Defender peut signaler les modifications du fichier **hosts**. Le script ne crée plus d’exclusion automatique. **[G] → [9] → [6]** permet de supprimer après confirmation toute exclusion de ce chemin exact, y compris une exclusion personnelle. **[G] → [9] → [7]** retire uniquement le bloc de télémétrie délimité par `# Telemetry Block Start` / `# Telemetry Block End`, en conservant vos autres entrées.
@@ -171,10 +171,10 @@ Ce mode est indépendant du profil d'énergie Performance Max. Pour un usage cou
 | Mode | Effet |
 |---|---|
 | **Défaut Windows** | Rétablit les réglages de sécurité capturés au premier changement, ou les valeurs par défaut si rien n'a été capturé. |
-| **Gaming** | Active VBS et l'intégrité de la mémoire (HVCI), mais réduit d'autres protections. |
+| **Jeu** | Active VBS et l'intégrité de la mémoire (HVCI), mais réduit d'autres protections. |
 | **Performance Max** | Désactive VBS, HVCI et d'autres protections. Déconseillé au quotidien. |
 
-Dans **Tout optimiser**, l'option Protections Windows applique Gaming pour l'usage Gaming, ou Défaut Windows pour l'usage Normal. Performance Max ne se choisit que dans le menu [8].
+Dans **Tout optimiser**, l'option Protections Windows applique Jeu pour l'usage Jeu, ou Défaut Windows pour l'usage Quotidien. Performance Max ne se choisit que dans le menu [8].
 
 - Certains jeux et anti-cheats exigent VBS/HVCI, TPM ou Secure Boot. Les règles d'entreprise peuvent aussi bloquer certains changements.
 - La protection LSA reste active (à partir de Windows 11 22H2). Si un ancien réglage l'a verrouillée dans l'UEFI, seule une procédure Microsoft depuis la récupération peut retirer ce verrou.
@@ -219,7 +219,7 @@ Des incompatibilités sont possibles après des changements de services, de rés
 <details>
 <summary><strong>Est-ce compatible avec Valorant, FACEIT et les autres anti-cheats ?</strong></summary>
 
-La compatibilité dépend du jeu et des exigences de son anti-cheat. Le mode de sécurité Gaming active VBS et l'intégrité de la mémoire ; Performance Max les désactive et peut empêcher certains jeux de démarrer. Aucun mode ne garantit la compatibilité avec tous les jeux.
+La compatibilité dépend du jeu et des exigences de son anti-cheat. Le mode de sécurité Jeu active VBS et l'intégrité de la mémoire ; Performance Max les désactive et peut empêcher certains jeux de démarrer. Aucun mode ne garantit la compatibilité avec tous les jeux.
 
 </details>
 
@@ -256,9 +256,9 @@ Il ne cible pas les dossiers Documents, Images ou Vidéos actuels, mais vide la 
 <details>
 <summary><strong>Quels outils se lancent automatiquement ?</strong></summary>
 
-- **Gaming + Performance Max** applique les réglages du profil NVIDIA sans remplacer les personnalisations détectées. Le mode faible latence vise **Ultra**. Si un autre choix personnel est détecté, le script conserve l’ensemble des réglages de latence. Il vérifie Ultra en relisant le profil global. Un jeu avec Reflex peut utiliser son propre réglage. Gaming + Éco laisse le profil en place. Normal demande le retour aux valeurs du pilote pour les réglages enregistrés par cette version et encore identiques.
+- **Jeu + Performance Max** applique les réglages du profil NVIDIA sans remplacer les personnalisations détectées. Le mode faible latence vise **Ultra**. Si un autre choix personnel est détecté, le script conserve l’ensemble des réglages de latence. Il vérifie Ultra en relisant le profil global. Un jeu avec Reflex peut utiliser son propre réglage. Jeu + Éco laisse le profil en place. Quotidien demande le retour aux valeurs du pilote pour les réglages enregistrés par cette version et encore identiques.
 - **Récupération NVIDIA**. Les versions antérieures ne conservaient pas la liste des modifications effectuées. Dans NVIDIA Profile Inspector, exportez vos profils avant de modifier le profil de base. Vérifiez notamment G-SYNC, VRR, rBAR, DLSS, la limite de fréquence et la mémoire CUDA. Rétablissez individuellement les valeurs du pilote que vous reconnaissez. Les 21 entrées retirées du fichier ne sont pas effacées automatiquement.
-- **Navigateurs**. L'accélération matérielle, QUIC et le DNS sécurisé ne sont plus forcés par stratégie obligatoire (leurs boutons restent modifiables sauf si une autre stratégie ou extension les contrôle). La section système suggère le préchargement Edge et Chrome via `\Recommended` en l’absence de stratégie. Sur un PC fixe, Normal + Performance Max suggère via `\Recommended` la désactivation des onglets en veille (Edge), de l'économiseur de mémoire (Chrome) et de l’économiseur d’énergie, tout en laissant chaque bouton modifiable dans les paramètres du navigateur. Les autres profils retirent ces valeurs recommandées si elles sont encore inchangées. **[G] → [P]** utilise aussi `\Recommended` pour limiter le démarrage rapide et l'arrière-plan sans griser les réglages.
+- **Navigateurs**. L'accélération matérielle, QUIC et le DNS sécurisé ne sont plus forcés par stratégie obligatoire (leurs boutons restent modifiables sauf si une autre stratégie ou extension les contrôle). La section système suggère le préchargement Edge et Chrome via `\Recommended` en l’absence de stratégie. Sur un PC fixe, Quotidien + Performance Max suggère via `\Recommended` la désactivation des onglets en veille (Edge), de l'économiseur de mémoire (Chrome) et de l’économiseur d’énergie, tout en laissant chaque bouton modifiable dans les paramètres du navigateur. Les autres profils retirent ces valeurs recommandées si elles sont encore inchangées. **[G] → [P]** utilise aussi `\Recommended` pour limiter le démarrage rapide et l'arrière-plan sans griser les réglages.
 - **Valorant** ne change qu'avec **[G] → [V]**, jeu fermé : tous les comptes Valorant du profil Windows élevé reçoivent plein écran, qualité minimale et VSync/HDR coupés. Résolution et clés non ciblées sont conservées. La restauration remplace les fichiers entiers par leur première sauvegarde `.winopt-backup`, écrasant les modifications ultérieures.
 - **Performance Max** mesure et lance SetTimerResolution immédiatement, même avec « Tout optimiser ». Le test balaie jusqu’à 51 valeurs de 0,500 à 0,550 ms par pas de 0,001 ms, affine la recherche autour du seuil où les réveils tardifs diminuent et vérifie le résultat. Un PC dont le minimum matériel est plus élevé est testé à ce minimum, jusqu’à 1,000 ms.
 - **Si un autre programme limite le test ou si les résultats fluctuent**, une valeur mesurée reste active. Le calibrage reprend automatiquement à la prochaine connexion, aussi après « Tout optimiser » ou un changement qui nécessite un redémarrage. Un résultat confirmé remplace le calibrage au démarrage par un lancement direct. En cas d’erreur technique, le script conserve la dernière mesure valide et signale tout échec de lancement. Ce test ne mesure ni les FPS ni la latence en jeu.
@@ -272,7 +272,7 @@ Il ne cible pas les dossiers Documents, Images ou Vidéos actuels, mais vide la 
 <details>
 <summary><strong>Puis-je revenir en arrière ?</strong></summary>
 
-**[G] → [9] → [1]** restaure les préférences sauvegardées par **[G] → [P]**. Normal/Eco et Défaut Windows ne restaurent que leurs réglages pris en charge. Aucun parcours ne remet tout Windows à zéro ; les fichiers supprimés et données perdues lors d'une désinstallation exigent une sauvegarde.
+**[G] → [9] → [1]** restaure les préférences sauvegardées par **[G] → [P]**. Quotidien/Eco et Défaut Windows ne restaurent que leurs réglages pris en charge. Aucun parcours ne remet tout Windows à zéro ; les fichiers supprimés et données perdues lors d'une désinstallation exigent une sauvegarde.
 
 Pour le menu « Devenir Propriétaire », une capture ancienne ou altérée dont la provenance ne peut pas être vérifiée est conservée, mais bloque tout nouvel ajout et toute restauration automatique de ce menu. Défaut Windows peut reprendre le nettoyage interrompu d’une restauration déjà vérifiée.
 
