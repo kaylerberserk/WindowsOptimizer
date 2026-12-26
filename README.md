@@ -174,7 +174,7 @@ Ce que **Tout optimiser** ne fait pas sans vous le demander. Le résultat tient 
 
 | Touche | Outil | Effet |
 |---|---|---|
-| **[N]** | Nettoyer en profondeur | Vide aussi les caches, les journaux et la corbeille. S'il existe, `Windows.old` fait l'objet d'une question avant de commencer. |
+| **[N]** | Nettoyer en profondeur | Vide aussi les caches, les journaux et la corbeille. Garde les petits rapports d'écran bleu des 30 derniers jours, utiles en cas de panne. S'il existe, `Windows.old` fait l'objet d'une question avant de commencer. |
 | **[A]** | Désinstaller des applis | Copilot, Clipchamp, Teams, Outlook, Solitaire, Actualités, ou un lot pour tous les comptes. |
 | **[O]** | OneDrive | Le désinstalle. Le dossier local est supprimé, sauf si Bureau, Documents ou Images y sont rangés. |
 | **[E]** | Microsoft Edge | Le désinstalle en gardant WebView2. Certaines fonctions de Windows peuvent être affectées. |
