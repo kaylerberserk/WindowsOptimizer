@@ -149,7 +149,7 @@ Vérifiez l’usage et l’énergie proposés avant de lancer. Les sections **[1
 | **[A]** | Outils et réglages avancés | Affiche le matériel, les sections manuelles et les outils ci-dessous. |
 | **[Q]** | Quitter | Ferme le script. |
 
-Si le préchargement reste grisé dans Edge, consultez `edge://policy` puis vos extensions. La section Système retire les anciens verrous d’arrière-plan si la sauvegarde de ce compte confirme leur absence initiale et si leur valeur n’a pas changé.
+Si le préchargement reste grisé dans Edge, consultez `edge://policy` puis vos extensions. **Tout optimiser** retire une fois les anciens verrous Edge et Chrome laissés par les versions précédentes ; **[V] → [4]** annule ce retrait. Un choix fait dans **[G] → [P]** est conservé.
 
 ### Outils et raccourcis
 
