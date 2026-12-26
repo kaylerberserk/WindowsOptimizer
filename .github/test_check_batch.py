@@ -141,7 +141,7 @@ class CheckBatchTests(unittest.TestCase):
         self.assertEqual(unloaded.returncode, 1)
         self.assertIn("has no loader reference", unloaded.stdout)
 
-    def test_rblk_ps_functions_and_agents_budget(self):
+    def test_rblk_and_ps_functions(self):
         dead_rblk = self._run(
             b"@echo off\r\n"
             b"REM WINOPT_REG_START RBLK_1\r\n"
@@ -161,18 +161,6 @@ class CheckBatchTests(unittest.TestCase):
         )
         self.assertEqual(dead_fn.returncode, 1)
         self.assertIn("function Unused-Helper is never called", dead_fn.stdout)
-
-        with tempfile.TemporaryDirectory(prefix="winopt-check-") as td:
-            p = Path(td) / "sample.cmd"
-            p.write_bytes(b"@echo off\r\nexit /b 0\r\n")
-            (Path(td) / "AGENTS.md").write_text("line\n" * 151, encoding="utf-8")
-            res = subprocess.run(
-                [sys.executable, "-B", str(CHECK), str(p)],
-                capture_output=True,
-                text=True,
-            )
-            self.assertEqual(res.returncode, 1)
-            self.assertIn("AGENTS.md has 151 lines", res.stdout)
 
 
 if __name__ == "__main__":

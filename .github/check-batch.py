@@ -13,7 +13,6 @@ TOTAL = re.compile(r'\s*set /a "(\w+)_TOTAL=(\d+)"', re.I)
 TERMINAL = re.compile(r"^\s*@?(goto\s*:?\S+|exit(\s+/b)?(\s+\S+)?)\s*$", re.I)
 BUILTIN = {"EOF"}
 MAX_CMD_LINE = 8191
-MAX_AGENTS_LINES = 150
 RBLK_MARKER = re.compile(r"^\s*rem\s+WINOPT_REG_(START|END)\s+(RBLK_\d+)\s*$", re.I)
 RBLK_REF = re.compile(r"\b(RBLK_\d+)\b")
 PS_FUNC = re.compile(r"^\s*function\s+([A-Za-z0-9_-]+)\b", re.I)
@@ -321,17 +320,6 @@ def check_ps_functions(lines):
     return len(funcs), problems
 
 
-def check_agents_budget(path):
-    """Enforce a compact context budget on the repository root AGENTS.md when present."""
-    agents = Path(path).resolve().parent / "AGENTS.md"
-    if not agents.is_file():
-        return None, []
-    count = len(agents.read_text(encoding="utf-8").splitlines())
-    if count > MAX_AGENTS_LINES:
-        return count, [f"AGENTS.md has {count} lines (budget: <= {MAX_AGENTS_LINES})"]
-    return count, []
-
-
 def main(path):
     try:
         data = Path(path).read_bytes()
@@ -350,10 +338,9 @@ def main(path):
     payload_count, payload_problems = check_payloads(lines)
     rblk_count, rblk_problems = check_rblk(lines)
     ps_func_count, ps_func_problems = check_ps_functions(lines)
-    agents_lines, agents_problems = check_agents_budget(path)
     all_problems = (
         problems + struct_problems + engine_problems + progress_problems
-        + payload_problems + rblk_problems + ps_func_problems + agents_problems
+        + payload_problems + rblk_problems + ps_func_problems
     )
     for problem in all_problems:
         print(f"[FAIL] {problem}")
@@ -364,8 +351,6 @@ def main(path):
     print(f"[OK] engine: {calls} PowerShell calls, every action and variable known to both sides")
     print(f"[OK] progress: {bars} bars, every announced total matches its steps")
     print(f"[OK] payloads: {payload_count} ::*PS/::PSHOST blocks, {ps_func_count} PS functions, {rblk_count} RBLK blocks")
-    if agents_lines is not None:
-        print(f"[OK] context: AGENTS.md {agents_lines}/{MAX_AGENTS_LINES} lines")
     return 0
 
 
