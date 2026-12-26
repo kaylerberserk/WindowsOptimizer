@@ -1840,10 +1840,6 @@ for %%B in ("Microsoft\Edge" "Google\Chrome") do (
     reg query "HKCU\Software\Policies\%%~B" /v DnsOverHttpsTemplates 2>nul | findstr /i /r /c:"REG_SZ  *https://cloudflare-dns\.com/dns-query$" >nul 2>&1
     if !errorlevel! EQU 0 reg delete "HKCU\Software\Policies\%%~B" /v DnsOverHttpsTemplates /f >nul 2>&1
 )
-if exist "!WINOPT_BACKUP_DIR!\recommended-*.json" (
-    call :SAFE_SETTINGS migrate
-    if errorlevel 1 echo %COLOR_YELLOW%[AVERTISSEMENT] Anciennes preferences des navigateurs non verifiees.%COLOR_RESET%
-)
 call :SET_BROWSER_POLICIES setup
 if !errorlevel! EQU 0 (
     echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Optimisation des navigateurs demandee.%COLOR_RESET%
@@ -5883,20 +5879,28 @@ exit /b 0
 ::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Services\iphlpsvc\config|Enable6to4|3|absent'
 ::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Services\iphlpsvc\config|IsatapState|3|absent'
 ::HISTPS 'R|MP\Defender|ScanAvgCPULoadFactor+EnableLowCpuPriority+ScanScheduleDay|5/True/8|50/False/0'
-::HISTPS 'P|HKCU\Software\Policies\Microsoft\Edge|BackgroundModeEnabled|1|absent'
-::HISTPS 'P|HKCU\Software\Policies\Microsoft\Edge|StartupBoostEnabled|1|absent'
-::HISTPS 'P|HKCU\Software\Policies\Microsoft\Edge|NewTabPagePrerenderEnabled|1|absent'
+::HISTPS 'P|HKCU\Software\Policies\Microsoft\Edge|BackgroundModeEnabled|0,1|absent'
+::HISTPS 'P|HKCU\Software\Policies\Microsoft\Edge|StartupBoostEnabled|0,1|absent'
+::HISTPS 'P|HKCU\Software\Policies\Microsoft\Edge|NewTabPagePrerenderEnabled|0,1|absent'
 ::HISTPS 'P|HKCU\Software\Policies\Microsoft\Edge|EfficiencyModeEnabled|0|absent'
-::HISTPS 'P|HKCU\Software\Policies\Microsoft\Edge|SleepingTabsEnabled|0|absent'
-::HISTPS 'P|HKCU\Software\Policies\Google\Chrome|BackgroundModeEnabled|1|absent'
+::HISTPS 'P|HKCU\Software\Policies\Microsoft\Edge|SleepingTabsEnabled|0,1|absent'
+::HISTPS 'P|HKCU\Software\Policies\Google\Chrome|BackgroundModeEnabled|0,1|absent'
 ::HISTPS 'R|HKCU\Software\Policies\Microsoft\Edge|HardwareAccelerationModeEnabled|1|absent'
 ::HISTPS 'R|HKCU\Software\Policies\Google\Chrome|HardwareAccelerationModeEnabled|1|absent'
 ::HISTPS 'R|HKCU\Software\Policies\Microsoft\Edge|QuicAllowed|1|absent'
 ::HISTPS 'R|HKCU\Software\Policies\Google\Chrome|QuicAllowed|1|absent'
 ::HISTPS 'R|HKCU\Software\Policies\Microsoft\Edge|DnsOverHttpsMode|automatic|absent'
 ::HISTPS 'R|HKCU\Software\Policies\Google\Chrome|DnsOverHttpsMode|automatic|absent'
-::HISTPS 'R|HKCU\Software\Policies\Microsoft\Edge|NetworkPredictionOptions|0|absent'
+::HISTPS 'R|HKCU\Software\Policies\Microsoft\Edge|NetworkPredictionOptions|0,2|absent'
 ::HISTPS 'R|HKCU\Software\Policies\Google\Chrome|NetworkPredictionOptions|0|absent'
+::HISTPS 'P|HKLM\SOFTWARE\Policies\Microsoft\Edge|EdgeShoppingAssistantEnabled|0|absent'
+::HISTPS 'P|HKLM\SOFTWARE\Policies\Microsoft\Edge|ShowMicrosoftRewards|0|absent'
+::HISTPS 'P|HKLM\SOFTWARE\Policies\Microsoft\Edge|NewTabPageContentEnabled|0|absent'
+::HISTPS 'P|HKLM\SOFTWARE\Policies\Microsoft\Edge|ShowRecommendationsEnabled|0|absent'
+::HISTPS 'P|HKLM\SOFTWARE\Policies\Microsoft\Edge|SpotlightExperiencesAndRecommendationsEnabled|0|absent'
+::HISTPS 'P|HKLM\SOFTWARE\Policies\Microsoft\Edge|ShowAcrobatSubscriptionButton|0|absent'
+::HISTPS 'R|HKLM\SOFTWARE\Microsoft\EdgeUpdate|DoNotUpdateToEdgeWithChromium|1|absent'
+::HISTPS 'R|HKLM\SOFTWARE\Policies\Microsoft\MicrosoftEdge\Main|PreventFirstRunPage|1|absent'
 ::HISTPS 'R|HKLM\SOFTWARE\Policies\Microsoft\Edge|SleepingTabsEnabled|0|absent'
 ::HISTPS 'R|HKLM\SOFTWARE\Policies\Microsoft\Edge|EfficiencyModeEnabled|0|absent'
 ::HISTPS 'R|HKLM\SOFTWARE\Policies\Microsoft\Edge|BatterySaverModeAvailability|0|absent'
@@ -6598,6 +6602,8 @@ exit /b 0
 ::HISTPS     if($name -eq 'UserPreferencesMask'){return $env:DESACTIVER_ANIMATIONS -eq '1' -or (Get-State 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\VisualEffects' 'VisualFXSetting') -eq '2' -or (Get-State 'HKCU\Control Panel\Desktop\WindowMetrics' 'MinAnimate') -eq '0'}
 ::HISTPS     if($name -in 'ConsentPromptBehaviorAdmin','PromptOnSecureDesktop'){return $env:DESACTIVER_UAC -eq '1' -or (Get-State 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' 'EnableLUA') -eq '0'}
 ::HISTPS     if($name -like 'ScanAvg*'){return (Get-State 'HKLM\SOFTWARE\WindowsOptimizer\DefenderPerf' 'Captured') -eq '1'}
+::HISTPS     if($name -in 'ShowRecommendationsEnabled','SpotlightExperiencesAndRecommendationsEnabled','ShowAcrobatSubscriptionButton'){return [bool](Get-ChildItem -Path (Join-Path $env:WINOPT_BACKUP_DIR 'recommended-*.json') -ErrorAction SilentlyContinue | Select-String -SimpleMatch $name -Quiet)}
+::HISTPS     if($name -in 'DoNotUpdateToEdgeWithChromium','PreventFirstRunPage'){return -not [IO.File]::Exists((Join-Path ${env:ProgramFiles(x86)} 'Microsoft\Edge\Application\msedge.exe'))}
 ::HISTPS     if($name -eq 'HiberbootEnabled'){return (Get-State 'HKLM\SYSTEM\CurrentControlSet\Control\Power' 'HibernateEnabled') -eq '0'}
 ::HISTPS     return $false
 ::HISTPS }
@@ -7149,14 +7155,13 @@ exit /b 0
 ::SAFEPS $defs=@{}
 ::SAFEPS foreach($line in $rows){$x=$line.Split('|');$id=$x[1]+'\'+$x[2]+'\'+$x[3];$defs[$id]=@{Group=$x[0];Hive=$x[1];Path=$x[2];Name=$x[3];Target=$x[4]}}
 ::SAFEPS $action=$env:WINOPT_SAFE_ACTION
-::SAFEPS if($action-notin @('apply','restore','edge','migrate')){throw 'Action invalide'}
+::SAFEPS if($action-notin @('apply','restore','edge')){throw 'Action invalide'}
 ::SAFEPS $sid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 ::SAFEPS $machine=(Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Cryptography' -Name MachineGuid).MachineGuid
 ::SAFEPS $dir=$env:WINOPT_BACKUP_DIR
 ::SAFEPS if(-not$dir){throw 'Dossier de sauvegarde absent'}
 ::SAFEPS [void][IO.Directory]::CreateDirectory($dir)
 ::SAFEPS $file=Join-Path $dir ('recommended-'+$sid+'.json')
-::SAFEPS if($action-eq'migrate'-and !(Test-Path -LiteralPath $file)){exit 0}
 ::SAFEPS $lock=$null
 ::SAFEPS $tmp=$null
 ::SAFEPS try {
@@ -7205,9 +7210,6 @@ exit /b 0
 ::SAFEPS         if($edition-match'Enterprise|Education'){$minimum=0}
 ::SAFEPS         $work=@($targets|ForEach-Object{$d=$defs[$_];$v=$d.Target;if($v-eq'minimum'){$v=$minimum;$old=Read-Value $d;if($old.Present-and$old.Value-eq 0){$v=0}};[pscustomobject]@{Id=$_;Present=$true;Value=[int]$v}})
 ::SAFEPS         Write-Host ('[INFO] Diagnostics : niveau minimal demande pour '+$edition+' ; pas une garantie de zero collecte.')
-::SAFEPS     } elseif($action-eq'migrate'){
-::SAFEPS         $work=@($records|Where-Object{$defs[$_.Id].Group-eq'legacyBackground'-and !$_.Present})
-::SAFEPS         if(!$work.Count){exit 0}
 ::SAFEPS     } elseif($action-eq'edge'){
 ::SAFEPS         $work=@($records|Where-Object{$defs[$_.Id].Group-eq'legacyEdge'})
 ::SAFEPS         if(!$work.Count){Write-Host '[IGNORE] Aucun ancien choix Edge sauvegarde';exit 0}
@@ -7217,7 +7219,6 @@ exit /b 0
 ::SAFEPS         $d=$defs[$r.Id];$k=$null
 ::SAFEPS         try {
 ::SAFEPS             $before=Read-Value $d
-::SAFEPS             if($action-eq'migrate'-and (!$before.Present-or $before.Value-ne [int]$d.Target)){continue}
 ::SAFEPS             if($d.Group-eq'legacyEdge'-and(!$before.Present-or$before.Value-ne 0)){Write-Host ('[IGNORE] Choix actuel conserve : '+$d.Name);continue}
 ::SAFEPS             $same=$before.Present-eq$r.Present-and(-not$r.Present-or$before.Value-eq[int]$r.Value)
 ::SAFEPS             if(-not$same){

@@ -249,7 +249,7 @@
 
 ## Sources
 
-- [Edge NetworkPredictionOptions](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies/networkpredictionoptions) (2026-12-26). A mandatory policy overrides the user setting. The system section removes legacy background policies only when the original account and machine receipt shows absence and the current DWORD still matches the old target. An extension can independently [disable prefetching](https://github.com/gorhill/uBlock/wiki/Dashboard%3A-Settings).
+- [Edge NetworkPredictionOptions](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies/networkpredictionoptions) (2026-12-26). A mandatory policy overrides the user setting. Old versions also wrote it, and the other background and Edge suggestion policies, as mandatory values: the historical catalogue removes them once, with an undo, unless the preferences receipt shows that the user chose them (`Test-Own`). On 2026-12-26 a VM seeded with 259 historical values ended *Tout optimiser* with only the values this version writes, those of class `D` and those kept on purpose (display scale, Storage Sense defaults, boot trace). An extension can independently [disable prefetching](https://github.com/gorhill/uBlock/wiki/Dashboard%3A-Settings).
 
 - [BCDEdit /deletevalue](https://learn.microsoft.com/en-us/windows-hardware/drivers/devtest/bcdedit--deletevalue) (2026-12-21). Removing a boot option can involve BitLocker or Secure Boot. The historical diagnostic leaves boot entries intact.
 
