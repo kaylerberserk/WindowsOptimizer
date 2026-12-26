@@ -2728,15 +2728,19 @@ if exist "%STR_EXE%" (
     set "STR_BCD_CHANGED=0"
     if "!WINOPT_DTICK_SET!"=="1" if not "!WINOPT_DTICK_WAS_ON!"=="1" set "STR_BCD_CHANGED=1"
     if "!WINOPT_GTR_SET!"=="1" if not "!WINOPT_GTR_WAS_ON!"=="1" set "STR_BCD_CHANGED=1"
-    if "!STR_BCD_CHANGED!"=="1" (
+    echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Mesure automatique de la resolution timer...%COLOR_RESET%
+    call :CALIBRATE_TIMER_RESOLUTION
+    if "!STR_BCD_CHANGED!"=="1" set "STR_DEFER_TIMER=1"
+    if "!AIO_BG_JOBS!"=="1" set "STR_DEFER_TIMER=1"
+    if "!STR_CAL_DELTA!"=="LOCKED" (
         set "STR_DEFER_TIMER=1"
-    ) else if "!AIO_BG_JOBS!"=="1" (
-        set "STR_DEFER_TIMER=1"
-    ) else (
-        echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Calibrage automatique de la resolution timer...%COLOR_RESET%
-        call :CALIBRATE_TIMER_RESOLUTION
-        if "!STR_RES!"=="0" set "STR_DEFER_TIMER=1"
+        echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Timer contraint par un autre programme. Mesure limitee aux valeurs disponibles.%COLOR_RESET%
     )
+    if "!STR_CAL_DELTA!"=="RETRY" (
+        set "STR_DEFER_TIMER=1"
+        echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Mesure bruitee. Resolution mesuree provisoire activee apres le test.%COLOR_RESET%
+    )
+    if "!STR_CAL_DELTA!"=="ERROR" set "STR_DEFER_TIMER=1"
     if "!STR_DEFER_TIMER!"=="1" (
         call :RUN_STR_TIMER_PS install
         if errorlevel 1 (
@@ -3057,7 +3061,10 @@ exit /b 0
 :CLEAR_STR_CALIBRATION
 setlocal DisableDelayedExpansion
 reg delete "HKCU\Software\Microsoft\Windows\CurrentVersion\RunOnce" /v "WindowsOptimizer_TimerCalibrate" /f >nul 2>&1
-if /i "%~1"=="keep" exit /b 0
+if /i "%~1"=="keep" (
+    if exist "%LOCALAPPDATA%\WindowsOptimizer\timer_calibrate.ps1" del /f /q "%LOCALAPPDATA%\WindowsOptimizer\timer_calibrate.ps1" >nul 2>&1
+    exit /b 0
+)
 for %%F in (timer_calibrate.ps1 timer_startup.ps1 timer_resolution.txt timer_calibrate.log) do if exist "%LOCALAPPDATA%\WindowsOptimizer\%%F" del /f /q "%LOCALAPPDATA%\WindowsOptimizer\%%F" >nul 2>&1
 endlocal & exit /b 0
 
@@ -5516,13 +5523,11 @@ if "!STR_LNK_ERR!!STR_TIMER_ERROR!"=="00" (
     set "STR_TIMER_ERROR=1"
     echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Raccourci de demarrage non cree.%COLOR_RESET%
 )
-if "!STR_START_RC!"=="8" (
-    echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%En attente d'une premiere mesure fiable. Windows gere le timer.%COLOR_RESET%
-) else if "!STR_RUN_ERR!"=="0" (
-    if "!STR_DEFER_TIMER!"=="1" (
-        echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Derniere mesure valide reutilisee en attendant le calibrage.%COLOR_RESET%
+if "!STR_RUN_ERR!"=="0" (
+    if "!STR_CAL_DELTA!"=="ERROR" (
+        echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Mesure indisponible. Derniere mesure valide reutilisee.%COLOR_RESET%
     ) else (
-        echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Lancement de SetTimerResolution demande avec une resolution de !STR_RES!.%COLOR_RESET%
+        echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Resolution mesuree demandee : !STR_RES!.%COLOR_RESET%
     )
     if not "!STR_ALIVE_ERR!"=="0" (
         set "STR_TIMER_ERROR=1"
@@ -6748,7 +6753,7 @@ exit /b 0
 ::HISTPS     }
 ::HISTPS     if($perf -and !$hasLnk){$notes+='Performance Max sans raccourci du timer : relancez la section [7] Energie.'}
 ::HISTPS     if(!$perf -and $hasLnk){$notes+='Raccourci du timer hors Performance Max : relancez la section [7] Energie.'}
-::HISTPS     if($perf -and $shortcut -and $shortcut.Arguments -like '*timer_startup.ps1*'){$notes+='Calibrage du timer en attente a la prochaine connexion.'}
+::HISTPS     if($perf -and $shortcut -and $shortcut.Arguments -like '*timer_startup.ps1*'){$notes+='Nouvelle mesure du timer prevue a la prochaine connexion.'}
 ::HISTPS     elseif($perf -and $hasLnk -and !(Get-Process SetTimerResolution -ErrorAction SilentlyContinue)){$notes+='SetTimerResolution ne tourne pas : verifiez le raccourci de demarrage.'}
 ::HISTPS     $net=Get-Item -LiteralPath 'HKLM:\SOFTWARE\WindowsOptimizer\NetworkState' -ErrorAction SilentlyContinue
 ::HISTPS     if($net -and $net.ValueCount -and !$perf){$notes+='Sauvegarde reseau en attente hors Performance Max : relancez Eco pour restaurer TCP et RSS.'}
@@ -7572,8 +7577,8 @@ exit /b 0
 ::TIMERPS   $rc=0
 ::TIMERPS   $resolution=$env:STR_RES
 ::TIMERPS   if($env:STR_DEFER_TIMER -eq '1'){
-::TIMERPS     $resolution=Read-Measurement
-::TIMERPS     if(!$resolution){exit 8}
+::TIMERPS     if(!$resolution -or $resolution -eq '0'){$resolution=Read-Measurement}
+::TIMERPS     if(!$resolution){exit 2}
 ::TIMERPS   }else{
 ::TIMERPS     try{Set-TimerShortcut $env:STR_EXE ('--resolution '+$env:STR_RES+' --no-console')}catch{$rc=1}
 ::TIMERPS   }
@@ -7606,7 +7611,7 @@ exit /b 0
 ::TIMERPS   [DllImport("ntdll.dll")] static extern int NtSetTimerResolution(uint desR, bool setR, out uint curR);
 ::TIMERPS   class Row {
 ::TIMERPS     public int Res, Late, Count;
-::TIMERPS     public double Sum, Squares;
+::TIMERPS     public double Sum, Squares, Cost;
 ::TIMERPS   }
 ::TIMERPS   static uint Query(out uint maxR) {
 ::TIMERPS     uint minR, curR;
@@ -7626,19 +7631,44 @@ exit /b 0
 ::TIMERPS         double ms = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
 ::TIMERPS         row.Count++;
 ::TIMERPS         row.Sum += ms - 1.0;
+::TIMERPS         row.Cost += Math.Min(1.0, Math.Max(0.0, ms - 1.0));
 ::TIMERPS         row.Squares += (ms - 1.0) * (ms - 1.0);
 ::TIMERPS         if (ms > limit) row.Late++;
 ::TIMERPS       }
-::TIMERPS       return true;
+::TIMERPS       return Math.Abs((int)Query(out maxR) - row.Res) <= 5;
 ::TIMERPS     } finally {
 ::TIMERPS       uint released;
 ::TIMERPS       NtSetTimerResolution((uint)row.Res, false, out released);
 ::TIMERPS     }
 ::TIMERPS   }
-::TIMERPS   static Row GetRow(Dictionary<int, Row> map, int r) {
-::TIMERPS     Row row;
-::TIMERPS     if (!map.TryGetValue(r, out row)) { row = new Row { Res = r }; map[r] = row; }
-::TIMERPS     return row;
+::TIMERPS   static bool Sweep(Row[] rows, int rounds, int samples, Random rng) {
+::TIMERPS     Row[] order = (Row[])rows.Clone();
+::TIMERPS     for (int n = 0; n < rounds; n++) {
+::TIMERPS       for (int i = order.Length - 1; i > 0; i--) {
+::TIMERPS         int j = rng.Next(i + 1);
+::TIMERPS         Row tmp = order[i]; order[i] = order[j]; order[j] = tmp;
+::TIMERPS       }
+::TIMERPS       foreach (Row row in order) if (!Measure(row, samples)) return false;
+::TIMERPS     }
+::TIMERPS     return true;
+::TIMERPS   }
+::TIMERPS   static double Plateau(Row[] rows, out double limit) {
+::TIMERPS     double late = 0, count = 0;
+::TIMERPS     foreach (Row r in rows) if (r.Res >= 5350) { late += r.Late; count += r.Count; }
+::TIMERPS     double rate = late / count;
+::TIMERPS     limit = rate + Math.Max(0.05, 2 * Math.Sqrt(rate * (1 - rate) / count));
+::TIMERPS     return rate;
+::TIMERPS   }
+::TIMERPS   static string Result(Row row) {
+::TIMERPS     double mean = row.Sum / row.Count;
+::TIMERPS     return string.Format(CultureInfo.InvariantCulture, "{0};{1:F3};{2:F3}", row.Res, mean, Math.Sqrt(Math.Max(0, row.Squares / row.Count - mean * mean)));
+::TIMERPS   }
+::TIMERPS   static string Constrained() {
+::TIMERPS     uint maxR;
+::TIMERPS     int actual = (int)Query(out maxR);
+::TIMERPS     if (actual < maxR || actual < 5000 || actual > 10000) return "0;ERROR;0";
+::TIMERPS     Row row = new Row { Res = actual };
+::TIMERPS     return Measure(row, 32) ? actual + ";LOCKED;0" : "0;ERROR;0";
 ::TIMERPS   }
 ::TIMERPS   static int Reach(Row[] rows, double limit) {
 ::TIMERPS     double[] late = new double[rows.Length], count = new double[rows.Length];
@@ -7662,56 +7692,38 @@ exit /b 0
 ::TIMERPS       int low = Math.Max(5000, (((int)maxR + 9) / 10) * 10);
 ::TIMERPS       if (low >= 5500) {
 ::TIMERPS         Row single = new Row { Res = low };
-::TIMERPS         if (!Measure(single, 50)) return "0;LOCKED;0";
-::TIMERPS         double m0 = single.Sum / single.Count;
-::TIMERPS         return string.Format(CultureInfo.InvariantCulture, "{0};{1:F3};{2:F3}", single.Res, m0, Math.Sqrt(Math.Max(0, single.Squares / single.Count - m0 * m0)));
+::TIMERPS         return Measure(single, 50) ? Result(single) : Constrained();
 ::TIMERPS       }
-::TIMERPS       if (curR <= 5500) return "0;LOCKED;0";
-::TIMERPS       Dictionary<int, Row> map = new Dictionary<int, Row>();
-::TIMERPS       int bLate = 0, bCount = 0;
-::TIMERPS       foreach (int a in new int[] { 5400, 5450, 5500 }) {
-::TIMERPS         if (a < low) continue;
-::TIMERPS         Row ar = GetRow(map, a);
-::TIMERPS         if (!Measure(ar, 25)) return "0;LOCKED;0";
-::TIMERPS         bLate += ar.Late;
-::TIMERPS         bCount += ar.Count;
+::TIMERPS       if (curR <= low) return Constrained();
+::TIMERPS       int high = Math.Min(5500, (int)curR / 10 * 10);
+::TIMERPS       Row[] grid = new Row[1 + (high - low) / 10];
+::TIMERPS       for (int i = 0; i < grid.Length; i++) grid[i] = new Row { Res = low + i * 10 };
+::TIMERPS       if (!Sweep(grid, 1, 10, rng)) return Constrained();
+::TIMERPS       double limit = 0;
+::TIMERPS       if (high >= 5350) Plateau(grid, out limit);
+::TIMERPS       int edge = high < 5350 ? 0 : Reach(grid, limit);
+::TIMERPS       List<Row> focus = new List<Row>();
+::TIMERPS       for (int i = 0; i < grid.Length; i++) {
+::TIMERPS         int r = grid[i].Res;
+::TIMERPS         if (Math.Abs(i - edge) <= 3 || i == edge + 8 || r >= 5350 && r % 50 == 0) focus.Add(grid[i]);
 ::TIMERPS       }
-::TIMERPS       double bBase = (double)bLate / bCount;
-::TIMERPS       if (bBase > 0.40) return "0;RETRY;0";
-::TIMERPS       double thresh = Math.Min(0.95, bBase + 0.12);
-::TIMERPS       int lo = 0, hi = Math.Max(0, (5400 - low) / 10);
-::TIMERPS       while (lo < hi) {
-::TIMERPS         int mid = (lo + hi) / 2;
-::TIMERPS         Row mr = GetRow(map, low + mid * 10);
-::TIMERPS         int prevLate = mr.Late, prevCount = mr.Count;
-::TIMERPS         if (!Measure(mr, 30)) return "0;LOCKED;0";
-::TIMERPS         if ((double)(mr.Late - prevLate) / (mr.Count - prevCount) <= thresh) hi = mid;
-::TIMERPS         else lo = mid + 1;
+::TIMERPS       Row[] last = focus.ToArray();
+::TIMERPS       if (!Sweep(last, 3, 20, rng)) return Constrained();
+::TIMERPS       bool masked = curR <= 5500;
+::TIMERPS       double rate = high < 5350 ? 1 : Plateau(grid, out limit);
+::TIMERPS       int target = high < 5350 ? high : grid[Reach(grid, limit)].Res + 80;
+::TIMERPS       if (rate <= 0.40 && target < 5500 && target <= high) {
+::TIMERPS         Row best = grid[(target - low) / 10];
+::TIMERPS         Row check = new Row { Res = target };
+::TIMERPS         if (!Measure(check, 64)) return Constrained();
+::TIMERPS         if (check.Late <= check.Count * limit + 2 * Math.Sqrt(check.Count * rate * (1 - rate))) {
+::TIMERPS           best.Sum += check.Sum; best.Squares += check.Squares; best.Count += check.Count;
+::TIMERPS           return masked ? target + ";LOCKED;0" : Result(best);
+::TIMERPS         }
 ::TIMERPS       }
-::TIMERPS       int cliff = low + lo * 10;
-::TIMERPS       SortedSet<int> win = new SortedSet<int>();
-::TIMERPS       for (int r = Math.Max(low, cliff - 20); r <= Math.Min(5500, cliff + 60); r += 10) win.Add(r);
-::TIMERPS       foreach (int r in new int[] { cliff + 80, cliff + 100, 5350, 5400, 5450, 5500 }) if (r >= low && r <= 5500) win.Add(r);
-::TIMERPS       List<Row> list = new List<Row>();
-::TIMERPS       foreach (int r in win) list.Add(GetRow(map, r));
-::TIMERPS       Row[] last = list.ToArray();
-::TIMERPS       for (int n = 0; n < 4; n++) {
-::TIMERPS         Row[] order = (Row[])last.Clone();
-::TIMERPS         for (int i = order.Length - 1; i > 0; i--) { int j = rng.Next(i + 1); Row x = order[i]; order[i] = order[j]; order[j] = x; }
-::TIMERPS         foreach (Row row in order) if (!Measure(row, 20)) return "0;LOCKED;0";
-::TIMERPS       }
-::TIMERPS       double baseLate = 0, baseCount = 0;
-::TIMERPS       foreach (Row r in last) if (r.Res >= 5350) { baseLate += r.Late; baseCount += r.Count; }
-::TIMERPS       double baseRate = baseLate / baseCount;
-::TIMERPS       if (baseRate > 0.40) return "0;RETRY;0";
-::TIMERPS       double se = Math.Sqrt(Math.Max(0, baseRate * (1.0 - baseRate) / baseCount));
-::TIMERPS       int edge = Reach(last, baseRate + Math.Max(0.05, 2.0 * se));
-::TIMERPS       int target = Math.Min(5500, last[edge].Res + 80);
-::TIMERPS       if (target >= 5500) return "0;RETRY;0";
-::TIMERPS       Row best = GetRow(map, target);
-::TIMERPS       if (best.Count < 50 && !Measure(best, 50)) return "0;LOCKED;0";
-::TIMERPS       double mean = best.Sum / best.Count;
-::TIMERPS       return string.Format(CultureInfo.InvariantCulture, "{0};{1:F3};{2:F3}", best.Res, mean, Math.Sqrt(Math.Max(0, best.Squares / best.Count - mean * mean)));
+::TIMERPS       Row pick = last[0];
+::TIMERPS       foreach (Row r in last) if (r.Cost / r.Count < pick.Cost / pick.Count) pick = r;
+::TIMERPS       return pick.Res + (masked ? ";LOCKED;0" : ";RETRY;0");
 ::TIMERPS     } finally {
 ::TIMERPS       Thread.CurrentThread.Priority = prev;
 ::TIMERPS     }
@@ -7721,13 +7733,14 @@ exit /b 0
 ::TIMERPS   try {
 ::TIMERPS     if(-not ('WinOptTimerCal' -as [type])){Add-Type -TypeDefinition $cs -Language CSharp}
 ::TIMERPS     $result=[WinOptTimerCal]::Run()
-::TIMERPS     if((Test-Measurement $result) -or $result -match '^0;(LOCKED|RETRY);0$'){return $result}
+::TIMERPS     if($result -eq '0;ERROR;0'){$result=[WinOptTimerCal]::Run()}
+::TIMERPS     if((Test-Measurement $result) -or ($result -match '^([0-9]{4,5});(LOCKED|RETRY);0$' -and [int]$Matches[1] -ge 5000 -and [int]$Matches[1] -le 10000)){return $result}
 ::TIMERPS   } catch {}
 ::TIMERPS   return '0;ERROR;0'
 ::TIMERPS }
 ::TIMERPS if($mode -eq 'direct'){
 ::TIMERPS   $result=Get-TimerCalibration
-::TIMERPS   if(Test-Measurement $result){Save-Measurement $result}
+::TIMERPS   if(Test-Measurement $result){try{Save-Measurement $result}catch{[Console]::Error.WriteLine($_.Exception.Message)}}
 ::TIMERPS   [Console]::WriteLine($result)
 ::TIMERPS   exit 0
 ::TIMERPS }
@@ -7736,26 +7749,31 @@ exit /b 0
 ::TIMERPS Stop-Timer
 ::TIMERPS $blocker=''
 ::TIMERPS $result=Get-TimerCalibration
-::TIMERPS if($result -eq '0;LOCKED;0'){
+::TIMERPS if($result -like '*;LOCKED;0'){
+::TIMERPS   $held=$result
+::TIMERPS   if(-not [IO.File]::Exists($PSCommandPath)){exit 0}
+::TIMERPS   $null=Start-Timer ($held.Split(';')[0])
 ::TIMERPS   Start-Sleep -Seconds 10
+::TIMERPS   if(-not [IO.File]::Exists($PSCommandPath)){exit 0}
 ::TIMERPS   Stop-Timer
 ::TIMERPS   $result=Get-TimerCalibration
-::TIMERPS   if($result -eq '0;LOCKED;0'){$blocker=Get-TimerBlockers}
+::TIMERPS   if($result -eq '0;ERROR;0'){$result=$held}
+::TIMERPS   if($result -like '*;LOCKED;0'){$blocker=Get-TimerBlockers}
 ::TIMERPS }
 ::TIMERPS if(-not [IO.File]::Exists($PSCommandPath)){exit 0}
 ::TIMERPS $lnkNote=''
-::TIMERPS $best=Read-Measurement
+::TIMERPS $best=$result.Split(';')[0]
+::TIMERPS if($best -eq '0'){$best=Read-Measurement}
 ::TIMERPS $rc=2
 ::TIMERPS try {
 ::TIMERPS   if(Test-Measurement $result){
-::TIMERPS     Save-Measurement $result
-::TIMERPS     $best=$result.Split(';')[0]
-::TIMERPS     try{Set-TimerShortcut $env:STR_EXE ('--resolution '+$best+' --no-console');$lnkNote='Raccourci direct ecrit : '+$best}catch{$lnkNote='Raccourci direct echec'}
+::TIMERPS     try{Save-Measurement $result}catch{$lnkNote='Sauvegarde impossible. '}
+::TIMERPS     try{Set-TimerShortcut $env:STR_EXE ('--resolution '+$best+' --no-console');$lnkNote+='Raccourci direct ecrit : '+$best}catch{$lnkNote='Raccourci direct echec'}
 ::TIMERPS   }
-::TIMERPS   if($best){$rc=Start-Timer $best}else{$rc=0}
+::TIMERPS   if($best){$rc=Start-Timer $best}
 ::TIMERPS } finally {
 ::TIMERPS   $msg="Calibrage : $result"
-::TIMERPS   if($best){$msg+=[Environment]::NewLine+"Resolution demandee : $best (code lancement : $rc)"}else{$msg+=[Environment]::NewLine+'Timer gere par Windows, mesure en attente.'}
+::TIMERPS   if($best){$msg+=[Environment]::NewLine+"Resolution demandee : $best (code lancement : $rc)"}else{$msg+=[Environment]::NewLine+'Echec : aucune resolution mesurable.'}
 ::TIMERPS   if($blocker){$msg+=[Environment]::NewLine+'Bloque par : '+$blocker}
 ::TIMERPS   if($lnkNote){$msg+=[Environment]::NewLine+$lnkNote}
 ::TIMERPS   [IO.File]::WriteAllText($log,$msg,[Text.Encoding]::ASCII)
