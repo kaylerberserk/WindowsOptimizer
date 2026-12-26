@@ -1221,6 +1221,7 @@ if defined WINOPT_PS_PIPE (
         set "STR_DIR=%ProgramFiles%\SetTimerResolution"
         set "STR_EXE=%ProgramFiles%\SetTimerResolution\SetTimerResolution.exe"
         call :PS_ASYNC STR_FILE AIO_STR_FILE
+        call :PREPARE_TIMER
     )
     call :PS_ASYNC TRIM TRIM_VOLUMES
     if !errorlevel! EQU 0 set "AIO_TRIM_IN_PSHOST=1"
@@ -2586,6 +2587,7 @@ goto :MENU_ENERGIE
 :DESACTIVER_ECONOMIES_ENERGIE
 set "PROFIL_POWER=0"
 call :INIT_PROFILS
+call :PREPARE_TIMER
 call :SCREEN_HEADER " APPLICATION DU MODE PERFORMANCE MAX"
 echo %COLOR_WHITE%  Performance max garde le processeur et le GPU disponibles.%COLOR_RESET%
 echo %COLOR_WHITE%  Le stockage, l'USB, le PCIe et le reseau restent plus reactifs.%COLOR_RESET%
@@ -5522,7 +5524,27 @@ for %%A in ("%STR_TMP%") do if %%~zA LSS 10000 exit /b 1
 call :PS_CALL STR_VALIDATE
 exit /b !errorlevel!
 
+:PREPARE_TIMER
+if defined STR_PREPARED exit /b 0
+if not defined WINOPT_PS_PIPE exit /b 0
+call :PS_CALL TIMER_PREP
+if !errorlevel! EQU 0 set "STR_PREPARED=1"
+exit /b 0
+
 :CALIBRATE_TIMER_RESOLUTION
+if not defined STR_PREPARED goto :CALIBRATE_TIMER_DIRECT
+set "STR_PREPARED="
+if not defined WINOPT_PS_PIPE goto :CALIBRATE_TIMER_DIRECT
+call :PS_CALL TIMER_CAL
+if !errorlevel! NEQ 0 goto :CALIBRATE_TIMER_DIRECT
+set "STR_CAL_DELTA="
+for /f "usebackq tokens=1-3 delims=;" %%A in ("%WINOPT_PS_DIR%\out.txt") do (
+    set "STR_RES=%%A"
+    set "STR_CAL_DELTA=%%B"
+    set "STR_CAL_STDEV=%%C"
+)
+if defined STR_CAL_DELTA exit /b 0
+:CALIBRATE_TIMER_DIRECT
 setlocal DisableDelayedExpansion
 set "CAL_RES=0"
 set "CAL_DELTA=ERROR"
@@ -7767,6 +7789,10 @@ exit /b 0
 ::TIMERPS '@
 ::TIMERPS   try {
 ::TIMERPS     if(-not ('WinOptTimerCal' -as [type])){Add-Type -TypeDefinition $cs -Language CSharp}
+::TIMERPS     if($env:WINOPT_TIMER_GO){
+::TIMERPS       $go=[Threading.EventWaitHandle]::OpenExisting($env:WINOPT_TIMER_GO)
+::TIMERPS       while(-not $go.WaitOne(1000)){if(-not [IO.Directory]::Exists($env:WINOPT_PS_DIR)){throw 'Moteur ferme.'}}
+::TIMERPS     }
 ::TIMERPS     $result=[WinOptTimerCal]::Run()
 ::TIMERPS     if($result -eq '0;ERROR;0'){$result=[WinOptTimerCal]::Run()}
 ::TIMERPS     if((Test-Measurement $result) -or ($result -match '^([0-9]{4,5});(LOCKED|RETRY);0$' -and [int]$Matches[1] -ge 5000 -and [int]$Matches[1] -le 10000)){return $result}
@@ -9393,6 +9419,8 @@ exit /b 0
 ::PSHOST                 return 0
 ::PSHOST             } catch { return 1 } finally { $env:WINOPT_BROWSER_MODE = $prev }
 ::PSHOST         }
+::PSHOST         'TIMER_PREP' { return (Start-TimerPrep) }
+::PSHOST         'TIMER_CAL' { return (Invoke-TimerPrep) }
 ::PSHOST         'TIMER_PS' {
 ::PSHOST             $saved = @{}
 ::PSHOST             foreach ($k in 'WINOPT_TIMER_MODE','STR_RES','STR_DIR','STR_EXE','STR_STARTUP_LNK','STR_DEFER_TIMER') {
@@ -9508,7 +9536,7 @@ exit /b 0
 ::PSHOST             try { return (Invoke-History) } finally { $env:WINOPT_HISTORY_MODE = $prev }
 ::PSHOST         }
 ::PSHOST         'DEFENDER_TAMPER' {
-::PSHOST             try { if ((Get-MpComputerStatus -ErrorAction Stop).IsTamperProtected -eq $true) { return 1 } } catch {}
+::PSHOST             try { if ((Get-CimInstance -Namespace root/Microsoft/Windows/Defender -ClassName MSFT_MpComputerStatus -ErrorAction Stop).IsTamperProtected -eq $true) { return 1 } } catch {}
 ::PSHOST             return 0
 ::PSHOST         }
 ::PSHOST         'DEFENDER_STATE' {
@@ -9539,6 +9567,8 @@ exit /b 0
 ::PSHOST                 $k='HKLM:\SOFTWARE\WindowsOptimizer\DefenderPerf'
 ::PSHOST                 $cap=(Get-ItemProperty -Path $k -Name Captured -ErrorAction SilentlyContinue).Captured
 ::PSHOST                 if($cap -ne 1){$p=Get-MpPreference;New-Item -Path $k -Force|Out-Null;$t=$p.ScanScheduleQuickScanTime;if($t -is [datetime]){$q=$t.ToString('HH:mm:ss')}else{$q=$t.ToString()};$m=[ordered]@{ScanAvgCPULoadFactor=[int]$p.ScanAvgCPULoadFactor;EnableLowCpuPriority=[int]$p.EnableLowCpuPriority;DisableCpuThrottleOnIdleScans=[int]$p.DisableCpuThrottleOnIdleScans;ScanScheduleDay=[int]$p.ScanScheduleDay;DisableEmailScanning=[int]$p.DisableEmailScanning;DisableRemovableDriveScanning=[int]$p.DisableRemovableDriveScanning;DisableScanningNetworkFiles=[int]$p.DisableScanningNetworkFiles;DisableScanningMappedNetworkDrivesForFullScan=[int]$p.DisableScanningMappedNetworkDrivesForFullScan;EnableFileHashComputation=[int]$p.EnableFileHashComputation};foreach($n in $m.Keys){New-ItemProperty -Path $k -Name $n -Value $m[$n] -PropertyType DWord -Force|Out-Null};New-ItemProperty -Path $k -Name QuickScan -Value $q -PropertyType String -Force|Out-Null;New-ItemProperty -Path $k -Name Captured -Value 1 -PropertyType DWord -Force|Out-Null}
+::PSHOST                 $p=Get-CimInstance -Namespace root/Microsoft/Windows/Defender -ClassName MSFT_MpPreference -ErrorAction Stop
+::PSHOST                 if($p.ScanAvgCPULoadFactor -eq 5 -and $p.EnableLowCpuPriority -eq $true -and $p.DisableCpuThrottleOnIdleScans -eq $false -and $p.ScanScheduleDay -eq 8 -and $p.DisableScanningNetworkFiles -eq $true -and $p.DisableScanningMappedNetworkDrivesForFullScan -eq $true -and $p.DisableEmailScanning -eq $true -and $p.DisableRemovableDriveScanning -eq $true -and $p.EnableFileHashComputation -eq $false){return 0}
 ::PSHOST                 Set-MpPreference -ScanAvgCPULoadFactor 5 -EnableLowCpuPriority $true -DisableCpuThrottleOnIdleScans $false -ScanScheduleDay 8 -DisableEmailScanning $true -DisableRemovableDriveScanning $true -DisableScanningNetworkFiles $true -DisableScanningMappedNetworkDrivesForFullScan $true -EnableFileHashComputation $false -ErrorAction Stop
 ::PSHOST                 $p=Get-MpPreference
 ::PSHOST                 if($p.ScanAvgCPULoadFactor -eq 5 -and $p.EnableLowCpuPriority -eq $true -and $p.DisableCpuThrottleOnIdleScans -eq $false -and $p.ScanScheduleDay -eq 8 -and $p.DisableScanningNetworkFiles -eq $true -and $p.DisableScanningMappedNetworkDrivesForFullScan -eq $true -and $p.DisableEmailScanning -eq $true -and $p.DisableRemovableDriveScanning -eq $true -and $p.EnableFileHashComputation -eq $false){return 0}
@@ -9831,6 +9861,33 @@ exit /b 0
 ::PSHOST     return 0
 ::PSHOST }
 ::PSHOST 
+::PSHOST # Own process on purpose: a collection in this host would delay the measured sleeps.
+::PSHOST function Start-TimerPrep {
+::PSHOST     if ($script:timerPrep) { return 0 }
+::PSHOST     $goName = 'Local\winopt_timer_' + $id
+::PSHOST     $script:timerGo = New-Object Threading.EventWaitHandle($false, [Threading.EventResetMode]::ManualReset, $goName)
+::PSHOST     $si = New-Object Diagnostics.ProcessStartInfo
+::PSHOST     $si.FileName = Join-Path $PSHOME 'powershell.exe'
+::PSHOST     $si.Arguments = '-NoProfile -Command "$c=@([IO.File]::ReadAllLines($env:WINOPT_TIMER_SOURCE)|Where-Object{$_.StartsWith(''::TIMERPS '')}|ForEach-Object{$_.Substring(10)});if($c.Count-lt 20){exit 7};& ([scriptblock]::Create($c-join[Environment]::NewLine))"'
+::PSHOST     $si.UseShellExecute = $false; $si.RedirectStandardOutput = $true
+::PSHOST     $si.EnvironmentVariables['WINOPT_TIMER_SOURCE'] = $env:WINOPT_SELF_BACKUP_SOURCE
+::PSHOST     $si.EnvironmentVariables['WINOPT_TIMER_MODE'] = 'direct'
+::PSHOST     $si.EnvironmentVariables['WINOPT_TIMER_GO'] = $goName
+::PSHOST     $script:timerPrep = [Diagnostics.Process]::Start($si)
+::PSHOST     return 0
+::PSHOST }
+::PSHOST function Invoke-TimerPrep {
+::PSHOST     if (-not $script:timerPrep) { return 1 }
+::PSHOST     $p = $script:timerPrep; $script:timerPrep = $null
+::PSHOST     try {
+::PSHOST         $text = $p.StandardOutput.ReadToEndAsync()
+::PSHOST         [void]$script:timerGo.Set()
+::PSHOST         if (-not $p.WaitForExit(60000)) { $p.Kill(); return 1 }
+::PSHOST         [IO.File]::WriteAllText($outFile, $text.Result, [Text.Encoding]::ASCII)
+::PSHOST         return $p.ExitCode
+::PSHOST     } finally { $p.Dispose(); $script:timerGo.Dispose() }
+::PSHOST }
+::PSHOST 
 ::PSHOST function Read-Request {
 ::PSHOST     $v = @{}
 ::PSHOST     if ([IO.File]::Exists($reqFile)) {
@@ -9882,6 +9939,7 @@ exit /b 0
 ::PSHOST     $sw.WriteLine([string]$rc); $sw.Flush(); $cur.WaitForPipeDrain(); $sw.Dispose(); $cur.Dispose()
 ::PSHOST     $cur = $next
 ::PSHOST }
+::PSHOST if ($script:timerPrep) { try { $script:timerPrep.Kill() } catch {} }
 ::PSHOST try { $jNat.Dispose() } catch {}
 ::PSHOST foreach ($k in @($jobs.Keys)) { try { $jobs[$k].PS.Dispose() } catch {} }
 ::PSHOST try { $pool.Close(); $pool.Dispose() } catch {}
