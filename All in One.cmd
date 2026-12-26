@@ -5939,7 +5939,6 @@ exit /b 0
 ::HISTPS 'R|HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\r5apex.exe\PerfOptions|CpuPriorityClass|3|absent'
 ::HISTPS 'R|HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\VALORANT-Win64-Shipping.exe\PerfOptions|CpuPriorityClass|3|absent'
 ::HISTPS 'R|HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile|NoLazyMode|1|absent'
-::HISTPS 'R|HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games|SFIO Priority|High|Normal'
 ::HISTPS 'R|HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\DeliveryOptimization\Config|DODownloadMode|0|absent'
 ::HISTPS 'R|HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Serialize|StartupDelayInMSec|0|absent'
 ::HISTPS 'R|HKLM\SOFTWARE\Microsoft\Windows\Dwm|ForceDisableFrameBuffering|1|absent'
@@ -6561,7 +6560,7 @@ exit /b 0
 ::HISTPS }
 ::HISTPS function Expected-Kind($path,$name,$target){
 ::HISTPS     if($path -notmatch '^HK'){return ''}
-::HISTPS     if($target -eq 'ndi' -or $name -in 'DnsOverHttpsMode','AutoEndTasks','HungAppTimeout','WaitToKillAppTimeout','WaitToKillServiceTimeout','InitialKeyboardIndicators','MouseDelay','DirectXUserGlobalSettings','SFIO Priority','HotkeyActive','CursorShadow','MenuAnimation','MenuFade','SelectionFade','TooltipAnimation'){return 'String'}
+::HISTPS     if($target -eq 'ndi' -or $name -in 'DnsOverHttpsMode','AutoEndTasks','HungAppTimeout','WaitToKillAppTimeout','WaitToKillServiceTimeout','InitialKeyboardIndicators','MouseDelay','DirectXUserGlobalSettings','HotkeyActive','CursorShadow','MenuAnimation','MenuFade','SelectionFade','TooltipAnimation'){return 'String'}
 ::HISTPS     if($name -in 'MitigationOptions','MitigationAuditOptions','UserPreferencesMask'){return 'Binary'}
 ::HISTPS     return 'DWord'
 ::HISTPS }
