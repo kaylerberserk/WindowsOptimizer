@@ -1924,11 +1924,7 @@ if "!PROFIL_POWER!"=="0" (
 ) else (
     echo %COLOR_WHITE%  Energie active : %STYLE_BOLD%ECO%COLOR_RESET%
 )
-if "!IS_NORMAL_ECO_LAPTOP!"=="1" (
-    echo %COLOR_WHITE%  Compression memoire conservee sur portable en Normal + Eco.%COLOR_RESET%
-) else (
-    echo %COLOR_WHITE%  Compression memoire desactivee si la RAM depasse 8 Go.%COLOR_RESET%
-)
+echo %COLOR_WHITE%  Compression memoire desactivee si la RAM depasse 8 Go.%COLOR_RESET%
 echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
 echo.
 
@@ -8207,6 +8203,13 @@ exit /b 0
 ::NICPS             Start-Sleep -Seconds 1
 ::NICPS         }
 ::NICPS     }
+::NICPS     if ($wantLink -and $a -and $a.AdminStatus -eq 'Up' -and [string]$a.PhysicalMediaType -match '802\.11') {
+::NICPS         try { Restart-Service -Name WlanSvc -Force -ErrorAction Stop } catch {}
+::NICPS         for ($i = 0; $i -lt 20; $i++) {
+::NICPS             if (& $ok (Get-NetAdapter -Name $escName -ErrorAction SilentlyContinue)) { return $true }
+::NICPS             Start-Sleep -Seconds 1
+::NICPS         }
+::NICPS     }
 ::NICPS     $script:failed = $true
 ::NICPS     Write-Warning ("Carte reseau non revenue active : $rawName. Verifiez ncpa.cpl ou reconnectez le Wi-Fi.")
 ::NICPS     return $false
@@ -8626,7 +8629,7 @@ exit /b 0
 ::PSHOST }
 ::PSHOST 
 ::PSHOST $sbMemProfile = {
-::PSHOST     param($power, $f, $ramStr, $normalEcoLaptop)
+::PSHOST     param($power, $f, $ramStr)
 ::PSHOST     $ErrorActionPreference = 'Stop'
 ::PSHOST     $err = 0; $ram = 0; [void][int]::TryParse($ramStr, [ref]$ram)
 ::PSHOST     try {
@@ -8693,7 +8696,7 @@ exit /b 0
 ::PSHOST     if ($ram -le 0) { try { $ram = [int][math]::Round(((Get-CimInstance Win32_PhysicalMemory -Property Capacity -ErrorAction Stop | Measure-Object Capacity -Sum).Sum) / 1GB, 0) } catch { $ram = 0 } }
 ::PSHOST     if ($ram -le 0) { $err = 1 }
 ::PSHOST     try {
-::PSHOST         if ($ram -le 8 -or $normalEcoLaptop -eq '1') { Enable-MMAgent -MemoryCompression -ErrorAction Stop }
+::PSHOST         if ($ram -le 8) { Enable-MMAgent -MemoryCompression -ErrorAction Stop }
 ::PSHOST         else { Disable-MMAgent -MemoryCompression -ErrorAction Stop }
 ::PSHOST     } catch { $err = 1 }
 ::PSHOST     return $err
@@ -9125,7 +9128,7 @@ exit /b 0
 ::PSHOST             } catch { return 1 } finally { if ($tmp) { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue } }
 ::PSHOST         }
 ::PSHOST         'RESV_STORAGE' { return (& $sbResvStorage $shared) }
-::PSHOST         'MEM_PROFILE' { return (& $sbMemProfile $v['PROFIL_POWER'] $env:WINOPT_FTH_BACKUP $v['RAM_GB'] $v['IS_NORMAL_ECO_LAPTOP']) }
+::PSHOST         'MEM_PROFILE' { return (& $sbMemProfile $v['PROFIL_POWER'] $env:WINOPT_FTH_BACKUP $v['RAM_GB']) }
 ::PSHOST         'MSI_PROFILE' { return (& $sbMsi $v['ARG1'] $v['ARG2']) }
 ::PSHOST         'SELF_BACKUP' { return (& $sbBackup $env:WINOPT_BACKUP_DIR $env:WINOPT_SELF_BACKUP_SOURCE) }
 ::PSHOST         'WAIT_PID' {
@@ -9694,7 +9697,7 @@ exit /b 0
 ::PSHOST         $ps.Runspace = $script:netSpace
 ::PSHOST     } else { $ps.RunspacePool = $pool }
 ::PSHOST     switch ($action) {
-::PSHOST         'MEM_PROFILE' { [void]$ps.AddScript($sbMemProfile.ToString()).AddArgument($v['PROFIL_POWER']).AddArgument($env:WINOPT_FTH_BACKUP).AddArgument($v['RAM_GB']).AddArgument($v['IS_NORMAL_ECO_LAPTOP']) }
+::PSHOST         'MEM_PROFILE' { [void]$ps.AddScript($sbMemProfile.ToString()).AddArgument($v['PROFIL_POWER']).AddArgument($env:WINOPT_FTH_BACKUP).AddArgument($v['RAM_GB']) }
 ::PSHOST         'RESV_STORAGE' { [void]$ps.AddScript($sbResvStorage.ToString()).AddArgument($shared) }
 ::PSHOST         'AIO_NIC_CHAIN' {
 ::PSHOST             [void]$ps.AddScript({
