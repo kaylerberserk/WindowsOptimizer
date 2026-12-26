@@ -2,6 +2,8 @@
 
 > **TL;DR:** Technical constraints extracted from historical code comments for `All in One.cmd` and `launcher.ps1`. Read the relevant section before editing; [AGENTS.md](../AGENTS.md) owns format, publication and execution guards. Historical observations below are not fresh measurements.
 
+**Sections:** [Startup/launcher](#startuplauncher) · [Profiles](#profiles) · [Helpers](#helpers) · [Interaction](#interaction) · [Safe settings](#safe-settings) · [System](#system) · [Browser policies](#browser-policies) · [Memory/storage](#memorystorage) · [History engine](#history-engine) · [PowerShell host](#powershell-host) · [NVIDIA](#nvidia) · [TCP](#tcp) · [Input](#input) · [Energy](#energy) · [Timers/storage calls](#timersstorage-calls) · [Security](#security) · [AI](#ai) · [Removal](#removal) · [Cleaning](#cleaning) · [Backup/restore](#backuprestore) · [File handling](#file-handling) · [Runtimes](#runtimes) · [External tools](#external-tools) · [Valorant](#valorant) · [Sources](#sources)
+
 ## Startup/launcher
 
 - Resolve main once and pass the pinned URL through elevation. Standalone batches pin an immutable resource revision. When updating a bundled asset, advance that pin to a commit containing all three matching assets.
@@ -69,8 +71,6 @@
 - Do not force `HardwareAccelerationModeEnabled`, `QuicAllowed` or `DnsOverHttpsMode` as mandatory policies: all three already default to enabled/`automatic` natively in Edge and Chrome on Windows 11, cannot be set as `Recommended` in Edge, and mandatory writes grey out user controls (e.g. preventing users from toggling graphics acceleration off for DRM screen sharing or choosing a custom Secure DNS provider). Legacy mandatory values are cleaned in `::HISTPS` (`R`).
 - `EfficiencyModeEnabled` in Edge is deprecated by Microsoft in favor of `BatterySaverModeAvailability`; retired from `::BROWSERPS` and cleaned in `::HISTPS` (`R`) and `eco` migration.
 - All user-toggleable browser performance/background settings (`NetworkPredictionOptions`, `SleepingTabsEnabled`, `BatterySaverModeAvailability`, `HighEfficiencyModeEnabled`, `StartupBoostEnabled`, `BackgroundModeEnabled`, `NewTabPagePrerenderEnabled`) support Chromium's `\Recommended` registry subkey (`SOFTWARE\Policies\Microsoft\Edge\Recommended`, `SOFTWARE\Policies\Google\Chrome\Recommended`) and are written there by `::BROWSERPS` and `::SAFEPS background` so users can override any toggle in browser settings without being locked out. `::SAFEPS` retains `legacyBackground` definitions so backups created before the move to `\Recommended` remain restorable. `NewTabPagePrerenderEnabled` affects only new tabs.
-- Thread Director `Attributes` controls visibility, not scheduling (`2` visible, stock `1`); Eco hides it.
-- `SCHEDPOLICY` affects hybrid CPUs only; do not confuse Core Parking GUIDs ending `583` (E/class 0) and `584` (P/class 1), or Energy Saver `de830923...` with PCIe ASPM `ee12f906...` in its PCI Express subgroup.
 
 ## Memory/storage
 
@@ -78,6 +78,12 @@
 - Stock Prefetcher was `3`, `SfTracingState` `1`. Windows rewrites the latter at each boot (a `0` was back to `1` after one restart, VM, 2026-12-23), so no profile writes it. Every profile writes `EnablePrefetcher=3` and `EnableSuperfetch=3` (the value SysMain itself writes); Gaming `1`/`1` was retired without a measured gain.
 - NTFS observed `LastAccess=-2147483646`, `8.3=2`, others `0`; stock long paths disabled.
 - Gaming writes `NtfsDisableLastAccessUpdate=0x80000001`, `NtfsDisable8dot3NameCreation=1`, `NtfsDisableCompression=1`, `NtfsMemoryUsage=2` and `NtfsMftZoneReservation=2`; Normal writes the stock values. They were retired on 2026-07-15 without a measurement and restored on the author's decision (2026-12-22). Mechanism read in `ntfs.sys` build 26300 with Microsoft symbols: `NtfsMemoryUsage=2` doubles the extent-map cache limits (16000/8000 to 32000/16000) and the free ERESOURCE limit, any other value counts as `1`; `NtfsMftZoneReservation` multiplies an MFT zone capped at 200 MB, `0` counts as `1`. Keep the high bit of the last-access value: a plain `1` was reset to `0x80000002` at the next boot in the VM (26100.9949). The stock last-access policy is managed by Windows and depends on the size of the system volume. No gaming gain is measured.
+- Keep Windows TRIM scheduling.
+- *Tout optimiser* starts manual TRIM in the persistent host or the runtime worker. Both background paths enable delete notifications first because they can run before section 3. Standalone execution uses section 3 directly. The Storage module contains scripts and needs `-ExecutionPolicy Bypass`.
+- Native `nvmedisk.sys` support is documented for Server 2025; do not revive undocumented client `FeatureManagement`/`Storport` overrides.
+
+## History engine
+
 - The [H] catalogue must not match a clean Windows or a setting that the current script enables. Removed on 2026-12-22: `RPSessionInterval=1`, which `Enable-ComputerRestore` itself writes (observed in the VM, 26100.9949; restoration of an older cleanup still accepts that row), `StoragePolicy\01=1`, present on a clean Windows, and `ssh-agent\Start=4`, whose target deleted the start type of the service. Removed on 2026-12-25: `StoragePolicy\04=1` and `StoragePolicy\08=1` (standard Windows 11 Storage Sense values whose absence falls back to enabled via `StorageUsage.dll!GetStoragePolicyDefaultValue`; kept in `$annulables`). `HiberbootEnabled=0` is skipped when `HibernateEnabled=0` because Fast Startup is a no-op without hibernation.
 - Leftovers of the 423 published versions since 2025-12-13 were injected in a VM and compared with a new user (2026-12-23, 26100.9949). Facts behind the special rows:
   - `CacheIsPowerProtected=1` under the disk's device parameters makes Windows report the disk as power protected after a restart (`Get-StorageAdvancedProperty`), so a power cut can lose data. A disk with `UserWriteCacheSetting` is only listed as D: Device Manager writes both.
@@ -94,14 +100,14 @@
   - Bindings are ignored when `ms_tcpip` is off too: Windows does that itself on an adapter given to a Hyper-V switch or a team. The firewall rule is ignored when `mpssvc` is disabled, and `SetTimerResolution.exe` stays while a process, Startup shortcut, Run value or task uses it.
   - `HKCU\...\Explorer\SessionInfo` exists only for an account with an open desktop; the full run uses it to warn when it was elevated with another account.
   - `ssh-agent`, ICMP redirects and source routing are not restored: the first is disabled on a stock Windows, the others are common hardening.
-- Keep Windows TRIM scheduling.
-- *Tout optimiser* starts manual TRIM in the persistent host or the runtime worker. Both background paths enable delete notifications first because they can run before section 3. Standalone execution uses section 3 directly. The Storage module contains scripts and needs `-ExecutionPolicy Bypass`.
+
+## PowerShell host
+
 - `::PSHOST ` runs one persistent PowerShell 5.1 host per batch session over a pre-listening named pipe (`set /p`) with a 6-slot `RunspacePool` (5 worker slots plus the parent-PID watchdog, `InitialSessionState.CreateDefault()` + `ExecutionPolicy=Bypass`, without passing `$Host`) for parallel jobs: *Tout optimiser* (`HOSTS_DEF`, `MEM`, `TRIM`, `RESV`, `STR_FILE`, `NIC_CHAIN`, `TCP`, `RECALL`, `TIMER`) and the cleanup (`SERVICES`, `CLEANMGR`). DISM calls share the `$shared.Dism` semaphore. `TCP` starts early only when the runtimes are already installed, because a download must not run while the TCP stack changes. `NETSH_TCP` and `AIO_NIC_CHAIN` run in their own runspace, outside the pool, with a local scope: a shared worker kept stale adapter state between a Gaming and a Normal pass (2026-12-24). Pass worker scriptblocks as strings (`[scriptblock]::Create(...)`) so PowerShell 5.1 cmdlets stay bound to the worker runspace. Each action has one implementation. Without a pipe, or when it breaks, `:PS_REQUEST` runs the same payload once in a standalone `powershell.exe` (`WINOPT_PS_ONCE`): `ASYNC` then returns 1, and `AWAIT <job> <action>` runs that action instead. Only `REG_BLOCK` and `POWERCFG_ACDC` keep native lines as fallback, because the batch lines are their source. `AIO_NIC_CHAIN` keeps its own binding loop beside `NIC_BINDINGS`: change both. After an engine change, compare every scenario with `vmlab suite all`, then again with `--no-host`.
 - `HISTPS` runs in its own runspace. `Start-Warm` first plays it read-only there (`$amorce`, 40 rows at a time) while the user reads the menu, so the final check of *Tout optimiser* and [V] find it compiled. Create its script block inside that runspace: a block created by the host stays bound to the host. Start the warm-up with a local scope, otherwise `$amorce` survives and the real check does nothing.
 - `REG_BLOCK` replays the native lines of a `RBLK_n` region in one call. A line followed by `|| set` makes the block return 1 on refusal: the batch then runs the native lines and keeps its own error count. Group registry writes only from five lines on.
 - `:SET_POWERCFG_ACDC` takes several quoted `"subgroup setting value"` triplets per call; `winopt-bench` reads them.
 - `call` and `goto` scan the file from the current line to the end, then from the top: about 4 us per line, up to 35 ms per jump (VM, 2026-12-24). Keep the `::` payloads at the end of the file, `:PS_CALL` and its neighbours just before them, and a helper after its main callers. `:OPTIMISATIONS_SYSTEME` to `:APPLIQUER_PROFIL_SECURITE` must stay contiguous and in order, without helpers: the profile follow-up reads that zone.
-- Native `nvmedisk.sys` support is documented for Server 2025; do not revive undocumented client `FeatureManagement`/`Storport` overrides.
 
 ## NVIDIA
 
@@ -151,6 +157,8 @@
 - Leave NVMe NOPPME to the plan and driver. The standardized feature controls whether a drive may exceed the current non-operational power budget for background work. The NVMe latency-tolerance settings remain separate.
 - MaxPerf writes `DisablePagingExecutive=1` above 8 GiB of RAM; other cases write the stock `0`. On Windows 11 (VM, 2026-12-20) `1` took the pageable kernel and driver counters (`SystemCodeTotalBytes`, `SystemDriverTotalBytes`) to 0 after a reboot. This proves that the value is read, not a gaming gain.
 - Keep hardcoded `SUB_PROCESSOR` where localized aliases fail; optional GPU driver keys may be absent without error.
+- Thread Director `Attributes` controls visibility, not scheduling (`2` visible, stock `1`); Eco hides it.
+- `SCHEDPOLICY` affects hybrid CPUs only; do not confuse Core Parking GUIDs ending `583` (E/class 0) and `584` (P/class 1), or Energy Saver `de830923...` with PCIe ASPM `ee12f906...` in its PCI Express subgroup.
 - Observed stock (not universally inferred): `VetoPolicy=0`, `Attributes=1` for Thread Director/P/E parking and `2` for PCIe visibility.
 
 ## Timers/storage calls

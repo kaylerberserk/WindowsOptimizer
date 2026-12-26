@@ -1,0 +1,4 @@
+# Exclude binary tools and uncalled legacy config from agent search tools
+Tools/O&O ShutUp10/
+Tools/Timer & Interrupt/*.exe
+Tools/NVIDIA Inspector/*.exe

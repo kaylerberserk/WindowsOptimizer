@@ -13,6 +13,10 @@ TOTAL = re.compile(r'\s*set /a "(\w+)_TOTAL=(\d+)"', re.I)
 TERMINAL = re.compile(r"^\s*@?(goto\s*:?\S+|exit(\s+/b)?(\s+\S+)?)\s*$", re.I)
 BUILTIN = {"EOF"}
 MAX_CMD_LINE = 8191
+MAX_AGENTS_LINES = 150
+RBLK_MARKER = re.compile(r"^\s*rem\s+WINOPT_REG_(START|END)\s+(RBLK_\d+)\s*$", re.I)
+RBLK_REF = re.compile(r"\b(RBLK_\d+)\b")
+PS_FUNC = re.compile(r"^\s*function\s+([A-Za-z0-9_-]+)\b", re.I)
 
 
 def check_format(data):
@@ -259,6 +263,75 @@ def check_payloads(lines):
     return len(payloads), problems
 
 
+def check_rblk(lines):
+    """Every REM WINOPT_REG_START/END RBLK_n block must be paired and referenced by a caller."""
+    starts, ends, refs, problems = {}, {}, set(), []
+    open_block = None
+    for n, line in enumerate(lines, 1):
+        m = RBLK_MARKER.match(line)
+        if m:
+            kind, name = m.group(1).upper(), m.group(2)
+            if kind == "START":
+                if name in starts:
+                    problems.append(f"L{n}: duplicate WINOPT_REG_START {name} (first L{starts[name]})")
+                if open_block is not None:
+                    problems.append(f"L{n}: nested WINOPT_REG_START {name} inside {open_block}")
+                starts[name] = n
+                open_block = name
+            else:
+                if name in ends:
+                    problems.append(f"L{n}: duplicate WINOPT_REG_END {name} (first L{ends[name]})")
+                if open_block != name:
+                    problems.append(f"L{n}: WINOPT_REG_END {name} does not match open block {open_block or 'none'}")
+                ends[name] = n
+                open_block = None
+        elif not COMMENT.match(line):
+            refs.update(RBLK_REF.findall(line))
+    if open_block is not None:
+        problems.append(f"L{starts[open_block]}: unclosed WINOPT_REG_START {open_block}")
+    for name in sorted(set(starts) - set(ends)):
+        problems.append(f"L{starts[name]}: WINOPT_REG_START {name} has no WINOPT_REG_END")
+    for name in sorted(set(ends) - set(starts)):
+        problems.append(f"L{ends[name]}: WINOPT_REG_END {name} has no WINOPT_REG_START")
+    for name in sorted(set(starts) - refs):
+        problems.append(f"L{starts[name]}: {name} is never called")
+    for name in sorted(refs - set(starts)):
+        problems.append(f"RBLK target {name} has no WINOPT_REG_START block")
+    return len(starts), problems
+
+
+def check_ps_functions(lines):
+    """Every PowerShell function defined in ::*PS/::PSHOST payloads must be referenced."""
+    ps_code, funcs = [], []
+    for n, line in enumerate(lines, 1):
+        m = re.match(r"^::([A-Z]+PS|PSHOST) (.*)$", line)
+        if not m:
+            continue
+        block, code = m.group(1), m.group(2)
+        ps_code.append(code)
+        fm = PS_FUNC.match(code)
+        if fm:
+            funcs.append((n, block, fm.group(1)))
+    body = "\n".join(ps_code)
+    problems = [
+        f"L{n}: ::{block} function {name} is never called"
+        for n, block, name in funcs
+        if len(re.findall(r"\b" + re.escape(name) + r"\b", body, re.I)) <= 1
+    ]
+    return len(funcs), problems
+
+
+def check_agents_budget(path):
+    """Enforce a compact context budget on the repository root AGENTS.md when present."""
+    agents = Path(path).resolve().parent / "AGENTS.md"
+    if not agents.is_file():
+        return None, []
+    count = len(agents.read_text(encoding="utf-8").splitlines())
+    if count > MAX_AGENTS_LINES:
+        return count, [f"AGENTS.md has {count} lines (budget: <= {MAX_AGENTS_LINES})"]
+    return count, []
+
+
 def main(path):
     try:
         data = Path(path).read_bytes()
@@ -275,7 +348,13 @@ def main(path):
     calls, engine_problems = check_engine(lines)
     bars, progress_problems = check_progress(lines)
     payload_count, payload_problems = check_payloads(lines)
-    all_problems = problems + struct_problems + engine_problems + progress_problems + payload_problems
+    rblk_count, rblk_problems = check_rblk(lines)
+    ps_func_count, ps_func_problems = check_ps_functions(lines)
+    agents_lines, agents_problems = check_agents_budget(path)
+    all_problems = (
+        problems + struct_problems + engine_problems + progress_problems
+        + payload_problems + rblk_problems + ps_func_problems + agents_problems
+    )
     for problem in all_problems:
         print(f"[FAIL] {problem}")
     if all_problems:
@@ -284,7 +363,9 @@ def main(path):
     print("[OK] structure: paren depth 0, no orphan ')', no label/unsafe echo in block")
     print(f"[OK] engine: {calls} PowerShell calls, every action and variable known to both sides")
     print(f"[OK] progress: {bars} bars, every announced total matches its steps")
-    print(f"[OK] payloads: {payload_count} ::*PS/::PSHOST blocks, loaders/offsets/sentinels/arities match")
+    print(f"[OK] payloads: {payload_count} ::*PS/::PSHOST blocks, {ps_func_count} PS functions, {rblk_count} RBLK blocks")
+    if agents_lines is not None:
+        print(f"[OK] context: AGENTS.md {agents_lines}/{MAX_AGENTS_LINES} lines")
     return 0
 
 

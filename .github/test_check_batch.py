@@ -141,6 +141,39 @@ class CheckBatchTests(unittest.TestCase):
         self.assertEqual(unloaded.returncode, 1)
         self.assertIn("has no loader reference", unloaded.stdout)
 
+    def test_rblk_ps_functions_and_agents_budget(self):
+        dead_rblk = self._run(
+            b"@echo off\r\n"
+            b"REM WINOPT_REG_START RBLK_1\r\n"
+            b"echo hi\r\n"
+            b"REM WINOPT_REG_END RBLK_1\r\n"
+            b"exit /b 0\r\n"
+        )
+        self.assertEqual(dead_rblk.returncode, 1)
+        self.assertIn("RBLK_1 is never called", dead_rblk.stdout)
+
+        dead_fn = self._run(
+            b"@echo off\r\n"
+            b"powershell -Command \"$c=@(foreach($l in $x){if($l.StartsWith('::DEMOPS ')){$l.Substring(9)}})\"\r\n"
+            b"exit /b 0\r\n"
+            b"::DEMOPS function Unused-Helper { 1 }\r\n"
+            b"::DEMOPS exit 0\r\n"
+        )
+        self.assertEqual(dead_fn.returncode, 1)
+        self.assertIn("function Unused-Helper is never called", dead_fn.stdout)
+
+        with tempfile.TemporaryDirectory(prefix="winopt-check-") as td:
+            p = Path(td) / "sample.cmd"
+            p.write_bytes(b"@echo off\r\nexit /b 0\r\n")
+            (Path(td) / "AGENTS.md").write_text("line\n" * 151, encoding="utf-8")
+            res = subprocess.run(
+                [sys.executable, "-B", str(CHECK), str(p)],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(res.returncode, 1)
+            self.assertIn("AGENTS.md has 151 lines", res.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()
