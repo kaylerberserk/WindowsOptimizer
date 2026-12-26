@@ -34,6 +34,6 @@ Agent instructions are English; human documentation and console messages are Fre
 
 ## Execution guards
 
-- **Never run the full batch on a real machine** (it mutates system settings). Full runs belong in `~/vms/win11/` under `winopt-bench`'s authorization/operator rules (which exclude `pc-gaming` until explicitly requested, give each agent its own disposable VM, and distinguish VM mechanics from gaming gains).
+- **Never run the full batch on a real machine** (it mutates system settings). Full runs belong in `~/vms/win11/` under `winopt-bench`'s authorization/operator rules (which open `pc-gaming` to targeted checks and fixes, never to a full batch, give each agent its own disposable VM, and distinguish VM mechanics from gaming gains).
 - **Windows 10 is out of scope**: never run win11 and win10 VMs simultaneously or stop/reset another thread's VM.
 - **Destructive / remote actions**: obtain explicit confirmation for published commit amendment, `reset --hard`, file deletion, `main` or remote changes unless already authorized in the current scope. Preserve unknown files as potential active work.
