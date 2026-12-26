@@ -4191,7 +4191,7 @@ del /s /q /f "%SystemRoot%\System32\LogFiles\*.log" >nul 2>&1
 del /s /q /f "%SystemRoot%\Panther\*.log" >nul 2>&1
 
 call :CLEAN_PROGRESS "Fichiers de crash et dumps"
-del /s /q /f "%SystemRoot%\Minidump\*.*" >nul 2>&1
+forfiles /p "%SystemRoot%\Minidump" /s /d -30 /c "cmd /c if @isdir==FALSE del /q /f @path" >nul 2>&1
 del /q /f "%SystemRoot%\*.dmp" >nul 2>&1
 del /s /q /f "%SystemRoot%\LiveKernelReports\*.dmp" >nul 2>&1
 del /s /q /f "%SystemRoot%\System32\Sysdata\*.dmp" >nul 2>&1
@@ -8538,7 +8538,7 @@ exit /b 0
 ::PSHOST 
 ::PSHOST $sbCleanMgr = {
 ::PSHOST     $root = 'SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\VolumeCaches'
-::PSHOST     $names = 'Active Setup Temp Folders','BranchCache','Content Indexer Cleaner','Delivery Optimization Files','Device Driver Packages','Diagnostic Data Viewer database files','Downloaded Program Files','GameNewsFiles','GameStatisticsFiles','GameUpdateFiles','Language Pack','Memory Dump Files','Offline Pages Files','Old ChkDsk Files','RetailDemo Offline Content','Service Pack Cleanup','Setup Log Files','System error memory dump files','System error minidump files','Temporary Files','Temporary Setup Files','Temporary Sync Files','Thumbnail Cache','Update Cleanup','Upgrade Discarded Files','Windows Defender','Windows Error Reporting Archive Files','Windows Error Reporting Files','Windows Error Reporting Queue Files','Windows Error Reporting System Archive Files','Windows Error Reporting System Queue Files','Windows Error Reporting Temp Files','Windows Upgrade Log Files'
+::PSHOST     $names = 'Active Setup Temp Folders','BranchCache','Content Indexer Cleaner','Delivery Optimization Files','Device Driver Packages','Diagnostic Data Viewer database files','Downloaded Program Files','GameNewsFiles','GameStatisticsFiles','GameUpdateFiles','Language Pack','Memory Dump Files','Offline Pages Files','Old ChkDsk Files','RetailDemo Offline Content','Service Pack Cleanup','Setup Log Files','System error memory dump files','Temporary Files','Temporary Setup Files','Temporary Sync Files','Thumbnail Cache','Update Cleanup','Upgrade Discarded Files','Windows Defender','Windows Error Reporting Archive Files','Windows Error Reporting Files','Windows Error Reporting Queue Files','Windows Error Reporting System Archive Files','Windows Error Reporting System Queue Files','Windows Error Reporting Temp Files','Windows Upgrade Log Files'
 ::PSHOST     $hklm = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Default'); $flag = $null; $keys = @()
 ::PSHOST     try {
 ::PSHOST         $top = $hklm.OpenSubKey($root, $false)
