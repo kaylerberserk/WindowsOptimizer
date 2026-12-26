@@ -332,7 +332,6 @@ if !errorlevel! EQU 3 (
 )
 if !errorlevel! EQU 1 set "PROFIL_POWER=1"
 if !errorlevel! EQU 2 set "PROFIL_POWER=0"
-goto :CHOISIR_PROFILS_DONE
 
 :CHOISIR_PROFILS_DONE
 call :INIT_PROFILS
@@ -631,7 +630,6 @@ set "SAFE_PRIVACY=1"
 set "SAFE_BACKGROUND=1"
 set "SAFE_WIDGETS=0"
 set "SAFE_RUNTIMES=0"
-goto :PERSONNALISER_RECOMMANDE
 
 :PERSONNALISER_RECOMMANDE
 call :SCREEN_HEADER " PREFERENCES WINDOWS - ETAPE 1 / 4"
@@ -668,7 +666,6 @@ echo Telechargements Microsoft signes ; les runtimes installes ne sont pas annul
 call :COMMON_YES_NO "%STYLE_BOLD%%COLOR_YELLOW%Runtimes [O=Verifier / N=Ignorer / M=Annuler] : %COLOR_RESET%" SAFE_RUNTIMES
 if !errorlevel! EQU 2 goto :MENU_PRINCIPAL
 
-:RECAP_RECOMMANDE
 call :SCREEN_HEADER " PREFERENCES WINDOWS - PRET A APPLIQUER"
 echo Aucun reglage applique avant validation. Personnalisez si besoin.
 echo.
@@ -1106,7 +1103,6 @@ echo %COLOR_CYAN%---------------------------------------------------------------
 echo.
 call :COMMON_YES_NO "%STYLE_BOLD%%COLOR_YELLOW% Votre choix [O/N/M] : %COLOR_RESET%" DESACTIVER_UAC
 if !errorlevel! EQU 2 goto :TOUT_OPTIMISER_QUESTIONS
-goto :TOUT_OPTIMISER_RECAPITULATIF
 
 :TOUT_OPTIMISER_RECAPITULATIF
 call :SCREEN_HEADER " TOUT OPTIMISER"
@@ -3283,7 +3279,7 @@ echo.
 echo %COLOR_YELLOW%[3]%COLOR_RESET% %COLOR_RED%PERFORMANCE MAX%COLOR_RESET%  %COLOR_RED%DECONSEILLE%COLOR_RESET%
 echo %COLOR_WHITE%    Reduit davantage la securite et peut bloquer des anti-cheats.%COLOR_RESET%
 call :SUBMENU_CHOICE "principal" "Choisissez une option [1-3, M] : " 123M
-if !errorlevel! EQU 4 goto :PROTECTIONS_RETURN
+if !errorlevel! EQU 4 goto :MENU_PRINCIPAL
 if !errorlevel! EQU 3 goto :PROTECTIONS_PERF_MAX
 if !errorlevel! EQU 2 goto :PROTECTIONS_GAMING
 if !errorlevel! EQU 1 goto :PROTECTIONS_WINDOWS_DEFAULT
@@ -3450,9 +3446,6 @@ set "SECURITY_APPLY_RC="
 
 call :FINISH_ACTION "Mode Performance max"
 goto :TOGGLE_PROTECTIONS_NOYAU
-
-:PROTECTIONS_RETURN
-goto :MENU_PRINCIPAL
 
 :APPLY_SMARTSCREEN_DISABLE_EXTRA
 echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%La protection peut etre restauree depuis le profil Defender.%COLOR_RESET%
@@ -4945,7 +4938,6 @@ set "VC2015X64="
 set "VCINSTALL="
 set "VCINSTALLED_COUNT="
 set "VC_EXIT="
-goto :INSTALLER_DIRECTX_SECTION
 
 :INSTALLER_DIRECTX_SECTION
 echo.
@@ -5641,7 +5633,6 @@ exit /b !errorlevel!
 
 :SET_TCP_PROFILE
 setlocal
-set "WINOPT_TCP_MODE=%~1"
 call :PS_CALL NETSH_TCP "%~1"
 set "WINOPT_TCP_RESULT=!errorlevel!"
 endlocal & set "WINOPT_PS_PIPE=%WINOPT_PS_PIPE%" & exit /b %WINOPT_TCP_RESULT%
@@ -5821,10 +5812,8 @@ ver >nul
     echo PROFIL_USAGE=!PROFIL_USAGE!
     echo PROFIL_POWER=!PROFIL_POWER!
     echo IS_NORMAL_ECO_LAPTOP=!IS_NORMAL_ECO_LAPTOP!
-    echo AIO_MODE=!AIO_MODE!
     echo DESACTIVER_UAC=!DESACTIVER_UAC!
     echo DESACTIVER_ANIMATIONS=!DESACTIVER_ANIMATIONS!
-    echo HW_RAM=!HW_RAM!
     echo RAM_GB=!RAM_GB!
     echo HOSTS=!HOSTS!
     echo WINOPT_TASK_NAME=!WINOPT_TASK_NAME!
@@ -5846,7 +5835,6 @@ ver >nul
     echo AIO_RUNTIME_PID=!AIO_RUNTIME_PID!
     echo ARG1=!WINOPT_PS_ARG1!
     echo ARG2=!WINOPT_PS_ARG2!
-    echo ARG3=!WINOPT_PS_ARG3!
 ) >"%WINOPT_PS_DIR%\req.txt" || exit /b 1
 if not defined WINOPT_PS_PIPE goto :PS_ONCE
 <%WINOPT_PS_PIPE% set /p WINOPT_PS_RC= 2>nul
