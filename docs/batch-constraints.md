@@ -21,12 +21,12 @@
 
 - `INIT_PROFILS` owns normalization and composite flags: usage owns input/I/O/GPU latency; power owns energy/NIC/plan.
 - Gaming+MaxPerf alone turns RSC and LSO off. MaxPerf disables adapter power saving for both usages (EEE, green Ethernet, the `$powerSaving` list); Normal keeps Wake-on-LAN and flow control.
-- *Tout optimiser* never changes Defender, UAC or the processor protections: they are single tools under **[A]**, because a novice cannot judge that trade. `:ALLEGER_DEFENDER_SECTION` captures the scan settings, then lightens them (`ScanAvgCPULoadFactor=5`, low priority, no weekly scan).
+- *Tout optimiser* changes Defender and the processor protections only on an explicit answer (author's request, 2026-12-26), never for the Internet usage: **A** keeps them, **B** applies `:APPLIQUER_PROFIL_SECURITE` and lightens Defender, **C** also stops Defender and falls back to **B** when Tamper Protection refuses. `AIO_SECU_AVANT` holds the state left by the script, so **A** restores only what it reduced. UAC brings no speed: it stays under **[R]**. `:ALLEGER_DEFENDER_SECTION` captures the scan settings, then lightens them (`ScanAvgCPULoadFactor=5`, low priority, no weekly scan).
 - `Set-MpPreference` fails with `0x800106ba` or `0x80041013` while Defender replaces its platform (event 2014), although `WinDefend` may still report `Running`. Do not add a retry: one lasting a minute still failed in 4 of 14 VM runs (2026-12-22). `:DESACTIVER_DEFENDER_RUN` stops and tells the user to try again later.
 - Read Defender through its WMI classes (`MSFT_MpComputerStatus`, `MSFT_MpPreference`): the first `Get-Mp*` call loads the whole module (2.9 s, then 0.14 s; VM, 2026-12-26). `DEFENDER_LIGHT` writes only when a scan setting differs.
 - `:RESTORE_DEFENDER_PERF_SECTION` puts the captured scan settings back. Reactivating Defender calls it before writing its own protections, because the capture may predate a partial shutdown.
 - The four answers map to usage/power: play `0/0`, play but economical `0/1`, office `1/1`, creation `1/0` (`:USAGE_PROFIL`). `Invoke-DetectHardware` advises one from the chassis, the game launchers, the creation programs and the graphics card; it only reads, and shows its reason. Without a readable answer every action falls back to office.
-- *Tout optimiser* stores the other answers as `Choix` (extras, look, Valorant) beside the profile. The detection corrects them when the user changed Copilot or the animations since, so a second run never undoes that choice.
+- *Tout optimiser* stores the other answers as `Choix` (five letters: extras, look, Valorant, protections, NVMe driver) beside the profile. The detection corrects them when the user changed Copilot, the animations, the protections or the NVMe driver since, so a second run never undoes that choice.
 - Timer diagnostic BCD overrides are removed for every profile.
 - Wait for the restore point attempt, then silently select the target power plan before sections 1–6 write `SCHEME_CURRENT`; section 7 still executes in sequence.
 - Finish runtime downloads before restarting network adapters.
@@ -46,8 +46,9 @@
 ## Interaction
 
 - Every menu key is a letter: digits need Shift on AZERTY, and `choice.exe` cannot show it. Each prompt names its screen (`Usage [`, `Outils [`), because the lab drives the menus by that text. No prompt may repeat another, and no other line may end with `:`.
-- A question belongs in *Tout optimiser* only when its answer changes the result and the PC cannot tell it. Keep edits local until **[O]** confirms the summary. **[M]** discards the whole draft, including edits from the verification screen. List the app targets from the same catalogue used for removal. A tool that *Tout optimiser* already covers stays under **[A]** only when it is useful alone.
-- During *Tout optimiser*, each section writes to its own file under `AIO_DIR`: a resident child keeps an inherited log handle, and a second `>>` to that file fails and skips the command. `JOURNAL` joins them without colours into `%ProgramData%\WindowsOptimizer\Journal.txt`. The tools under **[A]** do the same: `:OUTIL_DEBUT`, the action redirected to `!AIO_LOG!`, then `:OUTIL_FIN rc "done" "refused"`, which appends to the same file. A redirected action must never pause or ask: put its question before `:OUTIL_DEBUT`. The screen shows one line per step, and a sentence without jargon for each failure.
+- The file stays 7-bit ASCII, yet screens show French accents: write `%EA%` é, `%EG%` è, `%EX%` ê, `%AG%` à, `%AX%` â, `%CC%` ç, `%IX%` î, `%OX%` ô, `%UX%` û, `%EM%` É, `%EN%` È, `%AM%` À. They hold plain letters until `DETECT_HARDWARE` returns the real ones in the console code page, which degrades them by itself where it lacks them. In `::HISTPS` text, use `{ea}`-style tokens, resolved by its `Write-Host`. The lab compares screens without accents.
+- A question belongs in *Tout optimiser* only when its answer changes the result and the PC cannot tell it. Keep edits local until **[O]** confirms the summary. **[M]** discards the whole draft, including edits from the verification screen. List the app targets from the same catalogue used for removal. A tool that *Tout optimiser* already covers stays under **[R]** when undoing it alone is useful, and leaves the menus otherwise. **[A]** holds only what *Tout optimiser* must not do unasked.
+- During *Tout optimiser*, each section writes to its own file under `AIO_DIR`: a resident child keeps an inherited log handle, and a second `>>` to that file fails and skips the command. `JOURNAL` joins them without colours into `%ProgramData%\WindowsOptimizer\Journal.txt`. The tools under **[A]** and **[R]** do the same: `:OUTIL_DEBUT`, the action redirected to `!AIO_LOG!`, then `:OUTIL_FIN rc "done" "refused"`, which appends to the same file. A redirected action must never pause or ask: put its question before `:OUTIL_DEBUT`. The screen shows one line per step, and a sentence without jargon for each failure.
 - `:SCREEN_HEADER` draws every title. A screen fits in 79 columns and 29 rows.
 - `shutdown /r /t N` with `N>0` implies `/f`: keep the restart question.
 - Failed `choice.exe` (`255`, closed input) must never apply settings or loop forever.
@@ -87,7 +88,18 @@
 - Gaming writes `NtfsDisableLastAccessUpdate=0x80000001`, `NtfsDisable8dot3NameCreation=1`, `NtfsDisableCompression=1`, `NtfsMemoryUsage=2` and `NtfsMftZoneReservation=2`; Normal writes the stock values. They were retired on 2026-07-15 without a measurement and restored on the author's decision (2026-12-22). Mechanism read in `ntfs.sys` build 26300 with Microsoft symbols: `NtfsMemoryUsage=2` doubles the extent-map cache limits (16000/8000 to 32000/16000) and the free ERESOURCE limit, any other value counts as `1`; `NtfsMftZoneReservation` multiplies an MFT zone capped at 200 MB, `0` counts as `1`. Keep the high bit of the last-access value: a plain `1` was reset to `0x80000002` at the next boot in the VM (26100.9949). The stock last-access policy is managed by Windows and depends on the size of the system volume. No gaming gain is measured.
 - Keep Windows TRIM scheduling.
 - *Tout optimiser* starts manual TRIM in the persistent host or the runtime worker. Both background paths enable delete notifications first because they can run before section 3. Standalone execution uses section 3 directly. The Storage module contains scripts and needs `-ExecutionPolicy Bypass`.
-- Native `nvmedisk.sys` support is documented for Server 2025; leave existing feature overrides and storage driver parameters alone. In **[V]**, resolve the system volume to one disk and check the present device service for its exact instance. Neither a feature ID, the existence of a driver file nor another SSD proves the active stack.
+- Native NVMe driver (`nvmedisk.sys`), requested for every usage except Internet. Proof on an emulated NVMe system disk, build 26300.9457, 2026-12-26, one restart per row, driver read from the device service:
+
+  | Values set to `1` under `HKLM\SYSTEM\CurrentControlSet\Policies\Microsoft\FeatureManagement\Overrides` | Driver after restart |
+  |---|---|
+  | `735209102`, `1853569164`, `156965516` (the published recipe) | `disk` |
+  | `1853569164`, `3244671118` | `disk` |
+  | `735209102`, `1853569164`, `3244671118` | `disk` |
+  | `1853569164`, `156965516`, `3244671118` | `nvmedisk` |
+  | all four | `nvmedisk` |
+  | none | `disk` |
+
+  `3244671118` is feature 60786016 and `735209102` is `NativeNVMeStackForGeClient`, kept for 24H2/25H2. Windows started from that disk with BitLocker active (TPM, PCR 7 and 11) in both directions without asking for the recovery key, and in safe mode. Microsoft does not support this opt-in on Windows 11 and may block it: the values then change nothing. `Get-NvmeState` therefore requires `stornvme`, `nvmedisk.sys`, both SafeBoot entries and build 26100, and **[V]** reads the device service of the exact system disk instead of trusting a value.
 
 ## History engine
 
@@ -135,7 +147,7 @@
 - Preserve `PacketCoalescingFilter`. It targets selected broadcast and multicast traffic such as ARP and SSDP. The existing TCP RSC settings are separate.
 - The network menu and *Tout optimiser* request `ecncapability=disabled` in both usage profiles and report command failure. This setting applies to TCP congestion signalling. The manual Energy menu does not change it.
 - Normal+Eco laptops enable TCP pacing `always`; other Normal profiles keep `off`, applied by `:APPLIQUER_PACING_TCP` from network and energy paths. ECN stays disabled and congestion provider stays `cubic`. Local Wi-Fi paired tests (11 rounds): throughput median +4.5 %, 9/11 better; ping median -0.8 ms, 9/11 better; web TTFB mixed (7/11 better overall, but 2/5 better and +5.7 ms mean on the 5 clean-link confirmation rounds).
-- The energy tool **[A]** -> `[P]` keeps the current usage (saved answer, else the detected advice) and changes only the power axis, so pacing never inherits a Gaming default on an office PC.
+- The energy tool **[R]** -> `[P]` keeps the current usage (saved answer, else the detected advice) and changes only the power axis, so pacing never inherits a Gaming default on an office PC.
 - `LanmanServer` `Size=1` is the client default; `FastSendDatagramThreshold=65536` equals the static default in `afd.sys` on build 26300.10253, already above the largest UDP datagram, so no profile writes it. `Tcp1323Opts` is translated by `tcpipreg.sys`: `1` becomes `2` and any other value becomes `0`, so the former `3` never meant what the old documentation says. No profile writes it.
 - Remove `TcpAckFrequency` and `TcpDelAckTicks` symmetrically across Tcpip and Tcpip6 interfaces, including disconnected ones. `tcpipreg.sys` reads both, but they only change TCP acknowledgements: UDP game traffic has none, and downloads send more packets. Retired from Gaming on the author's decision (2026-12-23). The profiles never write the retired `TCPNoDelay`; `::HISTPS` removes it. Microsoft documents `TcpAckFrequency` only under `Tcpip`.
 
@@ -197,7 +209,7 @@
 - Defender reactivation must mirror direct `Start=4` writes even when SCM rejects a loaded-driver change; report effective state on both paths.
 - The `hosts` block makes Defender flag the file (`SettingsModifier:Win32/PossibleHostsFileHijack`); Microsoft documents a Defender exclusion for a deliberately modified `hosts` file.
 - Do not exclude hosts automatically. Remove an existing exact-path exclusion only with explicit confirmation.
-- Telemetry block reversibility: `[A] -> [H] -> [C]` (`:RECUPERATION_HOSTS_BLOCK` -> `HOSTS_UNBLOCK` in `::PSHOST`) removes only the `# Telemetry Block Start` / `# Telemetry Block End` block via `$sbHosts` with `$unblock = $true`. It reuses Latin-1 (`28591`), pre-write backup under `Hosts\hosts_<guid>.bak`, atomic `.tmp` copy, `IsReadOnly`/attribute preservation, and `ipconfig /flushdns`. User entries (including standalone `0.0.0.0` lines outside markers) and unclosed `# Telemetry Block Start` lines without a matching End marker are never deleted; an absent block returns `3` with no backup or write.
+- Telemetry block reversibility: `[R] -> [H] -> [C]` (`:RECUPERATION_HOSTS_BLOCK` -> `HOSTS_UNBLOCK` in `::PSHOST`) removes only the `# Telemetry Block Start` / `# Telemetry Block End` block via `$sbHosts` with `$unblock = $true`. It reuses Latin-1 (`28591`), pre-write backup under `Hosts\hosts_<guid>.bak`, atomic `.tmp` copy, `IsReadOnly`/attribute preservation, and `ipconfig /flushdns`. User entries (including standalone `0.0.0.0` lines outside markers) and unclosed `# Telemetry Block Start` lines without a matching End marker are never deleted; an absent block returns `3` with no backup or write.
 
 ## AI
 
@@ -223,7 +235,7 @@
 
 - After stopping Explorer, call `:RELANCER_EXPLORATEUR`: Windows usually restarts it alone, and a second `start explorer.exe` opens a folder window (VM capture, 2026-12-26).
 - `CLEAN_LIGHT` runs unattended inside *Tout optimiser*, so it only deletes what nobody can miss: temporary files created and written before both the last boot and yesterday (no running program can own them), crash reports older than 30 days and the Delivery Optimization cache. It skips reparse points and never calls `:NETTOYAGE_AVANCE_WINDOWS`, which would delete `Windows.old` when `SKIP_PAUSE=1`.
-- `AIO_POINT` reuses a restore point of this script younger than 24 hours; `POINT_RESTAURER` only accepts points named `WindowsOptimizer_` or `Optimizations_` (older versions).
+- `AIO_POINT` reuses a restore point of this script younger than 24 hours; `POINT_RESTAURER` only accepts points named `WindowsOptimizer_` or `Optimizations_` (older versions). *Tout optimiser* creates it before `SELECT_TARGET_POWER_SCHEME`: a point taken later restored the already changed power plan (VM, 2026-12-26).
 - `RETIRER_APPLIS` removes, for the current user only, the apps in `$extras`. Never add Clipchamp, Get Help, Quick Assist, Office Hub, Family or Maps: people use them without knowing their name.
 - Preserve Diagnosis/WER roots and ACLs, Windows Update `DataStore`/`ReportingEvents.log`, active System/Application/Security event logs, recovery `$SysReset`/`$Windows.~BT`/`$Windows.~WS`, ESD/user recovery data, performance caches and Recall snapshots.
 - Old Windows installation deletion requires confirmation.
@@ -236,7 +248,7 @@
 ## Backup/restore
 
 - Retain the five newest batch copies.
-- `Tout optimiser` adds the `runas` verbs in section 1, then may apply the Windows defaults in the same run: restore the verbs only outside `AIO_MODE=1` (**[A]** -> `[K]` -> `[A]`).
+- `Tout optimiser` adds the `runas` verbs in section 1, then may apply the Windows defaults in the same run: restore the verbs only outside `AIO_MODE=1` (**[R]** -> `[K]` -> `[A]`).
 - Capture both `runas` verbs before changing ownership; require complete native exports plus atomic hash-bound receipts.
 - Preserve unverifiable legacy/partial captures and refuse writes.
 - Verify hashes/scope before import, retain captures on refusal/readback mismatch, mark restoration before resumable cleanup and remove the receipt last.
@@ -270,7 +282,7 @@
 
 ## Sources
 
-- [Microsoft’s native NVMe announcement for Windows Server 2025](https://techcommunity.microsoft.com/blog/WindowsServerNewsandBestPractices/announcing-native-nvme-in-windows-server-2025-ushering-in-a-new-era-of-storage-p/4477353) and [community notes on client build compatibility](https://github.com/SysAdminDoc/win11-nvme-driver-patcher#windows-version-compatibility). The Server opt-in is not a validated Windows 11 procedure.
+- [Microsoft’s native NVMe announcement for Windows Server 2025](https://techcommunity.microsoft.com/blog/WindowsServerNewsandBestPractices/announcing-native-nvme-in-windows-server-2025-ushering-in-a-new-era-of-storage-p/4477353) and [community notes on client build compatibility](https://github.com/SysAdminDoc/win11-nvme-driver-patcher#windows-version-compatibility). Microsoft documents the opt-in for Server only.
 
 - [Edge NetworkPredictionOptions](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies/networkpredictionoptions) (2026-12-26). A mandatory policy overrides the user setting. Old versions also wrote it, and the other background and Edge suggestion policies, as mandatory values: the historical catalogue removes them once, with an undo, unless the preferences receipt shows that the user chose them (`Test-Own`). On 2026-12-26 a VM seeded with 259 historical values ended *Tout optimiser* with only the values this version writes, those of class `D` and those kept on purpose (display scale, Storage Sense defaults, boot trace). An extension can independently [disable prefetching](https://github.com/gorhill/uBlock/wiki/Dashboard%3A-Settings).
 
