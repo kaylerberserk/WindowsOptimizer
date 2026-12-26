@@ -7645,6 +7645,7 @@ exit /b 0
 ::TIMERPS public class WinOptTimerCal {
 ::TIMERPS   [DllImport("ntdll.dll")] static extern int NtQueryTimerResolution(out uint minR, out uint maxR, out uint curR);
 ::TIMERPS   [DllImport("ntdll.dll")] static extern int NtSetTimerResolution(uint desR, bool setR, out uint curR);
+::TIMERPS   [DllImport("kernel32.dll")] static extern bool SetProcessInformation(IntPtr process, int kind, uint[] state, int size);
 ::TIMERPS   class Row {
 ::TIMERPS     public int Res, Late, Count;
 ::TIMERPS     public double Sum, Squares, Cost;
@@ -7721,6 +7722,8 @@ exit /b 0
 ::TIMERPS   public static string Run() {
 ::TIMERPS     ThreadPriority prev = Thread.CurrentThread.Priority;
 ::TIMERPS     Random rng = new Random(1337);
+::TIMERPS     // Windows 11 ignores timer requests from hidden processes: opt out (PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION).
+::TIMERPS     try { SetProcessInformation(Process.GetCurrentProcess().Handle, 4, new uint[] { 1, 4, 0 }, 12); } catch {}
 ::TIMERPS     try {
 ::TIMERPS       Thread.CurrentThread.Priority = ThreadPriority.Highest;
 ::TIMERPS       uint maxR;
@@ -8594,6 +8597,8 @@ exit /b 0
 ::PSHOST             $dst = Join-Path $bd ('hosts_' + [guid]::NewGuid().ToString('N') + '.bak')
 ::PSHOST             Copy-Item -LiteralPath $h -Destination $dst -Force
 ::PSHOST             if (-not (Test-Path -LiteralPath $dst) -or ((Get-Item -LiteralPath $dst).Length -ne (Get-Item -LiteralPath $h).Length)) { return 2 }
+::PSHOST             # One backup per distinct content: keep the oldest copy of each.
+::PSHOST             try { Get-ChildItem -LiteralPath $bd -Filter 'hosts_*.bak' -Force | Sort-Object CreationTime | Get-FileHash -Algorithm SHA256 | Group-Object Hash | ForEach-Object { $_.Group | Select-Object -Skip 1 | Remove-Item -Force } } catch {}
 ::PSHOST         }
 ::PSHOST     } catch { return 2 }
 ::PSHOST     try {
