@@ -27,11 +27,14 @@ Le lanceur résout la révision publiée via l’API GitHub, télécharge le scr
 ### Premier parcours
 
 1. Créez un point de restauration avec **[R]**.
-2. Choisissez **[O] Tout optimiser**, puis indiquez votre usage et votre priorité d'énergie. Les [profils](#usage-et-énergie--tout-optimiser) sont indépendants, sur PC fixe comme portable.
-3. Répondez aux cinq questions : protections Windows, Defender, animations, IA (Windows, puis Edge et Chrome à part) et UAC. **N** conserve l'option concernée ; **M** annule. Gardez les protections actuelles en cas de doute, y compris pour Defender et l'UAC : les désactiver réduit la protection du PC.
-4. Vérifiez le récapitulatif : **O** lance, **R** repose les cinq questions, **M** annule. Aucun choix de ce parcours n'est appliqué avant confirmation.
+2. Appuyez sur **[O] Tout optimiser** pour voir la proposition. Le script reprend l’usage et l’énergie enregistrés pour ce compte. Sans profil lisible, il propose **Normal + Éco**.
+3. Si la proposition convient, appuyez sur **[O]** pour lancer. **[M]** annule avant toute application.
 
-Pour des préférences limitées avec sauvegarde ciblée, utilisez **[G] → [P]** ci-dessous. Les sections **[1] à [7]** restent accessibles séparément, après avertissement. Les limites du [retour arrière](#retour-arrière) s'appliquent aux profils globaux.
+Vous jouez sur ce PC ? **[J]** propose Gaming avec Performance max sur fixe ou Éco sur portable. **[B]** revient au quotidien (Normal + Éco). **[E]** change uniquement l’énergie. Vous pouvez ajuster ces deux [axes](#usage-et-énergie--tout-optimiser) sans quitter l’écran.
+
+**[P]** permet de choisir une option à la fois parmi six. Après chaque réponse, vous revenez au résumé. **[P] → [R]** efface toutes les demandes en attente. Par défaut, le script conserve ces choix. Les modifier se fait en dernier, car changer de profil ou d’énergie réinitialise ces options sur « Conserver ». Une désactivation demandée lors d’une utilisation précédente n’est jamais reconduite automatiquement.
+
+Pour des préférences limitées avec sauvegarde ciblée, utilisez **[G] → [P]**. Le [retour arrière](#retour-arrière) reste partiel.
 
 ### Préférences Windows avec sauvegarde — [G] → [P]
 
@@ -111,7 +114,7 @@ Visual C++ est considéré présent à partir de 14.40 pour chaque architecture 
 
 ### Usage et énergie — Tout optimiser
 
-Choisissez un usage et un niveau d'énergie. Les sections **[1] à [7]** ne demandent que les profils dont elles ont besoin.
+Vérifiez l’usage et l’énergie proposés avant de lancer. Les sections **[1] à [7]** ne demandent que les profils dont elles ont besoin.
 
 | Choix | Effet |
 |---|---|
@@ -125,7 +128,7 @@ Choisissez un usage et un niveau d'énergie. Les sections **[1] à [7]** ne dema
 ### Effets à connaître dans les profils
 
 - **Tous les profils** : moins de suggestions, d'historique (Explorateur, recherche) et de diagnostics Edge ; le son ne baisse plus pendant les appels. La recherche Windows reste disponible. Normal et Eco ne les rétablissent pas tous.
-- **Navigateurs** : l'accélération matérielle, QUIC et le DNS sécurisé automatique restent gérés nativement par Edge et Chrome (aucun bouton verrouillé, vous pouvez par exemple couper l'accélération graphique pour partager un flux protégé). Les réglages de préchargement, d'onglets en veille, d'économiseur d'énergie et d'arrière-plan (`[G] → [P]`) passent par le canal recommandé (`\Recommended`) : la valeur conseillée est proposée sans bloquer vos paramètres.
+- **Navigateurs** : l'accélération matérielle, QUIC et le DNS sécurisé automatique restent gérés nativement par Edge et Chrome (vous pouvez par exemple couper l'accélération graphique pour partager un flux protégé). Les réglages de préchargement, d'onglets en veille, d'économiseur d'énergie et d'arrière-plan (`[G] → [P]`) passent par le canal recommandé (`\Recommended`) : la valeur conseillée est proposée sans bloquer vos paramètres.
 - **Portable en Normal + Eco** : le journal de batterie et la page Alimentation et batterie des Paramètres restent fonctionnels. Aucun profil ne modifie l'hibernation ni le démarrage rapide.
 - **Normal + Eco** : le mode d'alimentation Windows est remis sur Équilibré (les surcharges « Performances maximales » sont retirées ; l'ancien mode est sauvegardé pour restauration via **[V] → [4]**), le Wi-Fi reste en économie d'énergie sur batterie (0 sur secteur, 2 sur batterie). Sur portable, le lissage TCP (pacing) est activé et la compression mémoire reste active même au-delà de 8 Go de RAM.
 - **Réseau, Performance Max** : économies d'énergie de la carte réseau réduites, selon ce que propose le pilote ; avec Gaming, regroupement des paquets (RSC, LSO) coupé en plus.
@@ -141,22 +144,25 @@ Choisissez un usage et un niveau d'énergie. Les sections **[1] à [7]** ne dema
 
 | Touche | Section | Fonction |
 |---|---|---|
-| **[O]** | Tout optimiser | Pose les questions d’usage, d’énergie et d’options Windows, puis demande confirmation. |
-| **[V]** | Vérifier mon PC | Cherche les restes d'anciennes versions, les protections affaiblies et les réglages qui ont changé, puis propose de corriger. |
-| **[1]** | Système, avancé | Réglages système, confidentialité, services et suggestions Windows. |
-| **[2]** | Mémoire | Gestion de la RAM selon les profils et de la compression mémoire selon la quantité de RAM. |
-| **[3]** | Disques | Gaming : dates d’accès, noms courts 8.3 et compression NTFS coupés, caches NTFS doublés. Normal : valeurs de Windows. Entretien des SSD et maintenance Windows conservés. |
-| **[4]** | GPU | Réglages graphiques et de latence compatibles avec le matériel. |
-| **[5]** | Réseau | Réglages de connexion et de la carte réseau selon l'usage et l'énergie. |
-| **[6]** | Input | Réglages clavier, souris et contrôleurs compatibles. |
-| **[7]** | Énergie | Plans d'alimentation et économies d'énergie. |
-| **[8]** | Sécurité | Choix du mode de protections Windows décrit ci-dessous. |
-| **[N]** | Nettoyage avancé | Supprime temporaires, caches, rapports et contenu de la corbeille. La suppression de `Windows.old` demande une confirmation séparée. |
+| **[O]** | Tout optimiser | Nettoie les anciens réglages, applique le profil choisi (Usage + Énergie) et propose **[P]** pour personnaliser les options Windows. |
+| **[V]** | Vérifier mon PC | Cherche les restes d'anciennes versions, les protections affaiblies et les réglages qui ont changé, puis propose de corriger ou d'annuler. |
+| **[A]** | Outils et réglages avancés | Affiche le matériel, les sections manuelles et les outils ci-dessous. |
+| **[Q]** | Quitter | Ferme le script. |
+
+Si le préchargement reste grisé dans Edge, consultez `edge://policy` puis vos extensions. La section Système retire les anciens verrous d’arrière-plan si la sauvegarde de ce compte confirme leur absence initiale et si leur valeur n’a pas changé.
+
+### Outils et raccourcis
+
+Ces touches fonctionnent aussi directement au menu principal. Utilisez **Maj + chiffre** sur un clavier AZERTY ou le pavé numérique.
+
+| Touche | Section | Fonction |
+|---|---|---|
 | **[R]** | Point de restauration | Crée un point de restauration système. |
-| **[G]** | Gestion Windows | Accède aux options de maintenance ci-dessous. |
+| **[G]** | Gestion Windows | Accède aux options de maintenance (Defender, UAC, animations, IA, apps, préférences, récupération, Valorant). |
+| **[N]** | Nettoyage avancé | Supprime temporaires, caches, rapports et contenu de la corbeille. La suppression de `Windows.old` demande une confirmation séparée. |
 | **[W]** | MAS | Lance l'outil externe MAS, à utiliser dans le respect des licences Windows/Office. |
 | **[T]** | WinUtil | Lance l'outil externe WinUtil. |
-| **[Q]** | Quitter | Ferme le script. |
+| **[1] à [8]** | Sections manuelles | Système, mémoire, disques, carte graphique, réseau, clavier et souris, énergie et protections. |
 
 ### Protections Windows — menu [8]
 
@@ -252,7 +258,7 @@ Il ne cible pas les dossiers Documents, Images ou Vidéos actuels, mais vide la 
 
 - **Gaming + Performance Max** applique les réglages du profil NVIDIA sans remplacer les personnalisations détectées. Le mode faible latence vise **Ultra**. Si un autre choix personnel est détecté, le script conserve l’ensemble des réglages de latence. Il vérifie Ultra en relisant le profil global. Un jeu avec Reflex peut utiliser son propre réglage. Gaming + Éco laisse le profil en place. Normal demande le retour aux valeurs du pilote pour les réglages enregistrés par cette version et encore identiques.
 - **Récupération NVIDIA**. Les versions antérieures ne conservaient pas la liste des modifications effectuées. Dans NVIDIA Profile Inspector, exportez vos profils avant de modifier le profil de base. Vérifiez notamment G-SYNC, VRR, rBAR, DLSS, la limite de fréquence et la mémoire CUDA. Rétablissez individuellement les valeurs du pilote que vous reconnaissez. Les 21 entrées retirées du fichier ne sont pas effacées automatiquement.
-- **Navigateurs**. L'accélération matérielle, QUIC et le DNS sécurisé ne sont plus forcés par stratégie obligatoire (leurs boutons restent modifiables et les anciens verrous sont retirés automatiquement par **Tout optimiser**). La section système suggère le préchargement Edge et Chrome via `\Recommended` en l’absence de stratégie. Sur un PC fixe, Normal + Performance Max suggère via `\Recommended` la désactivation des onglets en veille (Edge), de l'économiseur de mémoire (Chrome) et de l’économiseur d’énergie, tout en laissant chaque bouton modifiable dans les paramètres du navigateur. Les autres profils retirent ces valeurs recommandées si elles sont encore inchangées. **[G] → [P]** utilise aussi `\Recommended` pour limiter le démarrage rapide et l'arrière-plan sans griser les réglages.
+- **Navigateurs**. L'accélération matérielle, QUIC et le DNS sécurisé ne sont plus forcés par stratégie obligatoire (leurs boutons restent modifiables sauf si une autre stratégie ou extension les contrôle). La section système suggère le préchargement Edge et Chrome via `\Recommended` en l’absence de stratégie. Sur un PC fixe, Normal + Performance Max suggère via `\Recommended` la désactivation des onglets en veille (Edge), de l'économiseur de mémoire (Chrome) et de l’économiseur d’énergie, tout en laissant chaque bouton modifiable dans les paramètres du navigateur. Les autres profils retirent ces valeurs recommandées si elles sont encore inchangées. **[G] → [P]** utilise aussi `\Recommended` pour limiter le démarrage rapide et l'arrière-plan sans griser les réglages.
 - **Valorant** ne change qu'avec **[G] → [V]**, jeu fermé : tous les comptes Valorant du profil Windows élevé reçoivent plein écran, qualité minimale et VSync/HDR coupés. Résolution et clés non ciblées sont conservées. La restauration remplace les fichiers entiers par leur première sauvegarde `.winopt-backup`, écrasant les modifications ultérieures.
 - **Performance Max** mesure et lance SetTimerResolution immédiatement, même avec « Tout optimiser ». Le test balaie jusqu’à 51 valeurs de 0,500 à 0,550 ms par pas de 0,001 ms, affine la recherche autour du seuil où les réveils tardifs diminuent et vérifie le résultat. Un PC dont le minimum matériel est plus élevé est testé à ce minimum, jusqu’à 1,000 ms.
 - **Si un autre programme limite le test ou si les résultats fluctuent**, une valeur mesurée reste active. Le calibrage reprend automatiquement à la prochaine connexion, aussi après « Tout optimiser » ou un changement qui nécessite un redémarrage. Un résultat confirmé remplace le calibrage au démarrage par un lancement direct. En cas d’erreur technique, le script conserve la dernière mesure valide et signale tout échec de lancement. Ce test ne mesure ni les FPS ni la latence en jeu.
