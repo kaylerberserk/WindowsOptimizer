@@ -1029,6 +1029,11 @@ call :SCREEN_HEADER " REVENIR EN ARRI%EN%RE"
 echo   %COLOR_WHITE%Windows, les pilotes et les programmes redeviennent comme au%COLOR_RESET%
 echo   %STYLE_BOLD%%COLOR_WHITE%!VERIF_POINT!%COLOR_RESET%
 echo.
+if exist "%WINOPT_BACKUP_DIR%\Retour-*.xml" (
+    echo   %COLOR_WHITE%Vos r%EA%glages aussi : apparence, souris, confidentialit%EA%.%COLOR_RESET%
+) else (
+    echo   %COLOR_YELLOW%Vos r%EA%glages d'apparence et de souris resteront comme maintenant.%COLOR_RESET%
+)
 echo   %COLOR_WHITE%Vos documents, photos et musiques ne changent pas.%COLOR_RESET%
 echo   %COLOR_YELLOW%Les programmes install%EA%s depuis cette date seront retir%EA%s.%COLOR_RESET%
 echo   %COLOR_YELLOW%Le PC red%EA%marre tout seul et travaille quelques minutes.%COLOR_RESET%
@@ -8387,19 +8392,81 @@ exit /b 0
 ::PSHOST     return [bool]('WinOptNative' -as [type])
 ::PSHOST }
 ::PSHOST 
+::PSHOST $sbCompte = {
+::PSHOST     param($old)
+::PSHOST     $hkcu = [Microsoft.Win32.Registry]::CurrentUser; $bcdNames = 'disabledynamictick','useplatformclock','useplatformtick','tscsyncpolicy','hypervisorlaunchtype'
+::PSHOST     $whole = 'Software\Microsoft\OneDrive','Software\Microsoft\OneDrive\Accounts','Software\Microsoft\SkyDrive','Software\Classes\OneDrive'
+::PSHOST     $now = @{ Sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value; Valeurs = @{}; Entieres = @{}; Demarrage = @{} }
+::PSHOST     $text = [IO.File]::ReadAllText($env:WINOPT_SELF_BACKUP_SOURCE); $ids = @{}
+::PSHOST     foreach ($n in 'WindowsOptimizer\DirectX|DirectXUserGlobalSettings','Policies\Google\Chrome\Recommended|NetworkPredictionOptions') { $ids["Software\$n"] = 1 }
+::PSHOST     foreach ($m in [regex]::Matches($text, '(?i)HKCU(?::?\\|\|)([a-z][^"''|\r\n]*?)(?:" /v (?:"(?<n>[^"\r\n]+)"|(?<n>[^\s"]+))|" /ve\b|["''] ["''](?<n>[^"''\r\n]+)["'']|\|(?<n>[^|''\r\n]+)\|)')) {
+::PSHOST         $id = $m.Groups[1].Value.TrimEnd('\') + '|' + $m.Groups['n'].Value
+::PSHOST         if ($id -notmatch '%') { $ids[$id] = 1; continue }
+::PSHOST         if ($id -notmatch '%%~?([A-Z])') { continue }
+::PSHOST         $token = $Matches[0]; $open = 'for %%' + $Matches[1] + ' in ('; $from = $text.LastIndexOf($open, $m.Index, [StringComparison]::OrdinalIgnoreCase)
+::PSHOST         if ($from -lt 0) { continue }
+::PSHOST         $from += $open.Length
+::PSHOST         foreach ($v in [regex]::Matches($text.Substring($from, $text.IndexOf(')', $from) - $from), '"[^"]+"|\S+')) { $ids[$id.Replace($token, $v.Value.Trim('"'))] = 1 }
+::PSHOST     }
+::PSHOST     if ($old) {
+::PSHOST         foreach ($t in 'Valeurs','Entieres','Demarrage') { $h = @{}; foreach ($k in $old.$t.Keys) { $h[$k] = $old.$t[$k] }; $old.$t = $h }
+::PSHOST         $ids = $old.Valeurs
+::PSHOST     }
+::PSHOST     $read = { param($key, $n) if ($key -and $key.GetValueNames() -contains $n) { ,@([string]$key.GetValueKind($n), $key.GetValue($n, $null, 'DoNotExpandEnvironmentNames')) } }
+::PSHOST     foreach ($id in @($ids.Keys)) {
+::PSHOST         $path, $n = $id.Split([char[]]'|', 2)
+::PSHOST         try { $key = $hkcu.OpenSubKey($path); $v = & $read $key $n; $now.Valeurs[$id] = if ($v) { $v } else { 'absente' }; if ($key) { $key.Dispose() } } catch {}
+::PSHOST     }
+::PSHOST     foreach ($path in $whole) {
+::PSHOST         $key = $hkcu.OpenSubKey($path); if (-not $key) { continue }
+::PSHOST         foreach ($n in $key.GetValueNames()) { $now.Entieres["$path|$n"] = & $read $key $n }
+::PSHOST         $now.Entieres[$path] = 1; $key.Dispose()
+::PSHOST     }
+::PSHOST     $bcd = (& bcdedit.exe /enum '{current}' 2>$null) -join "`n"
+::PSHOST     foreach ($n in $bcdNames) { if ($bcd -match "(?m)^$n\s+(\S+)") { $now.Demarrage[$n] = $Matches[1] } }
+::PSHOST     if (-not $old) { return $now }
+::PSHOST     if ($bcd) {
+::PSHOST         foreach ($n in $bcdNames) {
+::PSHOST             if ($old.Demarrage[$n] -eq $now.Demarrage[$n]) { continue }
+::PSHOST             if ($old.Demarrage[$n]) { & bcdedit.exe /set '{current}' $n $old.Demarrage[$n] *> $null } else { & bcdedit.exe /deletevalue '{current}' $n *> $null }
+::PSHOST         }
+::PSHOST     }
+::PSHOST     if ($old.Sid -ne $now.Sid) { return }
+::PSHOST     $back = @{}; foreach ($id in $old.Valeurs.Keys) { if ($now.Valeurs.ContainsKey($id)) { $back[$id] = $old.Valeurs[$id] } }
+::PSHOST     foreach ($id in $old.Entieres.Keys) { $path = $id.Split('|')[0]; if ($id -ne $path -and -not $now.Entieres[$path]) { $back[$id] = $old.Entieres[$id] } }
+::PSHOST     foreach ($id in $back.Keys) {
+::PSHOST         $a, $b = foreach ($v in $back[$id], $now.Valeurs[$id]) { if ($v -and $v -isnot [string]) { ,$v } else { ,$null } }; $path, $n = $id.Split([char[]]'|', 2)
+::PSHOST         if ((-not $a -and -not $b) -or ($a -and $b -and $a[0] -eq $b[0] -and (@($a[1]) -join "`n") -ceq (@($b[1]) -join "`n"))) { continue }
+::PSHOST         try {
+::PSHOST             if ($a) {
+::PSHOST                 $data = $a[1]; if ($a[0] -eq 'MultiString') { $data = [string[]]@($data) } elseif ($a[0] -in 'Binary','None') { $data = [byte[]]@($data) }
+::PSHOST                 $key = $hkcu.CreateSubKey($path); $key.SetValue($n, $data, [Microsoft.Win32.RegistryValueKind]$a[0])
+::PSHOST             } else { $key = $hkcu.OpenSubKey($path, $true); $key.DeleteValue($n, $false) }
+::PSHOST             $key.Dispose()
+::PSHOST         } catch {}
+::PSHOST     }
+::PSHOST }
+::PSHOST 
 ::PSHOST $sbPoint = {
-::PSHOST     param($drive, $reuse)
+::PSHOST     param($drive, $reuse, $compte)
 ::PSHOST     $ProgressPreference = 'SilentlyContinue'; $ErrorActionPreference = 'Stop'
 ::PSHOST     $key = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore'; $name = 'SystemRestorePointCreationFrequency'
 ::PSHOST     try {
 ::PSHOST         Enable-ComputerRestore -Drive ($drive + '\')
 ::PSHOST         if ($reuse -and @(Get-ComputerRestorePoint | Where-Object { $_.Description -match '^(WindowsOptimizer|Optimizations)_' -and [Management.ManagementDateTimeConverter]::ToDateTime($_.CreationTime) -gt (Get-Date).AddDays(-1) }).Count) { return 3 }
+::PSHOST         $avant = try { & ([scriptblock]::Create($compte)) } catch { $null }
 ::PSHOST         $old = (Get-ItemProperty -LiteralPath $key).$name
 ::PSHOST         New-ItemProperty -LiteralPath $key -Name $name -PropertyType DWord -Value 0 -Force | Out-Null
 ::PSHOST         try {
 ::PSHOST             $last = [int]@(Get-ComputerRestorePoint | Sort-Object SequenceNumber)[-1].SequenceNumber
 ::PSHOST             Checkpoint-Computer -Description ('WindowsOptimizer_' + (Get-Date -Format 'yyyy-MM-dd_HH-mm')) -RestorePointType MODIFY_SETTINGS -WarningAction SilentlyContinue
-::PSHOST             if ([int]@(Get-ComputerRestorePoint | Sort-Object SequenceNumber)[-1].SequenceNumber -le $last) { return 1 }
+::PSHOST             $new = [int]@(Get-ComputerRestorePoint | Sort-Object SequenceNumber)[-1].SequenceNumber
+::PSHOST             if ($new -le $last) { return 1 }
+::PSHOST             try {
+::PSHOST                 [void][IO.Directory]::CreateDirectory($env:WINOPT_BACKUP_DIR)
+::PSHOST                 Remove-Item -Path (Join-Path $env:WINOPT_BACKUP_DIR 'Retour-*.xml') -ErrorAction SilentlyContinue
+::PSHOST                 if ($avant) { Export-Clixml -InputObject $avant -LiteralPath (Join-Path $env:WINOPT_BACKUP_DIR "Retour-$new.xml") -Depth 4 }
+::PSHOST             } catch {}
 ::PSHOST         } finally { if ($null -ne $old) { Set-ItemProperty -LiteralPath $key -Name $name -Value $old } else { Remove-ItemProperty -LiteralPath $key -Name $name } }
 ::PSHOST         return 0
 ::PSHOST     } catch { return 1 }
@@ -9291,8 +9358,8 @@ exit /b 0
 ::PSHOST             if(@(Get-AppxPackage -AllUsers -Name $n).Count-gt 0-or@(Get-AppxProvisionedPackage -Online|Where-Object{$_.DisplayName-eq$n}).Count-gt 0){return 1}
 ::PSHOST             return 0
 ::PSHOST         }
-::PSHOST         'AIO_POINT' { return (& $sbPoint $env:SystemDrive $true) }
-::PSHOST         'RESTORE_POINT' { return (& $sbPoint $env:SystemDrive $false) }
+::PSHOST         'AIO_POINT' { return (& $sbPoint $env:SystemDrive $true $sbCompte.ToString()) }
+::PSHOST         'RESTORE_POINT' { return (& $sbPoint $env:SystemDrive $false $sbCompte.ToString()) }
 ::PSHOST         'NVME_NATIF' {
 ::PSHOST             $ids = '735209102', '1853569164', '156965516', '3244671118'
 ::PSHOST             if ($v['ARG1'] -eq 'on') {
@@ -9337,7 +9404,11 @@ exit /b 0
 ::PSHOST         'POINT_RESTAURER' {
 ::PSHOST             $p = @(Get-ComputerRestorePoint -ErrorAction Stop | Where-Object { $_.Description -match '^(WindowsOptimizer|Optimizations)_' } | Sort-Object SequenceNumber)
 ::PSHOST             if (-not $p.Count) { return 1 }
-::PSHOST             Restore-Computer -RestorePoint $p[-1].SequenceNumber -Confirm:$false -ErrorAction Stop
+::PSHOST             $n = [uint32]$p[-1].SequenceNumber
+::PSHOST             if ((Invoke-CimMethod -Namespace root/default -ClassName SystemRestore -MethodName Restore -Arguments @{ SequenceNumber = $n } -ErrorAction Stop).ReturnValue -ne 0) { return 1 }
+::PSHOST             $file = Join-Path $env:WINOPT_BACKUP_DIR "Retour-$n.xml"
+::PSHOST             if ([IO.File]::Exists($file)) { try { & $sbCompte (Import-Clixml -LiteralPath $file) } catch {} }
+::PSHOST             Restart-Computer -Force -ErrorAction Stop
 ::PSHOST             return 0
 ::PSHOST         }
 ::PSHOST         'JOURNAL' {
@@ -9442,7 +9513,7 @@ exit /b 0
 ::PSHOST     } else { $ps.RunspacePool = $pool }
 ::PSHOST     switch ($action) {
 ::PSHOST         'MEM_PROFILE' { [void]$ps.AddScript($sbMemProfile.ToString()).AddArgument($v['PROFIL_POWER']).AddArgument($env:WINOPT_FTH_BACKUP).AddArgument($v['RAM_GB']) }
-::PSHOST         'AIO_POINT' { [void]$ps.AddScript($sbPoint.ToString()).AddArgument($env:SystemDrive).AddArgument($true) }
+::PSHOST         'AIO_POINT' { [void]$ps.AddScript($sbPoint.ToString()).AddArgument($env:SystemDrive).AddArgument($true).AddArgument($sbCompte.ToString()) }
 ::PSHOST         'RESV_STORAGE' { [void]$ps.AddScript($sbResvStorage.ToString()).AddArgument($shared) }
 ::PSHOST         'AIO_NIC_CHAIN' {
 ::PSHOST             [void]$ps.AddScript({
