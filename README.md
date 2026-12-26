@@ -2,9 +2,9 @@
 
 # WINDOWS OPTIMIZER
 
-### 🚀 Optimisation modulaire pour Windows 11
+### 🚀 Trois questions, puis Windows 11 est réglé pour vous
 
-*Des profils de performance et des outils de maintenance dans un script portable.*
+*Un seul fichier : il s'adapte au PC, fait tout, vérifie, et sait revenir en arrière.*
 
 ![Windows](https://img.shields.io/badge/Windows-11-0078D6?style=for-the-badge&logo=windows&logoColor=white)
 
@@ -12,7 +12,7 @@
 
 Windows 11 est la seule cible prise en charge. Certaines options dépendent de la version de Windows, du matériel et des pilotes ; sur un PC professionnel ou géré par une organisation, des règles peuvent empêcher les modifications.
 
-> Le script modifie réellement Windows. Certaines options réduisent les protections ; les désinstallations et le nettoyage peuvent supprimer des données. Un point de restauration ne remplace pas une sauvegarde de vos fichiers.
+> Le script modifie réellement Windows. **Tout optimiser** ne coupe ni l'antivirus ni les protections. Certains [autres outils](#autres-outils--a) le peuvent, ou suppriment des données. Un point de restauration ne remplace pas une sauvegarde de vos fichiers.
 
 ## 🚀 Démarrage rapide
 
@@ -24,78 +24,70 @@ irm https://raw.githubusercontent.com/kaylerberserk/WindowsOptimizer/main/launch
 
 Le lanceur résout la révision publiée via l’API GitHub, télécharge le script de cette révision et l'ouvre dans une fenêtre administrateur. Vous pouvez aussi [télécharger All in One.cmd](https://raw.githubusercontent.com/kaylerberserk/WindowsOptimizer/main/All%20in%20One.cmd) et l'exécuter en tant qu'administrateur.
 
-### Premier parcours
+### Tout optimiser — [O]
 
-1. Créez un point de restauration avec **[R]**.
-2. Appuyez sur **[O] Tout optimiser** pour voir la proposition. Le script reprend l’usage et l’énergie enregistrés pour ce compte. Sans profil lisible, il propose **Quotidien + Éco**.
-3. Si la proposition convient, appuyez sur **[O]** pour lancer. **[M]** annule avant toute application.
+Appuyez sur **[O]**, puis répondez avec une lettre. Une flèche verte montre la réponse conseillée pour votre PC.
 
-Vous jouez sur ce PC ? **[J]** choisit ce profil avec Performance max sur fixe ou Éco sur portable. **[B]** propose Quotidien + Éco. **[E]** change uniquement l’énergie. Vous pouvez ajuster ces deux [axes](#usage-et-énergie--tout-optimiser) sans quitter l’écran.
+| Question | Réponses |
+|---|---|
+| **À quoi sert surtout ce PC ?** | **[A]** Jouer · **[B]** Jouer, en restant économe · **[C]** Internet, films, bureautique · **[D]** Montage vidéo, 3D, création |
+| **Utilisez-vous l'IA et les Widgets de Windows ?** | **[A]** Non, tout retirer · **[B]** Retirer seulement l'IA · **[C]** Oui, ou je ne sais pas : rien n'est retiré |
+| **Comment aimez-vous Windows ?** | **[A]** Joli, avec animations · **[B]** Rapide, sans animations |
 
-**[P]** permet de choisir une option à la fois parmi six. Après chaque réponse, vous revenez au résumé. **[P] → [R]** efface toutes les demandes en attente. Par défaut, le script conserve ces choix. Les modifier se fait en dernier, car changer de profil ou d’énergie réinitialise ces options sur « Conserver ». Une désactivation demandée lors d’une utilisation précédente n’est jamais reconduite automatiquement.
+Une quatrième question apparaît si Valorant est installé et que vous jouez : garder vos graphismes, ou viser le maximum d'images par seconde.
 
-Pour des préférences limitées avec sauvegarde ciblée, utilisez **[G] → [P]**. Le [retour arrière](#retour-arrière) reste partiel.
+Un écran récapitule, **[O]** lance. Ensuite, vous n'avez plus rien à faire. Le script :
 
-### Préférences Windows avec sauvegarde — [G] → [P]
+1. crée un point de restauration, sauf s'il en a déjà créé un depuis moins de 24 heures ;
+2. efface les fichiers temporaires qui ne servent plus et les restes des anciennes versions du script ;
+3. règle Windows et les pilotes, et installe Visual C++ et DirectX s'ils manquent ;
+4. vérifie, enregistre vos réponses et propose de redémarrer.
 
-Les stratégies de confidentialité, de navigateurs et de Widgets peuvent concerner **tous les comptes Windows**. Une restauration peut donc modifier les réglages d'autres comptes ; des captures prises par plusieurs comptes peuvent se contredire.
-
-Les valeurs `HKCU`, les applications retirées individuellement et les fichiers Valorant visent le **compte du processus élevé**, affiché avant les choix. Si l'UAC demande les identifiants d'un autre administrateur, c'est son profil qui change. Utilisez le compte à modifier.
+La fois suivante, vos réponses sont reprises : **[O]**, puis **[O]**. **[C]** permet de les changer.
 
 <details>
-<summary>Effets des quatre choix, sauvegarde et récupération</summary>
+<summary>D'où vient le conseil</summary>
 
-**[G] → [P]** pose quatre questions puis demande confirmation. Il préserve les protections Windows, les pilotes, l'affichage, l'accessibilité, les plans d'alimentation, la compression mémoire et la veille. Il ne supprime aucune application, ne désactive aucun service ni tâche, et ne modifie ni `hosts` ni le nettoyage automatique.
-
-| Choix | Effet et limite |
-|---|---|
-| Confidentialité | Diagnostics facultatifs, identifiant publicitaire, personnalisation, suggestions et highlights de recherche réduits. `AllowTelemetry=1` sur Home/Pro et `0` sur Enterprise/Education ; un `0` préexistant est conservé. Home et certaines stratégies ont des limites d'application. Edge `DiagnosticData=0` et `PersonalizationReportingEnabled=0`, Chrome `MetricsReportingEnabled=0`. Publicités Edge coupées : recommandations, Spotlight, invites navigateur par défaut et bouton Acrobat. Shopping, Rewards et le contenu du nouvel onglet sont préservés. Sites suggérés retirés du menu Démarrer (Pro et plus). Cela ne prouve pas l'absence de toute collecte. |
-| Navigateurs | Edge : démarrage rapide et arrière-plan coupés, préchargements limités. Chrome : mode arrière-plan coupé. Les extensions/notifications après fermeture peuvent s'arrêter et l'ouverture suivante peut être plus lente. WebView2 reste disponible pour les applications. |
-| Widgets | Stratégie Windows 11 `Dsh\AllowNewsAndInterests=0`. Sur certaines versions, Windows refuse l'écriture même en administrateur : le script le signale, sans désactiver une protection pour forcer le réglage. |
-| Runtimes, facultatifs | Vérification/installation des redistribuables Visual C++ et DirectX officiels signés. Les logiciels installés ne sont pas annulés par la restauration des valeurs. |
-
-La relecture du registre prouve le stockage, pas la prise en compte de toutes les politiques. Vérifiez aussi `edge://policy`, `chrome://policy` et les Paramètres Windows : les stratégies d'entreprise et certaines protections Windows peuvent imposer une autre valeur, sans contournement automatique.
-
-**[G] → [9] → [1]** restaure les valeurs ou absences sauvegardées par ce parcours. Chaque valeur est capturée à sa première application : un groupe choisi plus tard est capturé à ce moment-là. La capture reste sous `%ProgramData%\WindowsOptimizer\Backups\recommended-<SID>.json`, même après restauration. Elle est liée au PC et au compte élevé, y compris pour les stratégies communes à tous les comptes. Une capture absente, incompatible ou illisible bloque la restauration ; un type de registre inattendu est préservé et signalé.
-
-Sur un PC déjà modifié par une version précédente du script, la capture conserve cet état modifié. **[G] → [9] → [2]** propose de retirer le refus NTFS Everyone sur `store.db` et de réactiver les tâches fonctionnelles anciennement ciblées : famille, synchronisation, Work Folders, licences et diagnostics utiles. Ce sont des corrections, sans restauration exacte ni traitement des autres anciens réglages. La confirmation avertit que les refus Everyone personnalisés seraient aussi retirés. Defender, UAC et protections noyau ont des actions de récupération distinctes. Aucun mode ne récupère les données supprimées.
+Le script regarde seulement si le PC est portable ou fixe, sa carte graphique, et si des plateformes de jeu (Steam, Epic Games, Riot, Battle.net, EA, Ubisoft, GOG, Roblox) ou des logiciels de création (Premiere, After Effects, DaVinci Resolve, Blender, 3ds Max) sont installés. Rien n'est envoyé. La raison du conseil est affichée sous les réponses.
 
 </details>
 
-### Vérifier mon PC et corriger — [V]
+<details>
+<summary>Ce que retirent les réponses A et B sur les extras</summary>
 
-Ouvrez **[V]** quand vous voulez : après une mise à jour de Windows ou d'un pilote, ou si vous avez utilisé une ancienne version du script. L'écran analyse le PC sans rien modifier, puis répond à trois questions.
+- **A et B** : Copilot (dont l'application et l'aide du Bloc-notes), l'IA d'Edge et de Chrome, et Recall. **Les captures d'écran déjà prises par Recall sont effacées, sans retour possible.**
+- **A seulement** : les Widgets et les applications Actualités, Solitaire, Hub de commentaires, Astuces, Skype, Forfaits mobiles, Réalité mixte, Contacts et les jeux King, si elles sont présentes, pour votre compte. Edge et Chrome s'arrêtent vraiment quand vous les fermez : plus de notifications ensuite.
+- Repasser à **C** remet Copilot, les Widgets et l'IA des navigateurs. Les applications se réinstallent depuis le Microsoft Store. Recall se réactive dans [Autres outils](#autres-outils--a).
 
-| Question | Ce qui est vérifié |
-|---|---|
-| Reste-t-il des réglages obsolètes ? | Ce que les anciennes versions écrivaient et que le script n'utilise plus, avec la valeur exacte : registre, tâches, services, réseau, énergie des appareils, pare-feu et Defender. |
-| Des protections sont-elles restées affaiblies ? | Les protections Windows coupées par d'anciennes versions, à remettre comme Windows. |
-| Votre profil est-il toujours en place ? | Chaque valeur est comparée à celle relevée après **Tout optimiser** : registre, services, plan d'alimentation, carte réseau, carte graphique et TCP. |
-
-| Choix | Effet |
-|---|---|
-| **[1] Corriger, conseillé** | Retire les restes techniques, remet les protections affaiblies et nettoie les anciennes préférences non encore traitées. Si le profil a changé, propose de le réappliquer sans toucher à Defender, à l'UAC, aux protections, aux animations ni à l'IA. |
-| **[2] Avec les préférences** | Remet aussi à la valeur de Windows les préférences posées par les anciennes versions, y compris celles revenues après un premier nettoyage. |
-| **[3] Valeur par valeur** | Explique chaque réglage et donne un conseil, même pour ceux d'origine incertaine. **O** applique, Entrée conserve. |
-| **[4] Annuler** | Rétablit le dernier lot corrigé sur ce PC avec ce compte, même après un redémarrage, ainsi que l'état initial sauvegardé des services modifiés par la section **[1]** (et, le cas échéant, l'ancien mode d'alimentation ou `DisableCoInstallers`). Une valeur modifiée depuis est préservée ; si elle bloque la fin, vous pouvez passer au lot précédent. |
-| **[5] Détails** | Liste tout, avec le plan d'alimentation, le timer, NTFS et, sur NVIDIA, le profil global. Le script peut alors télécharger temporairement Profile Inspector. |
-
-**Tout optimiser** commence par remettre automatiquement à la valeur de Windows ce que les anciennes versions ont laissé — réglages techniques, anciennes protections affaiblies et premières préférences comprises, sans question supplémentaire — **avant** d'appliquer vos réglages actuels, puis enregistre votre profil pour ce suivi.
-
-- **Si vous aviez choisi vous-même exactement la même valeur**, elle repasse aussi à celle de Windows. **[4]** annule tout le lot.
-- **Une préférence n'est remise qu'une fois.** Si vous l'annulez ou la remettez ensuite, **Tout optimiser** n'y touche plus : seul **[2]** la propose encore. Pour les réglages communs au PC, ce choix vaut pour tous les comptes.
-- **Plusieurs comptes** : lancez **Tout optimiser** une fois depuis chaque session. Avec le mot de passe d'un autre compte, ce sont les préférences de cet autre compte qui changent ; le script le signale.
-- **Si le PC s'éteint pendant le nettoyage**, relancez **Tout optimiser** : il termine le travail et les deux lots restent annulables.
-- **Restent en place** : la mise à l'échelle de l'écran, le verrouillage numérique, le démarrage rapide de Windows, l'hyperviseur et les réglages qu'un outil comme MSI Afterburner peut écrire.
-- **Ne peuvent pas être recréées** : les applications désinstallées et les tâches de mise à jour d'Edge supprimées par d'anciennes versions.
+</details>
 
 <details>
-<summary>Limites et sauvegarde</summary>
+<summary>Ce que le nettoyage automatique efface, et ce qu'il garde</summary>
 
-- Une valeur identique à un ancien réglage peut venir de Windows, d'un pilote ou de vous. En cas de doute, choisissez **[3]**. Les changements machine touchent tous les comptes.
-- Le suivi compare les valeurs directement lisibles. Il ne relit ni les fichiers, ni les tâches planifiées, ni les options de démarrage, ni le profil NVIDIA. Un écart peut être votre propre choix.
-- Les options de démarrage (BCD), les profils NVIDIA et les plans d'alimentation en double sont signalés, jamais modifiés ici.
-- La sauvegarde est écrite avant toute correction sous `HKLM\SOFTWARE\WindowsOptimizer\Recuperation`, par compte, puis chaque valeur est relue. Redémarrez après une correction ou une annulation.
+Il efface les fichiers temporaires de Windows et de votre compte qui datent d'avant le dernier démarrage et de plus d'un jour, les rapports de plantage de plus de 30 jours et le cache de partage des mises à jour. Il ne touche ni à la corbeille, ni à `Windows.old`, ni à vos dossiers. Le nettoyage complet reste dans [Autres outils](#autres-outils--a).
+
+</details>
+
+### Vérifier mon PC — [V]
+
+Ouvrez cet écran quand vous voulez, par exemple après une mise à jour de Windows. L'analyse ne modifie rien.
+
+| Touche | Effet |
+|---|---|
+| **[C] Tout corriger** | Remet ce qui a changé depuis votre dernière optimisation et retire les restes d'anciennes versions du script. |
+| **[A] Revenir en arrière** | Remet Windows, les pilotes et les programmes à la date du dernier point créé par le script. Vos documents ne changent pas ; les programmes installés depuis sont retirés. Vous pouvez aussi choisir une autre date. |
+| **[D] Détails** | Tout afficher, choisir un réglage à la fois avec un conseil, remettre d'anciennes préférences ou annuler la dernière correction. |
+
+<details>
+<summary>Ce qui est vérifié, limites et sauvegarde</summary>
+
+- **Restes** : ce que les anciennes versions écrivaient et que le script n'utilise plus, avec la valeur exacte (registre, tâches, services, réseau, énergie des appareils, pare-feu et Defender), et les protections qu'elles avaient affaiblies.
+- **Vos réglages** : chaque valeur est comparée à celle relevée après **Tout optimiser**. Un écart peut être votre propre choix. Les fichiers, les tâches planifiées, les options de démarrage et le profil NVIDIA ne sont pas comparés.
+- **Si vous aviez choisi vous-même exactement la même valeur** qu'une ancienne version, elle repasse à celle de Windows. **[D] → [D]** annule tout le lot, et rétablit aussi l'état initial des services, l'ancien mode d'alimentation et `DisableCoInstallers`.
+- **Une ancienne préférence n'est remise qu'une fois.** Si elle revient, elle est conservée : seul **[D] → [C]** la propose encore.
+- **Plusieurs comptes** : lancez **Tout optimiser** une fois depuis chaque session. Avec le mot de passe d'un autre compte, ce sont les préférences de cet autre compte qui changent ; le script le signale.
+- **Restent en place** : la mise à l'échelle de l'écran, le verrouillage numérique, le démarrage rapide, l'hyperviseur et les réglages qu'un outil comme MSI Afterburner peut écrire. Les options de démarrage, les profils NVIDIA et les plans d'alimentation en double sont signalés, jamais modifiés ici.
+- La sauvegarde est écrite avant toute correction sous `HKLM\SOFTWARE\WindowsOptimizer\Recuperation`, par compte, puis chaque valeur est relue.
 
 </details>
 
@@ -104,7 +96,7 @@ Ouvrez **[V]** quand vous voulez : après une mise à jour de Windows ou d'un pi
 <details>
 <summary>Installation automatique, contrôles et journaux</summary>
 
-**Tout optimiser** installe les composants manquants en arrière-plan pendant les sections système/mémoire/disques/GPU, puis attend leur fin avant le réseau. Si ce lancement échoue, il reprend au premier plan, comme les menus runtimes et **[G] → [P]**. Les signatures Microsoft et l'installation restent contrôlées ; les échecs indiquent le journal `%TEMP%\WinOpt_Runtimes_*\runtime.log`.
+**Tout optimiser** installe les composants manquants en arrière-plan pendant les premières étapes, puis attend leur fin avant de régler le réseau. Si ce lancement échoue, il reprend au premier plan. Les signatures Microsoft et l'installation restent contrôlées ; les échecs sont détaillés dans `%ProgramData%\WindowsOptimizer\Journal.txt`, le journal de la dernière optimisation et des outils lancés depuis.
 
 Visual C++ est considéré présent à partir de 14.40 pour chaque architecture ; DirectX June 2010 exige toutes ses DLL. Sinon, l'installateur officiel est lancé.
 
@@ -112,91 +104,89 @@ Visual C++ est considéré présent à partir de 14.40 pour chaque architecture 
 
 ## 🛠️ Profils et fonctionnalités
 
-### Usage et énergie — Tout optimiser
+### Les quatre usages
 
-Vérifiez l’usage et l’énergie proposés avant de lancer. Les sections **[1] à [7]** ne demandent que les profils dont elles ont besoin.
+| Réponse | Réglages | Énergie |
+|---|---|---|
+| **Jouer** | Jeu et latence : carte graphique, clavier, souris, réseau | Performance Max : plus de bruit, de chaleur et de consommation |
+| **Jouer, en restant économe** | Les mêmes | Éco : plan Équilibré et économies d'énergie |
+| **Internet, films, bureautique** | Quotidien : sans les réglages propres aux jeux | Éco |
+| **Montage vidéo, 3D, création** | Quotidien | Performance Max |
 
-| Choix | Effet |
-|---|---|
-| **Jeu** | Réglages jeu et latence : carte graphique, clavier, souris, réseau. Convient aussi à un PC qui sert à jouer et à travailler. |
-| **Quotidien** | Annule les réglages propres à Jeu. |
-| **Eco** | Plan Équilibré et économies d'énergie. |
-| **Performance Max** | Performances maximales, au prix de plus de consommation et de chaleur. |
-
-**Quotidien + Eco** est la combinaison la plus prudente. Changer de profil annule seulement les réglages propres à l'ancien profil : Windows n'est pas remis à zéro.
+Changer de réponse annule seulement les réglages propres à l'ancien usage : Windows n'est pas remis à zéro.
 
 ### Effets à connaître dans les profils
 
 - **Tous les profils** : moins de suggestions, d'historique (Explorateur, recherche) et de diagnostics Edge ; le son ne baisse plus pendant les appels. La recherche Windows reste disponible. Quotidien et Eco ne les rétablissent pas tous.
-- **Navigateurs** : l'accélération matérielle, QUIC et le DNS sécurisé automatique restent gérés nativement par Edge et Chrome (vous pouvez par exemple couper l'accélération graphique pour partager un flux protégé). Les réglages de préchargement, d'onglets en veille, d'économiseur d'énergie et d'arrière-plan (`[G] → [P]`) passent par le canal recommandé (`\Recommended`) : la valeur conseillée est proposée sans bloquer vos paramètres.
+- **Navigateurs** : l'accélération matérielle, QUIC et le DNS sécurisé automatique restent gérés nativement par Edge et Chrome (vous pouvez par exemple couper l'accélération graphique pour partager un flux protégé). Les réglages de préchargement, d'onglets en veille, d'économiseur d'énergie et d'arrière-plan passent par le canal recommandé (`\Recommended`) : la valeur conseillée est proposée sans bloquer vos paramètres.
 - **Portable en Quotidien + Eco** : le journal de batterie et la page Alimentation et batterie des Paramètres restent fonctionnels. Aucun profil ne modifie l'hibernation ni le démarrage rapide.
-- **Quotidien + Eco** : le mode d'alimentation Windows est remis sur Équilibré (les surcharges « Performances maximales » sont retirées ; l'ancien mode est sauvegardé pour restauration via **[V] → [4]**), le Wi-Fi reste en économie d'énergie sur batterie (0 sur secteur, 2 sur batterie). Sur portable, le lissage TCP (pacing) est activé et la compression mémoire reste active même au-delà de 8 Go de RAM.
+- **Quotidien + Eco** : le mode d'alimentation Windows est remis sur Équilibré (les surcharges « Performances maximales » sont retirées ; l'ancien mode est sauvegardé pour restauration via **[V] → [D] → [D]**), le Wi-Fi reste en économie d'énergie sur batterie (0 sur secteur, 2 sur batterie). Sur portable, le lissage TCP (pacing) est activé et la compression mémoire reste active même au-delà de 8 Go de RAM.
 - **Réseau, Performance Max** : économies d'énergie de la carte réseau réduites, selon ce que propose le pilote ; avec Jeu, regroupement des paquets (RSC, LSO) coupé en plus.
-- **Menu Réseau [5] et Tout optimiser** demandent la désactivation d’ECN pour TCP. Performance Max écarte le travail de la carte réseau du premier cœur du processeur, si le pilote l’accepte. Éco restaure les valeurs sauvegardées pour le délai de connexion TCP, le nombre de retransmissions, les algorithmes de congestion et la répartition RSS par carte. Sans sauvegarde, ces réglages restent en place.
+- **La partie Internet** demande la désactivation d’ECN pour TCP. Performance Max écarte le travail de la carte réseau du premier cœur du processeur, si le pilote l’accepte. Éco restaure les valeurs sauvegardées pour le délai de connexion TCP, le nombre de retransmissions, les algorithmes de congestion et la répartition RSS par carte. Sans sauvegarde, ces réglages restent en place.
 - **Jeu** demande la fréquence de rafraîchissement variable (VRR) pour les jeux et écrans compatibles. Tous les profils laissent Windows gérer les accusés de réception TCP, gardent les files d’attente de la souris et du clavier à la valeur de Windows et préservent la mise à l’échelle de l’affichage. Quotidien restaure les trois préférences DirectX sauvegardées par Jeu et conserve les autres options.
 - **Tous les profils** : compression mémoire coupée au-delà de 8 Go de RAM, activée jusqu'à 8 Go.
 - **Performance Max** : économies d'énergie des disques coupées (Eco les rétablit).
-- Dans **Tout optimiser**, répondre **N** à la question sur Defender conserve ses réglages et ceux de SmartScreen, même en Performance Max. Si vous répondez **O** et que Windows bloque l’arrêt, Performance Max allège les analyses à la place : 5 % du processeur visés, priorité basse, sans analyse hebdomadaire, fichiers réseau et amovibles ignorés. **[G] → [9] → [3]** permet de restaurer les anciens réglages d’analyse sauvegardés.
-- Defender peut signaler les modifications du fichier **hosts**. Le script ne crée plus d’exclusion automatique. **[G] → [9] → [6]** permet de supprimer après confirmation toute exclusion de ce chemin exact, y compris une exclusion personnelle. **[G] → [9] → [7]** retire uniquement le bloc de télémétrie délimité par `# Telemetry Block Start` / `# Telemetry Block End`, en conservant vos autres entrées.
-- **Menu contextuel** : ajoute « Devenir Propriétaire » aux fichiers et dossiers (prise de possession `takeown`/`icacls`) ; choisi dans **[8]**, le mode **Défaut Windows** restaure l'état capturé.
+- **Defender** n'est jamais modifié par **Tout optimiser**. **[A] → [D]** permet d'alléger ses analyses (5 % du processeur visés, priorité basse, sans analyse hebdomadaire, fichiers réseau et amovibles ignorés), de le couper ou de tout remettre.
+- Defender peut signaler les modifications du fichier **hosts**. Le script ne crée plus d’exclusion automatique. **[A] → [H] → [D]** supprime après confirmation toute exclusion de ce chemin exact, y compris une exclusion personnelle. **[A] → [H] → [C]** retire uniquement le bloc de télémétrie délimité par `# Telemetry Block Start` / `# Telemetry Block End`, en conservant vos autres entrées.
+- **Menu contextuel** : ajoute « Devenir Propriétaire » aux fichiers et dossiers (prise de possession `takeown`/`icacls`) ; **[A] → [K] → [A]** restaure l'état capturé.
 
-### Menu principal
+<a id="autres-outils--a"></a>
 
-| Touche | Section | Fonction |
+### Autres outils — [A]
+
+Une seule chose à la fois. L'écran montre l'état actuel (**ACTIF** ou **COUPE**) et la même lettre fait l'inverse. Le résultat tient en une phrase ; le détail est dans `%ProgramData%\WindowsOptimizer\Journal.txt`. Toutes les touches sont des lettres : pas de touche Maj sur un clavier AZERTY.
+
+| Touche | Outil | Effet |
 |---|---|---|
-| **[O]** | Tout optimiser | Nettoie les anciens réglages, applique le profil choisi (Usage + Énergie) et propose **[P]** pour personnaliser les options Windows. |
-| **[V]** | Vérifier mon PC | Cherche les restes d'anciennes versions, les protections affaiblies et les réglages qui ont changé, puis propose de corriger ou d'annuler. |
-| **[A]** | Outils et réglages avancés | Affiche le matériel, les sections manuelles et les outils ci-dessous. |
-| **[Q]** | Quitter | Ferme le script. |
+| **[R]** | Point de restauration | En crée un tout de suite. |
+| **[N]** | Nettoyer en profondeur | Vide aussi les caches, les journaux et la corbeille. S'il existe, `Windows.old` fait l'objet d'une question avant de commencer. |
+| **[J]** | Visual C++ et DirectX | Installe les composants manquants. |
+| **[S]** | Une seule partie | Windows, mémoire, disques, carte graphique, Internet, clavier et souris. |
+| **[P]** | Énergie | Bascule entre Éco et Performance Max, sans changer d'usage. |
+| **[B]** | Animations | Les coupe ou les remet. |
+| **[D]** | Antivirus Defender | Protection complète, analyses allégées ou arrêt. |
+| **[U]** | Confirmations UAC | Coupe ou remet les demandes d'autorisation. |
+| **[K]** | Protections du processeur | Voir [ci-dessous](#protections-du-processeur). |
+| **[C]** **[G]** **[L]** **[W]** | Copilot, IA d'Edge et de Chrome, Recall, Widgets | Coupe ou remet chacun. Couper Recall efface ses captures. |
+| **[F]** | Confidentialité, navigateurs | Applique ces réglages seuls, ou les remet comme avant. |
+| **[A]** | Désinstaller des applis | Copilot, Clipchamp, Teams, Outlook, Solitaire, Actualités, ou un lot pour tous les comptes. |
+| **[V]** | Graphismes de Valorant | Applique le profil fourni ou remet les anciens fichiers, jeu fermé. |
+| **[O]** | OneDrive | Le désinstalle. Le dossier local est supprimé, sauf si Bureau, Documents ou Images y sont rangés. |
+| **[E]** | Microsoft Edge | Le désinstalle en gardant WebView2. Certaines fonctions de Windows peuvent être affectées. |
+| **[H]** | Réparer d'anciens réglages | Store, famille et synchronisation bloqués par une ancienne version, réglages d'Edge, fichier `hosts`. |
+| **[X]** **[T]** | MAS, WinUtil | Programmes externes, sous votre responsabilité. |
 
-Si le préchargement reste grisé dans Edge, consultez `edge://policy` puis vos extensions. **Tout optimiser** retire une fois les anciens verrous Edge et Chrome laissés par les versions précédentes ; **[V] → [4]** annule ce retrait. Un choix fait dans **[G] → [P]** est conservé.
+<details>
+<summary>Confidentialité et navigateurs : effets, sauvegarde et limites</summary>
 
-### Outils et raccourcis
+**Tout optimiser** applique la confidentialité pour tous, et l'arrêt des navigateurs si vous retirez tous les extras.
 
-Ces touches fonctionnent aussi directement au menu principal. Utilisez **Maj + chiffre** sur un clavier AZERTY ou le pavé numérique.
+| Choix | Effet et limite |
+|---|---|
+| Confidentialité | Diagnostics facultatifs, identifiant publicitaire, personnalisation, suggestions et highlights de recherche réduits. `AllowTelemetry=1` sur Home/Pro et `0` sur Enterprise/Education ; un `0` préexistant est conservé. Edge `DiagnosticData=0` et `PersonalizationReportingEnabled=0`, Chrome `MetricsReportingEnabled=0`. Publicités Edge coupées : recommandations, Spotlight, invites navigateur par défaut et bouton Acrobat. Shopping, Rewards et le contenu du nouvel onglet sont préservés. Sites suggérés retirés du menu Démarrer (Pro et plus). Cela ne prouve pas l'absence de toute collecte. |
+| Navigateurs | Edge : démarrage rapide et arrière-plan coupés, préchargements limités. Chrome : mode arrière-plan coupé. L'ouverture suivante peut être plus lente. WebView2 reste disponible pour les applications. |
 
-| Touche | Section | Fonction |
-|---|---|---|
-| **[R]** | Point de restauration | Crée un point de restauration système. |
-| **[G]** | Gestion Windows | Accède aux options de maintenance (Defender, UAC, animations, IA, apps, préférences, récupération, Valorant). |
-| **[N]** | Nettoyage avancé | Supprime temporaires, caches, rapports et contenu de la corbeille. La suppression de `Windows.old` demande une confirmation séparée. |
-| **[W]** | MAS | Lance l'outil externe MAS, à utiliser dans le respect des licences Windows/Office. |
-| **[T]** | WinUtil | Lance l'outil externe WinUtil. |
-| **[1] à [8]** | Sections manuelles | Système, mémoire, disques, carte graphique, réseau, clavier et souris, énergie et protections. |
+Certains réglages valent pour **tous les comptes** du PC. Les autres visent le compte affiché : si Windows a demandé le mot de passe d'un autre administrateur, c'est son profil qui change.
 
-### Protections Windows — menu [8]
+Chaque valeur est sauvegardée à sa première application dans `%ProgramData%\WindowsOptimizer\Backups\recommended-<SID>.json`. **[A] → [F] → [R]** la remet. La sauvegarde est conservée ensuite ; si elle est absente ou illisible, rien n'est restauré. Sur un PC déjà modifié par une ancienne version, elle contient cet état modifié. **[A] → [H] → [B]** remet seulement Shopping, Rewards et le nouvel onglet d'Edge.
 
-Ce mode est indépendant du profil d'énergie Performance Max. Pour un usage courant, gardez les protections actuelles.
+La relecture du registre prouve l'écriture, pas la prise en compte par chaque programme. Vérifiez aussi `edge://policy` et `chrome://policy`.
+
+</details>
+
+### Protections du processeur
+
+Ce réglage est indépendant de l'énergie. Gardez **Normales** pour un usage courant.
 
 | Mode | Effet |
 |---|---|
-| **Défaut Windows** | Rétablit les réglages de sécurité capturés au premier changement, ou les valeurs par défaut si rien n'a été capturé. |
-| **Jeu** | Active VBS et l'intégrité de la mémoire (HVCI), mais réduit d'autres protections. |
-| **Performance Max** | Désactive VBS, HVCI et d'autres protections. Déconseillé au quotidien. |
-
-Dans **Tout optimiser**, l'option Protections Windows applique Jeu pour l'usage Jeu, ou Défaut Windows pour l'usage Quotidien. Performance Max ne se choisit que dans le menu [8].
+| **[A] Normales** | Rétablit les réglages de sécurité capturés au premier changement, ou les valeurs d'un Windows neuf si rien n'a été capturé. |
+| **[B] Réduites pour jouer** | Active VBS et l'intégrité de la mémoire (HVCI), mais réduit d'autres protections. |
+| **[C] Presque toutes coupées** | Désactive VBS, HVCI et d'autres protections. Déconseillé. |
 
 - Certains jeux et anti-cheats exigent VBS/HVCI, TPM ou Secure Boot. Les règles d'entreprise peuvent aussi bloquer certains changements.
 - La protection LSA reste active (à partir de Windows 11 22H2). Si un ancien réglage l'a verrouillée dans l'UEFI, seule une procédure Microsoft depuis la récupération peut retirer ce verrou.
-- Defender et UAC se règlent à part. Les instantanés Recall supprimés ne sont pas récupérables.
-
-### Gestion Windows — menu [G]
-
-| Touche | Option | Effet |
-|---|---|---|
-| **[1]** | Windows Defender | Active ou désactive les protections ; un état partiel est signalé si toutes les modifications ne sont pas appliquées. |
-| **[2]** | UAC | Modifie les notifications du contrôle de compte utilisateur. |
-| **[3]** | Animations | Active ou désactive les animations de l'interface. |
-| **[4]** | IA et Widgets | Gère Copilot, l'IA du Bloc-notes, les Widgets et Recall selon la version de Windows, et séparément l'IA d'Edge et de Chrome (Gemini, modèles IA locaux). Désactiver Recall supprime ses instantanés enregistrés. |
-| **[5]** | OneDrive | Désinstalle OneDrive et arrête la synchronisation. Le dossier local OneDrive est supprimé, sauf si un dossier utilisateur (Bureau, Documents, Images…) y est rangé. |
-| **[6]** | Microsoft Edge | Désinstalle Edge en conservant WebView2. Certaines fonctions Windows et applications web peuvent être affectées. |
-| **[7]** | Runtimes | Installe les composants Visual C++ et DirectX manquants. |
-| **[8]** | Applications | Choix individuels pour le compte élevé affiché ; ancien lot tous comptes via **[A] Avancé**. |
-| **[9]** | Récupération | Restaure les préférences sauvegardées, propose les corrections ciblées et les réactivations de sécurité. |
-| **[E]** | Récupération Edge | Restaure uniquement Shopping, Rewards et le contenu du nouvel onglet à partir de la première sauvegarde de ce compte, si la stratégie vaut encore zéro. Sans sauvegarde, aucune suppression. Les stratégies machine touchent tous les comptes. |
-| **[P]** | Préférences Windows | Quatre questions : confidentialité, navigateurs, Widgets et composants de jeux, puis récapitulatif avec sauvegarde ciblée. |
-| **[V]** | Valorant | Applique explicitement le profil fourni ou restaure les fichiers sauvegardés, jeu fermé. |
-| **[M]** | Retour | Revient au menu principal. |
+- Defender et UAC se règlent à part.
 
 ## ❓ Questions fréquentes
 
@@ -212,14 +202,14 @@ Le résultat dépend du matériel, des pilotes, des logiciels et de la charge. A
 <details>
 <summary><strong>Est-ce sans risque pour mon PC ?</strong></summary>
 
-Des incompatibilités sont possibles après des changements de services, de réseau ou de sécurité. Vous pouvez appliquer les sections séparément et éviter les désinstallations ou les options sensibles dont vous n'avez pas besoin.
+Des incompatibilités sont possibles après des changements de services, de réseau ou de sécurité. Le script crée d'abord un point de restauration : **[V] → [A]** y revient. **[A] → [S]** applique une seule partie.
 
 </details>
 
 <details>
 <summary><strong>Est-ce compatible avec Valorant, FACEIT et les autres anti-cheats ?</strong></summary>
 
-La compatibilité dépend du jeu et des exigences de son anti-cheat. Le mode de sécurité Jeu active VBS et l'intégrité de la mémoire ; Performance Max les désactive et peut empêcher certains jeux de démarrer. Aucun mode ne garantit la compatibilité avec tous les jeux.
+La compatibilité dépend du jeu et des exigences de son anti-cheat. **Tout optimiser** ne change pas les protections du processeur. Le mode « Réduites pour jouer » active VBS et l'intégrité de la mémoire ; « Presque toutes coupées » les désactive et peut empêcher certains jeux de démarrer. Aucun mode ne garantit la compatibilité avec tous les jeux.
 
 </details>
 
@@ -240,14 +230,14 @@ Un redémarrage est recommandé après un parcours complet et nécessaire quand 
 <details>
 <summary><strong>Le nettoyage supprime-t-il mes documents ?</strong></summary>
 
-Il ne cible pas les dossiers Documents, Images ou Vidéos actuels, mais vide la corbeille et supprime des caches et fichiers de diagnostic. La suppression de `Windows.old`, proposée séparément, peut effacer d'anciennes données et retire la possibilité de revenir à la précédente installation de Windows par ce dossier.
+Non. Celui de **Tout optimiser** n'efface que d'anciens fichiers temporaires. Le nettoyage en profondeur, **[A] → [N]**, vide en plus la corbeille, des caches et des fichiers de diagnostic. La suppression de `Windows.old`, proposée séparément, peut effacer d'anciennes données et retire la possibilité de revenir à la précédente installation de Windows par ce dossier.
 
 </details>
 
 <details>
 <summary><strong>Quelles applications sont supprimées ?</strong></summary>
 
-**[G] → [8]** propose séparément Copilot moderne, Clipchamp, Teams, le nouvel Outlook, Solitaire et News pour le compte élevé affiché. Les autres comptes et le provisionnement sont conservés. Les fonctions Copilot d'Edge, du Web et de Microsoft 365 sont distinctes. **[A] Avancé** conserve l'ancien lot pour tous les utilisateurs avec confirmation, dont Skype, Cartes et Candy Crush si présents. Edge et OneDrive ont leurs options séparées ; Windows Update, Store et WebView2 sont conservés. Une désinstallation peut perdre des données locales : réinstaller depuis le Store ne les récupère pas.
+**Tout optimiser** ne retire que les applications citées [plus haut](#tout-optimiser--o), et seulement si vous choisissez de tout retirer. **[A] → [A]** propose séparément Copilot, Clipchamp, Teams, le nouvel Outlook, Solitaire et Actualités pour le compte affiché, ou un lot pour tous les comptes avec confirmation. Edge et OneDrive ont leurs options séparées ; Windows Update, Store et WebView2 sont conservés. Une désinstallation peut perdre des données locales : réinstaller depuis le Store ne les récupère pas.
 
 </details>
 
@@ -258,8 +248,8 @@ Il ne cible pas les dossiers Documents, Images ou Vidéos actuels, mais vide la 
 
 - **Jeu + Performance Max** applique les réglages du profil NVIDIA sans remplacer les personnalisations détectées. Le mode faible latence vise **Ultra**. Si un autre choix personnel est détecté, le script conserve l’ensemble des réglages de latence. Il vérifie Ultra en relisant le profil global. Un jeu avec Reflex peut utiliser son propre réglage. Jeu + Éco laisse le profil en place. Quotidien demande le retour aux valeurs du pilote pour les réglages enregistrés par cette version et encore identiques.
 - **Récupération NVIDIA**. Les versions antérieures ne conservaient pas la liste des modifications effectuées. Dans NVIDIA Profile Inspector, exportez vos profils avant de modifier le profil de base. Vérifiez notamment G-SYNC, VRR, rBAR, DLSS, la limite de fréquence et la mémoire CUDA. Rétablissez individuellement les valeurs du pilote que vous reconnaissez. Les 21 entrées retirées du fichier ne sont pas effacées automatiquement.
-- **Navigateurs**. L'accélération matérielle, QUIC et le DNS sécurisé ne sont plus forcés par stratégie obligatoire (leurs boutons restent modifiables sauf si une autre stratégie ou extension les contrôle). La section système suggère le préchargement Edge et Chrome via `\Recommended` en l’absence de stratégie. Sur un PC fixe, Quotidien + Performance Max suggère via `\Recommended` la désactivation des onglets en veille (Edge), de l'économiseur de mémoire (Chrome) et de l’économiseur d’énergie, tout en laissant chaque bouton modifiable dans les paramètres du navigateur. Les autres profils retirent ces valeurs recommandées si elles sont encore inchangées. **[G] → [P]** utilise aussi `\Recommended` pour limiter le démarrage rapide et l'arrière-plan sans griser les réglages.
-- **Valorant** ne change qu'avec **[G] → [V]**, jeu fermé : tous les comptes Valorant du profil Windows élevé reçoivent plein écran, qualité minimale et VSync/HDR coupés. Résolution et clés non ciblées sont conservées. La restauration remplace les fichiers entiers par leur première sauvegarde `.winopt-backup`, écrasant les modifications ultérieures.
+- **Navigateurs**. L'accélération matérielle, QUIC et le DNS sécurisé ne sont plus forcés par stratégie obligatoire (leurs boutons restent modifiables sauf si une autre stratégie ou extension les contrôle). La section système suggère le préchargement Edge et Chrome via `\Recommended` en l’absence de stratégie. Sur un PC fixe, Quotidien + Performance Max suggère via `\Recommended` la désactivation des onglets en veille (Edge), de l'économiseur de mémoire (Chrome) et de l’économiseur d’énergie, tout en laissant chaque bouton modifiable dans les paramètres du navigateur. Les autres profils retirent ces valeurs recommandées si elles sont encore inchangées. **[A] → [F]** utilise aussi `\Recommended` pour limiter le démarrage rapide et l'arrière-plan sans griser les réglages.
+- **Valorant** ne change que si vous le demandez, dans **Tout optimiser** ou avec **[A] → [V]**, jeu fermé : tous les comptes Valorant du profil Windows élevé reçoivent plein écran, qualité minimale et VSync/HDR coupés. Résolution et clés non ciblées sont conservées. La restauration remplace les fichiers entiers par leur première sauvegarde `.winopt-backup`, écrasant les modifications ultérieures.
 - **Performance Max** mesure et lance SetTimerResolution immédiatement, même avec « Tout optimiser ». Le test balaie jusqu’à 51 valeurs de 0,500 à 0,550 ms par pas de 0,001 ms, affine la recherche autour du seuil où les réveils tardifs diminuent et vérifie le résultat. Un PC dont le minimum matériel est plus élevé est testé à ce minimum, jusqu’à 1,000 ms.
 - **Si un autre programme limite le test ou si les résultats fluctuent**, une valeur mesurée reste active. Le calibrage reprend automatiquement à la prochaine connexion, aussi après « Tout optimiser » ou un changement qui nécessite un redémarrage. Un résultat confirmé remplace le calibrage au démarrage par un lancement direct. En cas d’erreur technique, le script conserve la dernière mesure valide et signale tout échec de lancement. Ce test ne mesure ni les FPS ni la latence en jeu.
 - **Éco** arrête SetTimerResolution et retire le raccourci ainsi que les fichiers de calibrage.
@@ -272,9 +262,9 @@ Il ne cible pas les dossiers Documents, Images ou Vidéos actuels, mais vide la 
 <details>
 <summary><strong>Puis-je revenir en arrière ?</strong></summary>
 
-**[G] → [9] → [1]** restaure les préférences sauvegardées par **[G] → [P]**. Quotidien/Eco et Défaut Windows ne restaurent que leurs réglages pris en charge. Aucun parcours ne remet tout Windows à zéro ; les fichiers supprimés et données perdues lors d'une désinstallation exigent une sauvegarde.
+**[V] → [A]** remet Windows, les pilotes et les programmes à la date du dernier point créé par le script. **[V] → [D] → [D]** annule seulement la dernière correction, et **[A] → [F] → [R]** seulement la confidentialité et les navigateurs. Les fichiers supprimés et les données perdues lors d'une désinstallation exigent une sauvegarde.
 
-Pour le menu « Devenir Propriétaire », une capture ancienne ou altérée dont la provenance ne peut pas être vérifiée est conservée, mais bloque tout nouvel ajout et toute restauration automatique de ce menu. Défaut Windows peut reprendre le nettoyage interrompu d’une restauration déjà vérifiée.
+Pour le menu « Devenir Propriétaire », une capture ancienne ou altérée dont la provenance ne peut pas être vérifiée est conservée, mais bloque tout nouvel ajout et toute restauration automatique de ce menu. Le mode Normales peut reprendre le nettoyage interrompu d’une restauration déjà vérifiée.
 
 </details>
 
