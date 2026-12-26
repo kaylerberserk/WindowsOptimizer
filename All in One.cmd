@@ -2720,8 +2720,8 @@ if exist "%STR_EXE%" (
 if exist "%STR_EXE%" (
     taskkill /F /IM SetTimerResolution.exe >nul 2>&1
     call :REMOVE_STR_AUTOSTART_TASK
-    call :CLEAR_STR_CALIBRATION
-    set "STR_RES=5275"
+    call :CLEAR_STR_CALIBRATION keep
+    set "STR_RES=0"
     set "STR_CAL_DELTA=ERROR"
     set "STR_CAL_STDEV="
     set "STR_DEFER_TIMER=0"
@@ -2735,22 +2735,18 @@ if exist "%STR_EXE%" (
     ) else (
         echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Calibrage automatique de la resolution timer...%COLOR_RESET%
         call :CALIBRATE_TIMER_RESOLUTION
-        if /i "!STR_CAL_DELTA!"=="LOCKED" set "STR_DEFER_TIMER=1"
-        if /i "!STR_CAL_DELTA!"=="RETRY" set "STR_DEFER_TIMER=1"
+        if "!STR_RES!"=="0" set "STR_DEFER_TIMER=1"
     )
     if "!STR_DEFER_TIMER!"=="1" (
         call :RUN_STR_TIMER_PS install
         if errorlevel 1 (
-            set "STR_DEFER_TIMER=0"
             set "STR_TIMER_ERROR=1"
-            echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Calibrage differe non programme. Demarrage standard avec !STR_RES! demande.%COLOR_RESET%
+            echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Calibrage differe non programme. Relancez Energie.%COLOR_RESET%
         ) else if "!STR_BCD_CHANGED!"=="1" (
             echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Calibrage automatique programme au prochain demarrage ^(apres redemarrage^).%COLOR_RESET%
         ) else (
             echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Calibrage automatique programme au prochain demarrage.%COLOR_RESET%
         )
-    ) else if /i "!STR_CAL_DELTA!"=="ERROR" (
-        echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Calibrage indisponible. Valeur de secours !STR_RES! demandee.%COLOR_RESET%
     ) else (
         echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Resolution timer calibree pour ce PC : !STR_RES! ^(ecart moyen !STR_CAL_DELTA! ms, ecart type !STR_CAL_STDEV! ms^).%COLOR_RESET%
     )
@@ -3061,6 +3057,7 @@ exit /b 0
 :CLEAR_STR_CALIBRATION
 setlocal DisableDelayedExpansion
 reg delete "HKCU\Software\Microsoft\Windows\CurrentVersion\RunOnce" /v "WindowsOptimizer_TimerCalibrate" /f >nul 2>&1
+if /i "%~1"=="keep" exit /b 0
 for %%F in (timer_calibrate.ps1 timer_startup.ps1 timer_resolution.txt timer_calibrate.log) do if exist "%LOCALAPPDATA%\WindowsOptimizer\%%F" del /f /q "%LOCALAPPDATA%\WindowsOptimizer\%%F" >nul 2>&1
 endlocal & exit /b 0
 
@@ -5497,7 +5494,7 @@ exit /b !errorlevel!
 
 :CALIBRATE_TIMER_RESOLUTION
 setlocal DisableDelayedExpansion
-set "CAL_RES=5275"
+set "CAL_RES=0"
 set "CAL_DELTA=ERROR"
 set "CAL_STDEV="
 set "WINOPT_TIMER_SOURCE=%~f0"
@@ -5513,14 +5510,20 @@ exit /b 0
 :SHOW_STR_RESULT
 set "STR_START_RC=%~1"
 set /a "STR_LNK_ERR=STR_START_RC & 1", "STR_RUN_ERR=STR_START_RC & 2", "STR_ALIVE_ERR=STR_START_RC & 4"
-if "!STR_LNK_ERR!"=="0" (
+if "!STR_LNK_ERR!!STR_TIMER_ERROR!"=="00" (
     echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Raccourci SetTimerResolution configure au demarrage.%COLOR_RESET%
-) else (
+) else if not "!STR_LNK_ERR!"=="0" (
     set "STR_TIMER_ERROR=1"
     echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Raccourci de demarrage non cree.%COLOR_RESET%
 )
-if "!STR_RUN_ERR!"=="0" (
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Lancement de SetTimerResolution demande avec une resolution de !STR_RES!.%COLOR_RESET%
+if "!STR_START_RC!"=="8" (
+    echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%En attente d'une premiere mesure fiable. Windows gere le timer.%COLOR_RESET%
+) else if "!STR_RUN_ERR!"=="0" (
+    if "!STR_DEFER_TIMER!"=="1" (
+        echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Derniere mesure valide reutilisee en attendant le calibrage.%COLOR_RESET%
+    ) else (
+        echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Lancement de SetTimerResolution demande avec une resolution de !STR_RES!.%COLOR_RESET%
+    )
     if not "!STR_ALIVE_ERR!"=="0" (
         set "STR_TIMER_ERROR=1"
         echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%SetTimerResolution ne tourne pas apres le lancement.%COLOR_RESET%
@@ -6736,6 +6739,7 @@ exit /b 0
 ::HISTPS     $hasLnk=Test-Path -LiteralPath $lnk
 ::HISTPS     Write-Host ('Plan actif : '+$(if($perf){'Performances maximales de WindowsOptimizer'}else{'autre plan'}))
 ::HISTPS     $notes=@()
+::HISTPS     $shortcut=$null
 ::HISTPS     if($hasLnk){
 ::HISTPS         try{
 ::HISTPS             $shortcut=(New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
@@ -6744,7 +6748,8 @@ exit /b 0
 ::HISTPS     }
 ::HISTPS     if($perf -and !$hasLnk){$notes+='Performance Max sans raccourci du timer : relancez la section [7] Energie.'}
 ::HISTPS     if(!$perf -and $hasLnk){$notes+='Raccourci du timer hors Performance Max : relancez la section [7] Energie.'}
-::HISTPS     if($perf -and $hasLnk -and !(Get-Process SetTimerResolution -ErrorAction SilentlyContinue)){$notes+='SetTimerResolution ne tourne pas : il demarre a la prochaine connexion.'}
+::HISTPS     if($perf -and $shortcut -and $shortcut.Arguments -like '*timer_startup.ps1*'){$notes+='Calibrage du timer en attente a la prochaine connexion.'}
+::HISTPS     elseif($perf -and $hasLnk -and !(Get-Process SetTimerResolution -ErrorAction SilentlyContinue)){$notes+='SetTimerResolution ne tourne pas : verifiez le raccourci de demarrage.'}
 ::HISTPS     $net=Get-Item -LiteralPath 'HKLM:\SOFTWARE\WindowsOptimizer\NetworkState' -ErrorAction SilentlyContinue
 ::HISTPS     if($net -and $net.ValueCount -and !$perf){$notes+='Sauvegarde reseau en attente hors Performance Max : relancez Eco pour restaurer TCP et RSS.'}
 ::HISTPS     if(Test-Path -LiteralPath 'HKLM:\SOFTWARE\WindowsOptimizer\DefenderPerf'){$notes+='Anciens allegements Defender sauvegardes : [9] puis [3] pour les annuler.'}
@@ -6756,7 +6761,7 @@ exit /b 0
 ::HISTPS     if(!$LASTEXITCODE -and (($bcd -match '(?im)^disabledynamictick\s+(yes|oui|on|true)\s*$') -ne $perf)){$notes+='BCD disabledynamictick et profil energie a verifier.'}
 ::HISTPS     if(((Get-State 'HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Kernel' 'GlobalTimerResolutionRequests') -eq '1') -ne $perf){$notes+='GlobalTimerResolutionRequests et profil energie a verifier.'}
 ::HISTPS     $trFile=Join-Path $env:LOCALAPPDATA 'WindowsOptimizer\timer_resolution.txt'
-::HISTPS     if([IO.File]::Exists($trFile) -and (([IO.File]::ReadAllText($trFile)).Trim() -match '^5500(\b|;)')){$notes+='Resolution timer figee a 5500 : relancez la section [7] Energie au repos.'}
+::HISTPS     if([IO.File]::Exists($trFile) -and (([IO.File]::ReadAllText($trFile)).Trim() -match '^5500(\b|;)')){$notes+='Resolution timer a 5500 : verifiez le minimum materiel ou relancez Energie au repos.'}
 ::HISTPS     $lm=[Microsoft.Win32.Registry]::LocalMachine
 ::HISTPS     $okOvr=$lm.OpenSubKey('SOFTWARE\WindowsOptimizer\PowerOverlay',$false)
 ::HISTPS     if($okOvr){try{if($okOvr.GetValue('Captured') -eq 1){$notes+='Mode d alimentation precedent sauvegarde : [V] puis [4] pour le retablir.'}}finally{$okOvr.Dispose()}}
@@ -7521,6 +7526,7 @@ exit /b 0
 ::TIMERPS   Start-Sleep -Milliseconds 150
 ::TIMERPS }
 ::TIMERPS function Start-Timer([string]$resolution) {
+::TIMERPS   if($resolution -notmatch '^[0-9]{4,5}$' -or [int]$resolution -lt 5000 -or [int]$resolution -gt 10000){throw 'Resolution invalide.'}
 ::TIMERPS   $process=Start-Process -FilePath $env:STR_EXE -ArgumentList '--resolution',$resolution,'--no-console' -WorkingDirectory $env:STR_DIR -WindowStyle Hidden -PassThru
 ::TIMERPS   Start-Sleep -Milliseconds 700
 ::TIMERPS   if($process.HasExited){return 4}
@@ -7542,20 +7548,41 @@ exit /b 0
 ::TIMERPS   }catch{}finally{if([IO.File]::Exists($f)){Remove-Item -LiteralPath $f -Force -ErrorAction SilentlyContinue}}
 ::TIMERPS   return ($list -join ', ')
 ::TIMERPS }
+::TIMERPS $dir=Join-Path $env:LOCALAPPDATA 'WindowsOptimizer'
+::TIMERPS $state=Join-Path $dir 'timer_resolution.txt'
+::TIMERPS function Test-Measurement([string]$result) {
+::TIMERPS   return ($result -cmatch '^([0-9]{4,5});-?[0-9]+[.][0-9]{3};[0-9]+[.][0-9]{3}$' -and [int]$Matches[1] -ge 5000 -and [int]$Matches[1] -le 10000)
+::TIMERPS }
+::TIMERPS function Read-Measurement {
+::TIMERPS   try {
+::TIMERPS     $saved=[IO.File]::ReadAllText($state).Trim()
+::TIMERPS     if(Test-Measurement $saved){return $saved.Split(';')[0]}
+::TIMERPS   } catch {}
+::TIMERPS }
+::TIMERPS function Save-Measurement([string]$result) {
+::TIMERPS   [void][IO.Directory]::CreateDirectory($dir)
+::TIMERPS   $tmp=$state+'.'+[guid]::NewGuid().ToString('N')
+::TIMERPS   try {
+::TIMERPS     [IO.File]::WriteAllText($tmp,$result,[Text.Encoding]::ASCII)
+::TIMERPS     if([IO.File]::Exists($state)){[IO.File]::Replace($tmp,$state,[System.Management.Automation.Language.NullString]::Value)}else{[IO.File]::Move($tmp,$state)}
+::TIMERPS   } finally {if([IO.File]::Exists($tmp)){[IO.File]::Delete($tmp)}}
+::TIMERPS }
 ::TIMERPS $mode=$env:WINOPT_TIMER_MODE
 ::TIMERPS if($mode -eq 'apply'){
 ::TIMERPS   $rc=0
-::TIMERPS   if($env:STR_DEFER_TIMER -ne '1'){
+::TIMERPS   $resolution=$env:STR_RES
+::TIMERPS   if($env:STR_DEFER_TIMER -eq '1'){
+::TIMERPS     $resolution=Read-Measurement
+::TIMERPS     if(!$resolution){exit 8}
+::TIMERPS   }else{
 ::TIMERPS     try{Set-TimerShortcut $env:STR_EXE ('--resolution '+$env:STR_RES+' --no-console')}catch{$rc=1}
 ::TIMERPS   }
-::TIMERPS   try{$rc=$rc -bor (Start-Timer $env:STR_RES)}catch{$rc=$rc -bor 2}
+::TIMERPS   try{$rc=$rc -bor (Start-Timer $resolution)}catch{$rc=$rc -bor 2}
 ::TIMERPS   exit $rc
 ::TIMERPS }
 ::TIMERPS if($mode -eq 'install'){
-::TIMERPS   $dir=Join-Path $env:LOCALAPPDATA 'WindowsOptimizer'
 ::TIMERPS   [void][IO.Directory]::CreateDirectory($dir)
 ::TIMERPS   $p=Join-Path $dir 'timer_startup.ps1'
-::TIMERPS   [IO.File]::Delete((Join-Path $dir 'timer_resolution.txt'))
 ::TIMERPS   $hdr=@('$env:WINOPT_TIMER_MODE='+[char]39+'startup'+[char]39)
 ::TIMERPS   foreach($name in 'STR_EXE','STR_DIR','STR_STARTUP_LNK'){
 ::TIMERPS     $data=[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes([Environment]::GetEnvironmentVariable($name)))
@@ -7635,29 +7662,29 @@ exit /b 0
 ::TIMERPS       int low = Math.Max(5000, (((int)maxR + 9) / 10) * 10);
 ::TIMERPS       if (low >= 5500) {
 ::TIMERPS         Row single = new Row { Res = low };
-::TIMERPS         if (!Measure(single, 50)) return "5275;LOCKED;0";
+::TIMERPS         if (!Measure(single, 50)) return "0;LOCKED;0";
 ::TIMERPS         double m0 = single.Sum / single.Count;
 ::TIMERPS         return string.Format(CultureInfo.InvariantCulture, "{0};{1:F3};{2:F3}", single.Res, m0, Math.Sqrt(Math.Max(0, single.Squares / single.Count - m0 * m0)));
 ::TIMERPS       }
-::TIMERPS       if (curR <= 5500) return "5275;LOCKED;0";
+::TIMERPS       if (curR <= 5500) return "0;LOCKED;0";
 ::TIMERPS       Dictionary<int, Row> map = new Dictionary<int, Row>();
 ::TIMERPS       int bLate = 0, bCount = 0;
 ::TIMERPS       foreach (int a in new int[] { 5400, 5450, 5500 }) {
 ::TIMERPS         if (a < low) continue;
 ::TIMERPS         Row ar = GetRow(map, a);
-::TIMERPS         if (!Measure(ar, 25)) return "5275;LOCKED;0";
+::TIMERPS         if (!Measure(ar, 25)) return "0;LOCKED;0";
 ::TIMERPS         bLate += ar.Late;
 ::TIMERPS         bCount += ar.Count;
 ::TIMERPS       }
 ::TIMERPS       double bBase = (double)bLate / bCount;
-::TIMERPS       if (bBase > 0.40) return "5275;RETRY;0";
+::TIMERPS       if (bBase > 0.40) return "0;RETRY;0";
 ::TIMERPS       double thresh = Math.Min(0.95, bBase + 0.12);
 ::TIMERPS       int lo = 0, hi = Math.Max(0, (5400 - low) / 10);
 ::TIMERPS       while (lo < hi) {
 ::TIMERPS         int mid = (lo + hi) / 2;
 ::TIMERPS         Row mr = GetRow(map, low + mid * 10);
 ::TIMERPS         int prevLate = mr.Late, prevCount = mr.Count;
-::TIMERPS         if (!Measure(mr, 30)) return "5275;LOCKED;0";
+::TIMERPS         if (!Measure(mr, 30)) return "0;LOCKED;0";
 ::TIMERPS         if ((double)(mr.Late - prevLate) / (mr.Count - prevCount) <= thresh) hi = mid;
 ::TIMERPS         else lo = mid + 1;
 ::TIMERPS       }
@@ -7671,18 +7698,18 @@ exit /b 0
 ::TIMERPS       for (int n = 0; n < 4; n++) {
 ::TIMERPS         Row[] order = (Row[])last.Clone();
 ::TIMERPS         for (int i = order.Length - 1; i > 0; i--) { int j = rng.Next(i + 1); Row x = order[i]; order[i] = order[j]; order[j] = x; }
-::TIMERPS         foreach (Row row in order) if (!Measure(row, 20)) return "5275;LOCKED;0";
+::TIMERPS         foreach (Row row in order) if (!Measure(row, 20)) return "0;LOCKED;0";
 ::TIMERPS       }
 ::TIMERPS       double baseLate = 0, baseCount = 0;
 ::TIMERPS       foreach (Row r in last) if (r.Res >= 5350) { baseLate += r.Late; baseCount += r.Count; }
 ::TIMERPS       double baseRate = baseLate / baseCount;
-::TIMERPS       if (baseRate > 0.40) return "5275;RETRY;0";
+::TIMERPS       if (baseRate > 0.40) return "0;RETRY;0";
 ::TIMERPS       double se = Math.Sqrt(Math.Max(0, baseRate * (1.0 - baseRate) / baseCount));
 ::TIMERPS       int edge = Reach(last, baseRate + Math.Max(0.05, 2.0 * se));
 ::TIMERPS       int target = Math.Min(5500, last[edge].Res + 80);
-::TIMERPS       if (target >= 5500) return "5275;RETRY;0";
+::TIMERPS       if (target >= 5500) return "0;RETRY;0";
 ::TIMERPS       Row best = GetRow(map, target);
-::TIMERPS       if (best.Count < 50 && !Measure(best, 50)) return "5275;LOCKED;0";
+::TIMERPS       if (best.Count < 50 && !Measure(best, 50)) return "0;LOCKED;0";
 ::TIMERPS       double mean = best.Sum / best.Count;
 ::TIMERPS       return string.Format(CultureInfo.InvariantCulture, "{0};{1:F3};{2:F3}", best.Res, mean, Math.Sqrt(Math.Max(0, best.Squares / best.Count - mean * mean)));
 ::TIMERPS     } finally {
@@ -7694,47 +7721,41 @@ exit /b 0
 ::TIMERPS   try {
 ::TIMERPS     if(-not ('WinOptTimerCal' -as [type])){Add-Type -TypeDefinition $cs -Language CSharp}
 ::TIMERPS     $result=[WinOptTimerCal]::Run()
-::TIMERPS     if(Test-TimerResult $result){return $result}
+::TIMERPS     if((Test-Measurement $result) -or $result -match '^0;(LOCKED|RETRY);0$'){return $result}
 ::TIMERPS   } catch {}
-::TIMERPS   return '5275;ERROR;0'
-::TIMERPS }
-::TIMERPS function Test-TimerResult([string]$result) {
-::TIMERPS   if($result -match '^5275;(LOCKED|ERROR);0$' -or $result -match '^5275;RETRY;[0-3]$'){return $true}
-::TIMERPS   return ($result -match '^([0-9]{4,5});-?[0-9]+[.][0-9]{3};[0-9]+[.][0-9]{3}$' -and [int]$Matches[1] -ge 5000 -and [int]$Matches[1] -le 10000)
+::TIMERPS   return '0;ERROR;0'
 ::TIMERPS }
 ::TIMERPS if($mode -eq 'direct'){
-::TIMERPS   [Console]::WriteLine((Get-TimerCalibration))
+::TIMERPS   $result=Get-TimerCalibration
+::TIMERPS   if(Test-Measurement $result){Save-Measurement $result}
+::TIMERPS   [Console]::WriteLine($result)
 ::TIMERPS   exit 0
 ::TIMERPS }
 ::TIMERPS if($mode -ne 'startup'){exit 7}
-::TIMERPS $state=Join-Path $PSScriptRoot 'timer_resolution.txt'
 ::TIMERPS $log=Join-Path $PSScriptRoot 'timer_calibrate.log'
 ::TIMERPS Stop-Timer
-::TIMERPS $result=$null
 ::TIMERPS $blocker=''
-::TIMERPS try{$result=[IO.File]::ReadAllText($state).Trim()}catch{}
-::TIMERPS $retryCount=-1
-::TIMERPS if($result -match '^5275;RETRY;([0-3])$'){$retryCount=[int]$Matches[1]}
-::TIMERPS if($result -like '*LOCKED*' -or $result -like '*ERROR*' -or ($retryCount -ge 0 -and $retryCount -lt 3) -or !(Test-TimerResult $result)){
+::TIMERPS $result=Get-TimerCalibration
+::TIMERPS if($result -eq '0;LOCKED;0'){
+::TIMERPS   Start-Sleep -Seconds 10
+::TIMERPS   Stop-Timer
 ::TIMERPS   $result=Get-TimerCalibration
-::TIMERPS   if($result -like '*LOCKED*'){
-::TIMERPS     Start-Sleep -Seconds 10
-::TIMERPS     Stop-Timer
-::TIMERPS     $result=Get-TimerCalibration
-::TIMERPS     if($result -like '*LOCKED*'){$blocker=Get-TimerBlockers}
-::TIMERPS   }
-::TIMERPS   if($result -eq '5275;RETRY;0' -and $retryCount -ge 0){$result='5275;RETRY;'+([Math]::Min(3,$retryCount+1))}
-::TIMERPS   try{[IO.File]::WriteAllText($state,$result,[Text.Encoding]::ASCII)}catch{}
+::TIMERPS   if($result -eq '0;LOCKED;0'){$blocker=Get-TimerBlockers}
 ::TIMERPS }
 ::TIMERPS if(-not [IO.File]::Exists($PSCommandPath)){exit 0}
-::TIMERPS $best=$result.Split(';')[0]
 ::TIMERPS $lnkNote=''
-::TIMERPS if(($result -notmatch 'LOCKED|ERROR|RETRY' -or $result -eq '5275;RETRY;3') -and $env:STR_STARTUP_LNK){
-::TIMERPS   try{Set-TimerShortcut $env:STR_EXE ('--resolution '+$best+' --no-console');$lnkNote='Raccourci direct ecrit : '+$best}catch{$lnkNote='Raccourci direct echec'}
-::TIMERPS }
+::TIMERPS $best=Read-Measurement
 ::TIMERPS $rc=2
-::TIMERPS try{$rc=Start-Timer $best}finally{
-::TIMERPS   $msg=("Calibrage : {0}{1}Demarrage de SetTimerResolution (0 = actif apres lancement) : {2}" -f $result,[Environment]::NewLine,$rc)
+::TIMERPS try {
+::TIMERPS   if(Test-Measurement $result){
+::TIMERPS     Save-Measurement $result
+::TIMERPS     $best=$result.Split(';')[0]
+::TIMERPS     try{Set-TimerShortcut $env:STR_EXE ('--resolution '+$best+' --no-console');$lnkNote='Raccourci direct ecrit : '+$best}catch{$lnkNote='Raccourci direct echec'}
+::TIMERPS   }
+::TIMERPS   if($best){$rc=Start-Timer $best}else{$rc=0}
+::TIMERPS } finally {
+::TIMERPS   $msg="Calibrage : $result"
+::TIMERPS   if($best){$msg+=[Environment]::NewLine+"Resolution demandee : $best (code lancement : $rc)"}else{$msg+=[Environment]::NewLine+'Timer gere par Windows, mesure en attente.'}
 ::TIMERPS   if($blocker){$msg+=[Environment]::NewLine+'Bloque par : '+$blocker}
 ::TIMERPS   if($lnkNote){$msg+=[Environment]::NewLine+$lnkNote}
 ::TIMERPS   [IO.File]::WriteAllText($log,$msg,[Text.Encoding]::ASCII)
