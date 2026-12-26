@@ -409,9 +409,13 @@ def check(base, batch, current, rows, errors):
     for key in sorted(indirect(before) - indirect(batch) - covered):
         if not recovered(key, rows):
             errors.append(f"Retrait sans décision de récupération {key}")
-    for hive, path, name, value in re.findall(
-            r"(?m)^::SAFEPS '[^|]+\|(HKLM|HKCU)\|([^|]+)\|([^|]+)\|([^'|]+)", batch):
+    # The preferences menu never applies its `legacy*` groups; Test-Own keeps the values a saved choice still owns.
+    owned = "".join(re.findall(r"(?m)^::HISTPS .*recommended-\*\.json.*$", batch))
+    for group, hive, path, name, value in re.findall(
+            r"(?m)^::SAFEPS '([^|]+)\|(HKLM|HKCU)\|([^|]+)\|([^|]+)\|([^'|]+)", batch):
         key = registry_key(hive + "\\" + path, name)
+        if group.startswith("legacy") or f"'{name}'" in owned:
+            continue
         if key in rows and value in rows[key][2]:
             errors.append(f"Préférence encore gérée dans la récupération {key}")
     for key in sorted(rows.keys() | retired):
