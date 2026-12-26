@@ -571,7 +571,7 @@ if !errorlevel! EQU 0 (
 if not "!AIO_ALERTES!"=="0" (
     echo.
     echo   %COLOR_YELLOW%%AM% V%EM%RIFIER%COLOR_RESET%
-    for /f "usebackq delims=" %%L in ("!AIO_DIR!\alertes.txt") do echo   %COLOR_YELLOW%%%L%COLOR_RESET%
+    for /l %%L in (1,1,!AIO_ALERTES!) do echo   %COLOR_YELLOW%!AIO_ALERTE_%%L!%COLOR_RESET%
     echo       %STYLE_GRIS%D%EA%tails : !AIO_JOURNAL!%COLOR_RESET%
 )
 echo.
@@ -1473,7 +1473,7 @@ exit /b 0
 
 :AIO_ALERTE
 set /a "AIO_ALERTES+=1"
->>"!AIO_DIR!\alertes.txt" echo   - %~1
+set "AIO_ALERTE_!AIO_ALERTES!=  - %~1"
 exit /b 0
 
 
@@ -9341,15 +9341,15 @@ exit /b 0
 ::PSHOST             return 0
 ::PSHOST         }
 ::PSHOST         'JOURNAL' {
-::PSHOST             $files = @(Get-ChildItem -LiteralPath $v['ARG1'] -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne 'alertes.txt' } | Sort-Object { [int]($_.Name -replace '\D.*$') }, Name | ForEach-Object { $_.FullName })
+::PSHOST             $files = @(Get-ChildItem -LiteralPath $v['ARG1'] -File -ErrorAction SilentlyContinue | Sort-Object { [int]($_.Name -replace '\D.*$') }, Name | ForEach-Object { $_.FullName })
 ::PSHOST             $suite = $v['ARG2'] -like '+*'
 ::PSHOST             if ($v['ARG2'] -and !$suite) { $files += $v['ARG2'] }
-::PSHOST             $text = New-Object Text.StringBuilder
+::PSHOST             $text = New-Object Text.StringBuilder; $brut = [Text.Encoding]::GetEncoding(28591); $u8 = New-Object Text.UTF8Encoding($false, $true)
 ::PSHOST             if ($suite) { [void]$text.AppendLine('==== ' + (Get-Date -Format 'dd/MM/yyyy HH:mm') + ' - ' + $v['ARG2'].Substring(1)) }
 ::PSHOST             foreach ($f in $files) {
 ::PSHOST                 try {
-::PSHOST                     $in = New-Object IO.StreamReader([IO.File]::Open($f, 'Open', 'Read', 'ReadWrite'), [Console]::OutputEncoding)
-::PSHOST                     try { [void]$text.AppendLine($in.ReadToEnd()) } finally { $in.Dispose() }
+::PSHOST                     $in = New-Object IO.StreamReader([IO.File]::Open($f, 'Open', 'Read', 'ReadWrite'), $brut)
+::PSHOST                     try { foreach ($l in $in.ReadToEnd() -split "`r?`n") { $o = $brut.GetBytes($l); [void]$text.AppendLine($(try { $u8.GetString($o) } catch { [Console]::OutputEncoding.GetString($o) })) } } finally { $in.Dispose() }
 ::PSHOST                 } catch {}
 ::PSHOST             }
 ::PSHOST             $path = Join-Path (Split-Path $env:WINOPT_BACKUP_DIR) 'Journal.txt'; $body = $text.ToString() -replace '\x1b\[[0-9;]*[A-Za-z]|\f', ''; $utf = New-Object Text.UTF8Encoding($true)
