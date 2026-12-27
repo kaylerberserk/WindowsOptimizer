@@ -50,7 +50,7 @@ Run from the repository root with `f="All in One.cmd"`. Strip CR (`tr -d '\r'`) 
 - Privacy registry writes: within `:OPTIMISATIONS_SYSTEME`, use the command range between the `echo` containing `Desactivation de la telemetrie et des publicites...` and the `echo` containing `Preparation du reglage des services Windows...`. Count `reg add` excluding Autologger and the ContentDeliveryManager loop body, then add the `for %%V in (` values. Count WMI autologgers from `for %%L in (` and explicit `Autologger\...` names without duplicates. Keep these counting methods independent of explanatory comments.
 - Disabled tasks: `tr -d '\r' < "$f" | sed -n '/^set "WINOPT_TELEMETRY_TASKS="/,/^) do set "WINOPT_TELEMETRY_TASKS/p' | grep -c '^\s*"Microsoft'`. Actual availability requires `Get-ScheduledTask`, or an existing stock capture: `iconv -f UTF-16 -t UTF-8 ~/vms/win11/states/0_stock/tasks.txt` (`\Path\Name|State`).
 - Runtime sizes: final `content-length` from `curl -sIL <url>` for batch URLs matching `directx_Jun2010_redist.exe|vc_redist`. `aka.ms` VC++ URLs track current packages; sizes change.
-- Registry comparisons and menu replays: use `winopt-bench`'s `./vmlab diff TAG_A TAG_B` (or `./vmlab suite sections --cmd <new> --base <old>`), which stores runs under `~/vms/win11/lab/<tag>/`.
+- Registry comparisons and menu replays: use `winopt-bench`'s `./vmlab diff TAG_A TAG_B` (or `./vmlab suite sections --cmd <new> --base <old> --full`), which stores runs under `~/vms/win11/lab/<tag>/`.
 - Durations: compare revisions via `./vmlab ab <scenario> --a <old> --b <new> --rounds 5` (never cite reused `--base` durations or treat VM duration as gaming gain).
 
 ## Execution methods and traps
