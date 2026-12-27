@@ -99,7 +99,7 @@
   | all four | `nvmedisk` |
   | none | `disk` |
 
-  `3244671118` is feature 60786016 and `735209102` is `NativeNVMeStackForGeClient`, kept for 24H2/25H2. Windows started from that disk with BitLocker active (TPM, PCR 7 and 11) in both directions without asking for the recovery key, and in safe mode. Microsoft does not support this opt-in on Windows 11 and may block it: the values then change nothing. `Get-NvmeState` therefore requires `stornvme`, `nvmedisk.sys`, both SafeBoot entries and build 26100, and **[V]** reads the device service of the exact system disk instead of trusting a value.
+  `3244671118` is feature 60786016 and `735209102` is `NativeNVMeStackForGeClient`, kept for 24H2/25H2. Windows started from that disk with BitLocker active (TPM, PCR 7 and 11) in both directions without asking for the recovery key, and in safe mode. On 2026-12-27, from a Windows never touched by another tool, **[R] → [N]** alone switched the system disk to `nvmedisk` after one restart, and back to `disk` after the next. Microsoft does not support this opt-in on Windows 11 and may block it: the values then change nothing. `Get-NvmeState` therefore requires `stornvme`, `nvmedisk.sys`, both SafeBoot entries and build 26100, and **[V]** reads the device service of the exact system disk instead of trusting a value.
 
 ## History engine
 
