@@ -8552,6 +8552,18 @@ exit /b 0
 ::PSHOST     return ($script:batchText.Substring($from + 1, $to - $from - 1) -replace ('(?m)^::' + $name + ' ?'), '').TrimEnd()
 ::PSHOST }
 ::PSHOST 
+::PSHOST function Test-PeFile([string]$path) {
+::PSHOST     $b = [IO.File]::ReadAllBytes($path)
+::PSHOST     if ($b.Length -lt 10000 -or $b[0] -ne 77 -or $b[1] -ne 90) { return 1 }
+::PSHOST     $o = [BitConverter]::ToInt32($b, 60)
+::PSHOST     if ($o -lt 64 -or $o + 24 -gt $b.Length -or [BitConverter]::ToUInt32($b, $o) -ne 17744) { return 1 }
+::PSHOST     $s = $o + 24 + [BitConverter]::ToUInt16($b, $o + 20)
+::PSHOST     for ($i = [BitConverter]::ToUInt16($b, $o + 6); $i -gt 0; $i--) {
+::PSHOST         if ($s + 40 -gt $b.Length -or [long][BitConverter]::ToUInt32($b, $s + 16) + [BitConverter]::ToUInt32($b, $s + 20) -gt $b.Length) { return 1 }
+::PSHOST         $s += 40
+::PSHOST     }
+::PSHOST     return 0
+::PSHOST }
 ::PSHOST function Get-Block([string]$name, [string]$end) {
 ::PSHOST     if (-not $script:blocks.ContainsKey($name)) {
 ::PSHOST         $text = Get-Payload $name
@@ -9034,20 +9046,12 @@ exit /b 0
 ::PSHOST                 $dst = $v['STR_TMP']
 ::PSHOST                 if (-not [IO.File]::Exists($src)) { return 1 }
 ::PSHOST                 Copy-Item -LiteralPath $src -Destination $dst -Force
-::PSHOST                 $b = [IO.File]::ReadAllBytes($dst)
-::PSHOST                 if ($b.Length -lt 10000 -or $b[0] -ne 77 -or $b[1] -ne 90) { return 1 }
-::PSHOST                 $o = [BitConverter]::ToInt32($b, 60)
-::PSHOST                 if ($o -lt 64 -or $o + 4 -gt $b.Length -or $b[$o] -ne 80 -or $b[$o + 1] -ne 69 -or $b[$o + 2] -ne 0 -or $b[$o + 3] -ne 0) { return 1 }
-::PSHOST                 return 0
+::PSHOST                 return (Test-PeFile $dst)
 ::PSHOST             } catch { return 1 }
 ::PSHOST         }
 ::PSHOST         'STR_VALIDATE' {
 ::PSHOST             try {
-::PSHOST                 $b = [IO.File]::ReadAllBytes($v['STR_TMP'])
-::PSHOST                 if ($b.Length -lt 10000 -or $b[0] -ne 77 -or $b[1] -ne 90) { return 1 }
-::PSHOST                 $o = [BitConverter]::ToInt32($b, 60)
-::PSHOST                 if ($o -lt 64 -or $o + 4 -gt $b.Length -or $b[$o] -ne 80 -or $b[$o + 1] -ne 69 -or $b[$o + 2] -ne 0 -or $b[$o + 3] -ne 0) { return 1 }
-::PSHOST                 return 0
+::PSHOST                 return (Test-PeFile $v['STR_TMP'])
 ::PSHOST             } catch { return 1 }
 ::PSHOST         }
 ::PSHOST         'REG_BLOCK' {
