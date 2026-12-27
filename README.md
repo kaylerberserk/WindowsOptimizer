@@ -92,7 +92,7 @@ Windows 11 contient un pilote plus direct pour les SSD NVMe, prévu à l'origine
 | Touche | Effet |
 |---|---|
 | **[C] Tout corriger** | Remet ce qui a changé depuis votre dernière optimisation et retire les restes d'anciennes versions du script. |
-| **[A] Revenir en arrière** | Propose de revenir au dernier point de restauration disponible du script. Vérifiez le mode d’alimentation après la restauration. Vos documents ne changent pas ; les programmes installés depuis sont retirés. Vous pouvez aussi choisir une autre date. |
+| **[A] Revenir en arrière** | Propose de revenir au dernier point de restauration disponible du script. Vos documents ne changent pas ; les programmes installés depuis sont retirés. Vous pouvez aussi choisir une autre date. |
 | **[D] Détails** | Tout afficher, choisir un réglage à la fois avec un conseil, remettre d'anciennes préférences ou annuler la dernière correction. |
 
 <details>
@@ -228,7 +228,7 @@ Le résultat dépend du matériel, des pilotes, des logiciels et de la charge. A
 <details>
 <summary><strong>Est-ce sans risque pour mon PC ?</strong></summary>
 
-Des incompatibilités sont possibles après des changements de services, de réseau ou de sécurité. Si un point de restauration est disponible, **[V] → [A]** permet d’y revenir. Vérifiez ensuite le mode d’alimentation, qui peut rester inchangé. **[A] → [S]** applique une seule partie.
+Des incompatibilités sont possibles après des changements de services, de réseau ou de sécurité. Si un point de restauration est disponible, **[V] → [A]** permet d’y revenir. **[A] → [S]** applique une seule partie.
 
 </details>
 
@@ -288,7 +288,7 @@ Non. Celui de **Tout optimiser** n'efface que d'anciens fichiers temporaires. Le
 <details>
 <summary><strong>Puis-je revenir en arrière ?</strong></summary>
 
-**[V] → [A]** remet Windows, les pilotes et les programmes à la date du dernier point créé par le script. **[V] → [D] → [D]** annule seulement la dernière correction, et **[R] → [F] → [R]** seulement la confidentialité et les navigateurs. Les fichiers supprimés et les données perdues lors d'une désinstallation exigent une sauvegarde.
+**[V] → [A]** remet Windows, les pilotes et les programmes à la date du dernier point créé par le script. Les réglages du compte utilisé (apparence, souris, confidentialité) reviennent aussi, si le point a été créé par une version récente du script ; ceux des autres comptes ne changent pas. **[V] → [D] → [D]** annule seulement la dernière correction, et **[R] → [F] → [R]** seulement la confidentialité et les navigateurs. Les fichiers supprimés et les données perdues lors d'une désinstallation exigent une sauvegarde.
 
 Pour le menu « Devenir Propriétaire », une capture ancienne ou altérée dont la provenance ne peut pas être vérifiée est conservée, mais bloque tout nouvel ajout et toute restauration automatique de ce menu. Le mode Normales peut reprendre le nettoyage interrompu d’une restauration déjà vérifiée.
 
