@@ -97,8 +97,9 @@ try {
 $firstLine = ($scriptContent -split "\r\n|\r|\n", 2)[0]
 if ($firstLine -notmatch '^@echo off\s*$' -or
     $scriptContent -notmatch '(?m)^:MENU_PRINCIPAL\s*$' -or
-    $scriptContent -notmatch '(?m)^:END_SCRIPT\s*$') {
-    Stop-Launcher "Le fichier recu n'est pas un script WindowsOptimizer valide." -Cleanup
+    $scriptContent -notmatch '(?m)^:END_SCRIPT\s*$' -or
+    !$scriptContent.TrimEnd().EndsWith("`n::PSHOST #PSHOST_END", [StringComparison]::Ordinal)) {
+    Stop-Launcher "Le fichier recu est incomplet ou n'est pas un script WindowsOptimizer valide. Relancez la commande." -Cleanup
 }
 
 if ($VerifyOnly) {
