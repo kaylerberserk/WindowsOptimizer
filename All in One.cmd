@@ -45,7 +45,7 @@ cd /d "%SystemDrive%"
 
 reg add "HKCU\Console" /v VirtualTerminalLevel /t REG_DWORD /d 1 /f >nul 2>&1
 
-title Script d'Optimisation Windows - All in One
+title Windows Optimizer
 
 for /f %%a in ('"prompt $E ^& echo on & for %%b in (1) do rem"') do set "ESC=%%a"
 
@@ -56,14 +56,18 @@ if not defined ESC (
 if not defined ESC set "ESC="
 
 if not "%ESC%"=="" (
-    set "COLOR_GREEN=%ESC%[32m" & set "COLOR_YELLOW=%ESC%[33m" & set "COLOR_RED=%ESC%[31m"
-    set "COLOR_CYAN=%ESC%[36m"  & set "COLOR_WHITE=%ESC%[37m"  & set "COLOR_BLUE=%ESC%[34m"
-    set "COLOR_MAGENTA=%ESC%[35m" & set "COLOR_RESET=%ESC%[0m" & set "STYLE_BOLD=%ESC%[1m"
+    set "COLOR_GREEN=%ESC%[92m" & set "COLOR_YELLOW=%ESC%[93m" & set "COLOR_RED=%ESC%[91m"
+    set "COLOR_CYAN=%ESC%[96m"  & set "COLOR_WHITE=%ESC%[97m"  & set "COLOR_BLUE=%ESC%[96m"
+    set "COLOR_MAGENTA=%ESC%[95m" & set "COLOR_RESET=%ESC%[0m" & set "STYLE_BOLD=%ESC%[1m"
+    set "STYLE_GRIS=%ESC%[37m" & set "STYLE_TITRE=%ESC%[1;97;48;2;24;64;93m" & set "STYLE_TOUCHE=%ESC%[1;96m"
 ) else (
     set "COLOR_GREEN=" & set "COLOR_YELLOW=" & set "COLOR_RED="
     set "COLOR_CYAN="  & set "COLOR_WHITE="  & set "COLOR_BLUE="
     set "COLOR_MAGENTA=" & set "COLOR_RESET=" & set "STYLE_BOLD="
+    set "STYLE_GRIS=" & set "STYLE_TITRE=" & set "STYLE_TOUCHE="
 )
+
+for %%A in ("EA=e" "EG=e" "EX=e" "AG=a" "AX=a" "CC=c" "IX=i" "OX=o" "UX=u" "EM=E" "EN=E" "AM=A") do set %%A
 
 set "HAS_INTERNET=0"
 set "PROFIL_USAGE=0"
@@ -72,13 +76,8 @@ set "IS_GAMING_ECO=0"
 set "IS_NORMAL_ECO_LAPTOP=0"
 set "DETECTE_PORTABLE=0"
 set "HAS_NVIDIA=0"
-set "APPLIQUER_SECURITE=0"
-set "DESACTIVER_DEFENDER=0"
 set "DESACTIVER_ANIMATIONS=0"
 set "DESACTIVER_IA=0"
-set "DESACTIVER_IA_NAV=0"
-set "DESACTIVER_UAC=0"
-set "SKIP_PAUSE=0"
 set "AIO_MODE=0"
 set "STEP_ERRORS=0"
 
@@ -86,25 +85,23 @@ set "WINOPT_QUERY_GPU_CLASS=reg query "HKLM\SYSTEM\CurrentControlSet\Control\Cla
 set "WINOPT_QUERY_PCIE_CLASS=reg query "HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e97d-e325-11ce-bfc1-08002be10318}" /f "" /k 2^>nul ^| findstr /r "\\[0-9][0-9][0-9][0-9]$""
 
 set "HW_OS=Detection..."
-set "HW_CPU=Detection..."
-set "HW_GPU=Detection..."
 set "HW_RAM=Detection..."
 
 
 
 
-call :SCREEN_HEADER "                     INITIALISATION DU SCRIPT D'OPTIMISATION                     "
+call :SCREEN_HEADER " WINDOWS OPTIMIZER"
 
 set /a "LOAD_TOTAL=5"
 set /a "LOAD_STEP=0"
 
 set /a "LOAD_STEP+=1"
-call :PROGRESS_BAR %LOAD_STEP% %LOAD_TOTAL% "Verification des privileges administrateur"
+call :PROGRESS_BAR %LOAD_STEP% %LOAD_TOTAL% "Droits administrateur"
 whoami /groups 2>nul | findstr /c:"S-1-16-12288" /c:"S-1-16-16384" >nul 2>&1
 if !errorlevel! NEQ 0 (
     echo.
-    echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Le script n'est pas execute avec une elevation suffisante.%COLOR_RESET%
-    echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Verifiez que l'UAC est active et reexecutez en tant qu'administrateur.%COLOR_RESET%
+    echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Le script n'est pas ex%EA%cut%EA% avec une %EA%l%EA%vation suffisante.%COLOR_RESET%
+    echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%V%EA%rifiez que l'UAC est active et r%EA%ex%EA%cutez en tant qu'administrateur.%COLOR_RESET%
     pause
     exit /b 1
 )
@@ -119,56 +116,272 @@ call :PS_START
 call :BACKUP_SELF_BEFORE_EXECUTION
 if !errorlevel! NEQ 0 (
     call :PS_STOP
-    echo %COLOR_RED%[ERREUR]%COLOR_RESET% Impossible de sauvegarder All in One.cmd avant execution.
+    echo %COLOR_RED%[ERREUR]%COLOR_RESET% Impossible de sauvegarder All in One.cmd avant ex%EA%cution.
     pause
     exit /b 1
 )
 
 set /a "LOAD_STEP+=1"
-call :PROGRESS_BAR %LOAD_STEP% %LOAD_TOTAL% "Verification de PowerShell"
+call :PROGRESS_BAR %LOAD_STEP% %LOAD_TOTAL% "Sauvegarde du script"
 
 set /a "LOAD_STEP+=1"
-call :PROGRESS_BAR %LOAD_STEP% %LOAD_TOTAL% "Verification de la connexion Internet"
+call :PROGRESS_BAR %LOAD_STEP% %LOAD_TOTAL% "Internet"
 if defined WINOPT_PS_PIPE (set "HAS_INTERNET=pending") else call :REFRESH_INTERNET_STATUS
 
 set /a "LOAD_STEP+=1"
-call :PROGRESS_BAR %LOAD_STEP% %LOAD_TOTAL% "Analyse des composants systeme"
+call :PROGRESS_BAR %LOAD_STEP% %LOAD_TOTAL% "Analyse de votre PC"
 call :DETECT_HARDWARE
 
 set /a "LOAD_STEP+=1"
-call :PROGRESS_BAR %LOAD_STEP% %LOAD_TOTAL% "Preparation de l'interface"
+call :PROGRESS_BAR %LOAD_STEP% %LOAD_TOTAL% "Menu"
 set "LOAD_STEP="
 set "LOAD_TOTAL="
 
 goto :MENU_PRINCIPAL
 
 :TOUT_OPTIMISER
-set "PROFIL_USAGE=1"
-set "PROFIL_POWER=1"
-if defined AIO_SAVED (
-    set "PROFIL_USAGE=!AIO_SAVED:~0,1!"
-    set "PROFIL_POWER=!AIO_SAVED:~1,1!"
+setlocal
+set "AIO_TOUCHES="
+set "AIO_EDITION="
+if defined AIO_SAVED if defined AIO_PREFS goto :AIO_PRET
+
+:AIO_QUESTIONS
+call :DEMANDER_USAGE "TOUT OPTIMISER  /  QUESTION 1"
+if !errorlevel! NEQ 0 goto :AIO_ANNULER
+if defined AIO_EDITION goto :AIO_PRET
+
+:AIO_EXTRAS_CHOIX
+call :AIO_QUESTION 2
+echo   %STYLE_BOLD%%COLOR_WHITE%Que voulez-vous retirer ?%COLOR_RESET%
+echo   %STYLE_GRIS%L'IA comprend Copilot, Recall et les fonctions IA d'Edge et Chrome.%COLOR_RESET%
+echo.
+set "AIO_CONSEIL=!AIO_EXTRAS!"
+set "AIO_CONSEIL_TEXTE=votre choix actuel"
+call :REPONSE A "IA, widgets et applis" "Coupe les widgets et retire ces applis si elles sont install%EA%es."
+call :AIO_LISTE_APPLIS
+echo       %STYLE_GRIS%Edge et Chrome ferm%EA%s, vous ne recevrez plus de notifications.%COLOR_RESET%
+echo.
+call :REPONSE B "L'IA uniquement" "Conserve les widgets et les autres applis."
+echo.
+call :REPONSE C "Ne rien retirer" "En cas de doute, choisissez cette option."
+echo.
+echo   %COLOR_YELLOW%Avec A ou B, les captures de Recall seront effac%EA%es.%COLOR_RESET%
+echo.
+echo   %STYLE_TOUCHE%[M]%COLOR_RESET% Annuler
+echo.
+call :AZCHOICE ABCM "Extras [A/B/C/M] : "
+set "AIO_REP=!errorlevel!"
+if !AIO_REP! GEQ 4 goto :AIO_ANNULER
+for /f "tokens=%AIO_REP%" %%A in ("A B C") do set "AIO_EXTRAS=%%A"
+if defined AIO_EDITION goto :AIO_PRET
+
+:AIO_APPARENCE
+call :AIO_QUESTION 3
+echo   %STYLE_BOLD%%COLOR_WHITE%Comment les fen%EX%tres doivent-elles s'ouvrir ?%COLOR_RESET%
+echo.
+set "AIO_CONSEIL=!AIO_ALLURE!"
+set "AIO_CONSEIL_TEXTE=votre choix actuel"
+if not defined AIO_ALLURE (
+    set "AIO_CONSEIL_TEXTE=conseill%EA% pour ce PC"
+    set "AIO_CONSEIL=A"
+    if !RAM_GB! GTR 0 if !RAM_GB! LEQ 8 set "AIO_CONSEIL=B"
 )
-goto :AIO_PROPOSITION
+call :REPONSE A "Avec animations" "Transitions et effets de transparence de Windows."
+echo.
+call :REPONSE B "Sans animations" "Ouverture directe des fen%EX%tres, sans transparence."
+echo.
+echo   %STYLE_TOUCHE%[M]%COLOR_RESET% Annuler
+echo.
+call :AZCHOICE ABM "Apparence [A/B/M] : "
+set "AIO_REP=!errorlevel!"
+if !AIO_REP! GEQ 3 goto :AIO_ANNULER
+if !AIO_REP! EQU 2 set "AIO_ALLURE=B"
+if !AIO_REP! EQU 1 set "AIO_ALLURE=A"
+if defined AIO_EDITION goto :AIO_PRET
+if "!PROFIL_USAGE!!PROFIL_POWER!"=="11" goto :AIO_PRET
+
+:AIO_SECURITE_CHOIX
+call :AIO_QUESTION 4
+echo   %STYLE_BOLD%%COLOR_WHITE%Que faire des protections de Windows ?%COLOR_RESET%
+echo   %STYLE_GRIS%Les r%EA%duire peut donner un peu de vitesse. Le gain d%EA%pend du PC.%COLOR_RESET%
+echo.
+set "AIO_CONSEIL=!AIO_SECURITE!"
+set "AIO_CONSEIL_TEXTE=votre choix actuel"
+if not defined AIO_SECURITE (
+    set "AIO_CONSEIL=A"
+    set "AIO_CONSEIL_TEXTE=conseill%EA%"
+)
+if "!AIO_SECU_AVANT!"=="A" (
+    call :REPONSE A "Ne rien changer" "L'antivirus et les autres protections restent comme ils sont."
+) else (
+    call :REPONSE A "Remettre les protections normales" "Annule la r%EA%duction faite par le script, antivirus compris."
+)
+echo.
+call :REPONSE B "R%EA%duire, mais garder l'antivirus" "Processeur moins prot%EA%g%EA%, analyses de Defender plus discr%EG%tes."
+echo       %STYLE_GRIS%Garde ce que demandent les anti-triche r%EA%cents.%COLOR_RESET%
+echo.
+call :REPONSE C "R%EA%duire et couper l'antivirus Defender" "Seulement si un autre antivirus prot%EG%ge d%EA%j%AG% ce PC."
+echo.
+echo   %COLOR_YELLOW%B et C exposent davantage le PC. Pour revenir en arri%EG%re, choisissez A.%COLOR_RESET%
+echo.
+echo   %STYLE_TOUCHE%[M]%COLOR_RESET% Annuler
+echo.
+call :AZCHOICE ABCM "Protection [A/B/C/M] : "
+set "AIO_REP=!errorlevel!"
+if !AIO_REP! GEQ 4 goto :AIO_ANNULER
+for /f "tokens=%AIO_REP%" %%A in ("A B C") do set "AIO_SECURITE=%%A"
+if defined AIO_EDITION goto :AIO_PRET
+if not "!PROFIL_USAGE!!HW_VALORANT!"=="01" goto :AIO_PRET
 
 :AIO_JEU
-set "PROFIL_USAGE=0"
-set "PROFIL_POWER=1"
-if "!AIO_DESKTOP!"=="1" set "PROFIL_POWER=0"
-goto :AIO_PROPOSITION
+call :AIO_QUESTION 5
+echo   %STYLE_BOLD%%COLOR_WHITE%Valorant est install%EA%. Que faire de ses graphismes ?%COLOR_RESET%
+echo.
+set "AIO_CONSEIL=!AIO_VALORANT!"
+set "AIO_CONSEIL_TEXTE=votre choix actuel"
+call :REPONSE A "Garder mes r%EA%glages" "Rien ne change dans le jeu."
+echo.
+call :REPONSE B "Viser le maximum d'images par seconde" "Plein %EA%cran, qualit%EA% minimale. R%EA%solution gard%EA%e, profil sauvegard%EA%."
+echo.
+echo   %STYLE_TOUCHE%[M]%COLOR_RESET% %COLOR_WHITE%Annuler%COLOR_RESET%
+echo.
+call :AZCHOICE ABM "Valorant [A/B/M] : "
+set "AIO_REP=!errorlevel!"
+if !AIO_REP! GEQ 3 goto :AIO_ANNULER
+if !AIO_REP! EQU 2 set "AIO_VALORANT=B"
+if !AIO_REP! EQU 1 set "AIO_VALORANT=A"
+goto :AIO_PRET
 
-:AIO_QUOTIDIEN
-set "PROFIL_USAGE=1"
-set "PROFIL_POWER=1"
+:AIO_LISTE_APPLIS
+if not defined HW_APPLIS (
+    echo       %STYLE_GRIS%Liste indisponible. Choisissez B ou C pour garder vos applis.%COLOR_RESET%
+    exit /b 0
+)
+echo       %STYLE_GRIS%Applis : !HW_APPLIS!%COLOR_RESET%
+if defined HW_APPLIS_SUITE echo                %STYLE_GRIS%!HW_APPLIS_SUITE!%COLOR_RESET%
+if defined HW_APPLIS_FIN echo                %STYLE_GRIS%!HW_APPLIS_FIN!%COLOR_RESET%
+exit /b 0
 
-:AIO_PROPOSITION
+:AIO_QUESTION
+set "AIO_TOTAL=4"
+if "!PROFIL_USAGE!!PROFIL_POWER!"=="11" set "AIO_TOTAL=3"
+if "!PROFIL_USAGE!!HW_VALORANT!"=="01" set "AIO_TOTAL=5"
+if defined AIO_EDITION (
+    call :SCREEN_HEADER " TOUT OPTIMISER  /  MODIFIER UN CHOIX"
+) else (
+    call :SCREEN_HEADER " TOUT OPTIMISER  /  QUESTION %~1 SUR !AIO_TOTAL!"
+)
+set "AIO_TOTAL="
+exit /b 0
+
+:AIO_ANNULER
+endlocal
+goto :MENU_PRINCIPAL
+
+:DEMANDER_USAGE
+call :SCREEN_HEADER " %~1"
+echo   %STYLE_BOLD%%COLOR_WHITE%%AM% quoi sert surtout ce PC ?%COLOR_RESET%
+echo.
+set "AIO_CONSEIL=!HW_CONSEIL!"
+set "AIO_CONSEIL_TEXTE=conseill%EA% pour ce PC"
+if defined AIO_TOUCHES (
+    set "AIO_CONSEIL_TEXTE=votre choix actuel"
+    call :USAGE_LETTRE
+)
+call :REPONSE A "Jeux  /  Performance" "Priorit%EA% %AG% la r%EA%activit%EA%. Le PC peut chauffer et faire plus de bruit."
+echo.
+call :REPONSE B "Jeux  /  %EM%quilibre" "R%EA%glages de jeu avec les %EA%conomies d'%EA%nergie de Windows."
+echo.
+call :REPONSE C "Internet, films et bureautique" "Mode %EA%quilibr%EA% pour limiter la consommation et le bruit."
+echo.
+call :REPONSE D "Montage vid%EA%o et cr%EA%ation 3D" "Mode performance sans les r%EA%glages propres aux jeux."
+echo.
+if not defined AIO_TOUCHES if defined HW_RAISON (
+    echo   %STYLE_GRIS%D%EA%tection : !HW_RAISON!.%COLOR_RESET%
+    echo.
+)
+echo   %STYLE_TOUCHE%[M]%COLOR_RESET% %COLOR_WHITE%Annuler%COLOR_RESET%
+echo.
+call :AZCHOICE ABCDM "Usage [A/B/C/D/M] : "
+set "AIO_REP=!errorlevel!"
+if !AIO_REP! GEQ 5 exit /b 1
+for /f "tokens=%AIO_REP%" %%U in ("A B C D") do call :USAGE_PROFIL %%U
 call :INIT_PROFILS
-call :AIO_CHOIX_NEUTRES
-goto :TOUT_OPTIMISER_RECAPITULATIF
+exit /b 0
 
-:AIO_ENERGIE
-set /a "PROFIL_POWER=1-PROFIL_POWER"
-goto :AIO_PROPOSITION
+:USAGE_LETTRE
+set "AIO_CONSEIL=A"
+if "!PROFIL_USAGE!!PROFIL_POWER!"=="01" set "AIO_CONSEIL=B"
+if "!PROFIL_USAGE!!PROFIL_POWER!"=="11" set "AIO_CONSEIL=C"
+if "!PROFIL_USAGE!!PROFIL_POWER!"=="10" set "AIO_CONSEIL=D"
+exit /b 0
+
+:REPONSE
+set "REPONSE_NOTE="
+if "%~1"=="!AIO_CONSEIL!" set "REPONSE_NOTE=   %COLOR_GREEN%[!AIO_CONSEIL_TEXTE!]"
+echo   %STYLE_TOUCHE%[%~1]%COLOR_RESET% %STYLE_BOLD%%COLOR_WHITE%%~2%COLOR_RESET%!REPONSE_NOTE!%COLOR_RESET%
+echo       %STYLE_GRIS%%~3%COLOR_RESET%
+set "REPONSE_NOTE="
+exit /b 0
+
+:AIO_CHOIX_LISTE
+set "AIO_T1=      "
+set "AIO_T2=      "
+set "AIO_T3=      "
+set "AIO_T4=      "
+set "AIO_T5=      "
+set "AIO_T6=      "
+if "%~1"=="1" (
+    set "AIO_T1=  %STYLE_TOUCHE%[U]%COLOR_RESET% "
+    set "AIO_T2=  %STYLE_TOUCHE%[I]%COLOR_RESET% "
+    set "AIO_T3=  %STYLE_TOUCHE%[F]%COLOR_RESET% "
+    set "AIO_T4=  %STYLE_TOUCHE%[S]%COLOR_RESET% "
+    set "AIO_T5=  %STYLE_TOUCHE%[V]%COLOR_RESET% "
+    set "AIO_T6=  %STYLE_TOUCHE%[N]%COLOR_RESET% "
+)
+set "AIO_TOUCHES=OCUIF"
+echo !AIO_T1!Usage            %COLOR_WHITE%!AIO_USAGE_NAME!%COLOR_RESET%
+set "AIO_LIGNE=Tout garder"
+if "!AIO_EXTRAS!"=="B" set "AIO_LIGNE=IA de Windows, d'Edge et de Chrome retir%EA%e"
+if "!AIO_EXTRAS!"=="A" set "AIO_LIGNE=IA, widgets et applis inutiles retir%EA%s"
+echo !AIO_T2!IA et applis     %COLOR_WHITE%!AIO_LIGNE!%COLOR_RESET%
+if "%~1"=="1" if "!AIO_EXTRAS!"=="A" call :AIO_LISTE_APPLIS
+if "%~1"=="1" if not "!AIO_EXTRAS!"=="C" echo       %COLOR_YELLOW%Les captures de Recall seront effac%EA%es.%COLOR_RESET%
+set "AIO_LIGNE=Avec animations"
+if "!AIO_ALLURE!"=="B" set "AIO_LIGNE=Sans animations, plus direct"
+echo !AIO_T3!Fen%EX%tres         %COLOR_WHITE%!AIO_LIGNE!%COLOR_RESET%
+if not "!PROFIL_USAGE!!PROFIL_POWER!"=="11" (
+    set "AIO_TOUCHES=!AIO_TOUCHES!S"
+    set "AIO_LIGNE=%COLOR_WHITE%Protections inchang%EA%es%COLOR_RESET%"
+    if not "!AIO_SECU_AVANT!"=="A" set "AIO_LIGNE=%COLOR_WHITE%Protections normales remises%COLOR_RESET%"
+    if "!AIO_SECURITE!"=="B" set "AIO_LIGNE=%COLOR_YELLOW%Protections r%EA%duites, antivirus gard%EA%%COLOR_RESET%"
+    if "!AIO_SECURITE!"=="C" set "AIO_LIGNE=%COLOR_RED%Protections r%EA%duites, antivirus coup%EA%%COLOR_RESET%"
+    echo !AIO_T4!S%EA%curit%EA%         !AIO_LIGNE!
+)
+if "!PROFIL_USAGE!!HW_VALORANT!"=="01" (
+    set "AIO_TOUCHES=!AIO_TOUCHES!V"
+    set "AIO_LIGNE=Mes graphismes gardes"
+    if "!AIO_VALORANT!"=="B" set "AIO_LIGNE=Maximum d'images par seconde"
+    echo !AIO_T5!Valorant         %COLOR_WHITE%!AIO_LIGNE!%COLOR_RESET%
+)
+if defined HW_NVME if not "!PROFIL_USAGE!!PROFIL_POWER!"=="11" (
+    set "AIO_TOUCHES=!AIO_TOUCHES!N"
+    set "AIO_LIGNE=Pilote rapide de Windows"
+    if "!AIO_NVME!"=="B" (
+        set "AIO_LIGNE=Pilote standard"
+    ) else if not "!HW_NVME!"=="natif" set "AIO_LIGNE=Pilote rapide de Windows, apr%EG%s le red%EA%marrage"
+    echo !AIO_T6!SSD NVMe         %COLOR_WHITE%!AIO_LIGNE!%COLOR_RESET%
+)
+set "AIO_TOUCHES=!AIO_TOUCHES!M"
+for %%V in (AIO_T1 AIO_T2 AIO_T3 AIO_T4 AIO_T5 AIO_T6 AIO_LIGNE) do set "%%V="
+exit /b 0
+
+:NOMMER_PROFIL
+set "AIO_USAGE_NAME=Jeux / Performance"
+if "!PROFIL_USAGE!!PROFIL_POWER!"=="01" set "AIO_USAGE_NAME=Jeux / %EM%quilibre"
+if "!PROFIL_USAGE!!PROFIL_POWER!"=="11" set "AIO_USAGE_NAME=Internet, films et bureautique"
+if "!PROFIL_USAGE!!PROFIL_POWER!"=="10" set "AIO_USAGE_NAME=Montage vid%EA%o et cr%EA%ation 3D"
+exit /b 0
 
 :BACKUP_SELF_BEFORE_EXECUTION
 if defined WINOPT_STARTUP_BACKUP_RC exit /b !WINOPT_STARTUP_BACKUP_RC!
@@ -205,14 +418,12 @@ endlocal
 exit /b
 
 :DETECT_HARDWARE
-set "AIO_SAVED="
-set "AIO_DESKTOP="
-set "HW_OS=Windows" & set "HW_CPU=Inconnu" & set "HW_GPU=Inconnu" & set "HW_RAM=?" & set "HAS_NVIDIA=0"
-if not "%~1"=="1" (
-    set "PROFIL_USAGE=0"
-    set "PROFIL_POWER=0"
-    set "DETECTE_PORTABLE=0"
-)
+for %%V in (AIO_SAVED AIO_DATE AIO_PREFS AIO_EXTRAS AIO_ALLURE AIO_VALORANT AIO_SECURITE AIO_NVME HW_NVME HW_CPU HW_CONSEIL HW_RAISON HW_APPLIS HW_APPLIS_SUITE HW_APPLIS_FIN AIO_TOUCHES) do set "%%V="
+set "HW_OS=Windows" & set "HW_GPU=Inconnu" & set "HW_RAM=0" & set "HAS_NVIDIA=0" & set "HW_VALORANT=0"
+set "PROFIL_USAGE=1"
+set "PROFIL_POWER=1"
+set "DETECTE_PORTABLE=0"
+set "AIO_SECU_AVANT=A"
 if defined WINOPT_STARTUP_HW_FILE if exist "!WINOPT_STARTUP_HW_FILE!" (
     set "WINOPT_HW_FILE=!WINOPT_STARTUP_HW_FILE!"
     set "WINOPT_STARTUP_HW_FILE="
@@ -221,33 +432,57 @@ if defined WINOPT_STARTUP_HW_FILE if exist "!WINOPT_STARTUP_HW_FILE!" (
 set "WINOPT_HW_FILE=%TEMP%\hw_info_%RANDOM%_%RANDOM%.tmp"
 set "WINOPT_PS_ARG1=!WINOPT_HW_FILE!"
 call :PS_CALL DETECT_HARDWARE
-if !errorlevel! NEQ 0 (
-    echo %COLOR_RED%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Detection du materiel impossible.%COLOR_RESET%
-    echo %COLOR_WHITE%Les valeurs par defaut seront utilisees.%COLOR_RESET%
-)
 :DETECT_HARDWARE_PARSE
 if exist "%WINOPT_HW_FILE%" (
     for /f "usebackq tokens=1* delims=:" %%a in ("%WINOPT_HW_FILE%") do (
+        if /i "%%a"=="ACCENTS" for /f "tokens=1-12" %%c in ("%%b") do for %%A in ("EA=%%c" "EG=%%d" "EX=%%e" "AG=%%f" "AX=%%g" "CC=%%h" "IX=%%i" "OX=%%j" "UX=%%k" "EM=%%l" "EN=%%m" "AM=%%n") do set %%A
         if /i "%%a"=="OS" set "HW_OS=%%b"
         if /i "%%a"=="CPU" set "HW_CPU=%%b"
         if /i "%%a"=="GPU" set "HW_GPU=%%b"
         if /i "%%a"=="RAM" set "HW_RAM=%%b"
         if /i "%%a"=="NVIDIA" set "HAS_NVIDIA=%%b"
+        if /i "%%a"=="LAPTOP" set "DETECTE_PORTABLE=%%b"
+        if /i "%%a"=="RAISON" set "HW_RAISON=%%b"
+        if /i "%%a"=="APPLIS" set "HW_APPLIS=%%b"
+        if /i "%%a"=="APPLIS2" set "HW_APPLIS_SUITE=%%b"
+        if /i "%%a"=="APPLIS3" set "HW_APPLIS_FIN=%%b"
+        if /i "%%a"=="VALORANT" set "HW_VALORANT=%%b"
+        if /i "%%a"=="CONSEIL" for %%s in (A B C D) do if "%%b"=="%%s" set "HW_CONSEIL=%%s"
         if /i "%%a"=="SAVED" for %%s in (00 01 10 11) do if "%%b"=="%%s" set "AIO_SAVED=%%s"
-        if /i "%%a"=="LAPTOP" (
-            if "%%b"=="0" set "AIO_DESKTOP=1"
-            if not "%~1"=="1" (
-                if "%%b"=="1" set "PROFIL_POWER=1"
-            )
-            set "DETECTE_PORTABLE=%%b"
-        )
+        if /i "%%a"=="DATE" set "AIO_DATE=%%b"
+        if /i "%%a"=="PREFS" set "AIO_PREFS=%%b"
+        if /i "%%a"=="NVME" set "HW_NVME=%%b"
     )
     del "%WINOPT_HW_FILE%" >nul 2>&1
 )
 set "WINOPT_HW_FILE="
 if not "!HAS_NVIDIA!"=="1" set "HAS_NVIDIA=0"
+set "RAM_GB=0"
+for /f "delims=0123456789" %%X in ("x!HW_RAM!") do if "%%X"=="x" set "RAM_GB=!HW_RAM!"
 if /i "%HW_OS%"=="Windows" for /f "tokens=2 delims=[]" %%i in ('ver') do set "HW_OS=%%i"
+if defined HW_CONSEIL call :USAGE_PROFIL !HW_CONSEIL!
+if defined AIO_SAVED (
+    set "PROFIL_USAGE=!AIO_SAVED:~0,1!"
+    set "PROFIL_POWER=!AIO_SAVED:~1,1!"
+)
+if defined AIO_PREFS (
+    set "AIO_EXTRAS=!AIO_PREFS:~0,1!"
+    set "AIO_ALLURE=!AIO_PREFS:~1,1!"
+    set "AIO_VALORANT=!AIO_PREFS:~2,1!"
+    set "AIO_SECURITE=!AIO_PREFS:~3,1!"
+    set "AIO_SECU_AVANT=!AIO_PREFS:~3,1!"
+    if "!AIO_PREFS:~4,1!"=="B" set "AIO_NVME=B"
+)
 exit /b
+
+:USAGE_PROFIL
+set "PROFIL_USAGE=0"
+set "PROFIL_POWER=0"
+if "%~1"=="C" set "PROFIL_USAGE=1"
+if "%~1"=="D" set "PROFIL_USAGE=1"
+if "%~1"=="B" set "PROFIL_POWER=1"
+if "%~1"=="C" set "PROFIL_POWER=1"
+exit /b 0
 
 :APPLIQUER_PACING_TCP
 if "!PROFIL_USAGE!"=="0" (
@@ -257,98 +492,6 @@ if "!PROFIL_USAGE!"=="0" (
 ) else (
     netsh int tcp set global pacingprofile=off >nul 2>&1
 )
-exit /b 0
-
-:CHOISIR_PROFILS
-call :INIT_PROFILS
-set "PROFILE_PROMPT=%~2"
-if not defined PROFILE_PROMPT set "PROFILE_PROMPT=BOTH"
-if /i "!PROFILE_PROMPT!"=="POWER" goto :CHOISIR_PROFILS_POWER
-cls
-echo %COLOR_CYAN%===============================================================================%COLOR_RESET%
-echo %STYLE_BOLD%%COLOR_WHITE% %~1%COLOR_RESET%
-echo %COLOR_CYAN%===============================================================================%COLOR_RESET%
-echo.
-echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
-echo %COLOR_WHITE%Utilisez-vous ce PC pour jouer ?%COLOR_RESET%
-echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
-echo.
-echo %COLOR_YELLOW%[1]%COLOR_RESET% %COLOR_GREEN%OUI - JEU%COLOR_RESET% : Jeux, meme avec du travail au quotidien
-echo %COLOR_YELLOW%[2]%COLOR_RESET% %COLOR_CYAN%NON - QUOTIDIEN%COLOR_RESET% : Bureautique, multimedia ou creation sans jeu
-echo %COLOR_YELLOW%[M]%COLOR_RESET% %COLOR_CYAN%Retour au menu precedent%COLOR_RESET%
-echo.
-echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Les reglages GPU, entrees et reseau suivent ce choix.%COLOR_RESET%
-echo.
-call :AZCHOICE 12M "%STYLE_BOLD%%COLOR_YELLOW%Choisissez votre usage [1=Jeu / 2=Quotidien / M=Retour] : %COLOR_RESET%"
-if !errorlevel! LSS 1 (
-    set "PROFILE_PROMPT="
-    exit /b 1
-)
-if !errorlevel! GTR 3 (
-    set "PROFILE_PROMPT="
-    exit /b 1
-)
-if !errorlevel! EQU 3 (
-    set "PROFILE_PROMPT="
-    exit /b 1
-)
-if !errorlevel! EQU 1 set "PROFIL_USAGE=0"
-if !errorlevel! EQU 2 set "PROFIL_USAGE=1"
-if /i "!PROFILE_PROMPT!"=="USAGE" goto :CHOISIR_PROFILS_DONE
-
-:CHOISIR_PROFILS_POWER
-cls
-echo %COLOR_CYAN%===============================================================================%COLOR_RESET%
-echo %STYLE_BOLD%%COLOR_WHITE% %~1%COLOR_RESET%
-echo %COLOR_CYAN%===============================================================================%COLOR_RESET%
-echo.
-echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
-if "%DETECTE_PORTABLE%"=="1" (
-    echo %COLOR_WHITE%PC portable detecte. Quel mode energie voulez-vous ?%COLOR_RESET%
-) else (
-    echo %COLOR_WHITE%Quel mode energie voulez-vous ?%COLOR_RESET%
-)
-echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
-echo.
-echo %COLOR_YELLOW%[1]%COLOR_RESET% %COLOR_GREEN%ECO / EQUILIBRE%COLOR_RESET% : Moins de chauffe, autonomie sur portable
-echo %COLOR_YELLOW%[2]%COLOR_RESET% %COLOR_RED%PERFORMANCE MAX%COLOR_RESET% : Priorite performance, consommation accrue
-echo %COLOR_YELLOW%[M]%COLOR_RESET% %COLOR_CYAN%Retour au menu precedent%COLOR_RESET%
-echo.
-echo %COLOR_WHITE%Eco utilise le plan Equilibre, aussi adapte a un PC fixe.%COLOR_RESET%
-echo %COLOR_WHITE%Performance max modifie l'energie et les pilotes ; gain non garanti.%COLOR_RESET%
-echo.
-call :AZCHOICE 12M "%STYLE_BOLD%%COLOR_YELLOW%Choisissez l'energie [1=Eco / 2=Performance max / M=Retour] : %COLOR_RESET%"
-if !errorlevel! LSS 1 (
-    set "PROFILE_PROMPT="
-    exit /b 1
-)
-if !errorlevel! GTR 3 (
-    set "PROFILE_PROMPT="
-    exit /b 1
-)
-if !errorlevel! EQU 3 (
-    set "PROFILE_PROMPT="
-    exit /b 1
-)
-if !errorlevel! EQU 1 set "PROFIL_POWER=1"
-if !errorlevel! EQU 2 set "PROFIL_POWER=0"
-goto :CHOISIR_PROFILS_DONE
-
-:CHOISIR_PROFILS_DONE
-call :INIT_PROFILS
-if /i not "!PROFILE_PROMPT!"=="POWER" if "!IS_GAMING_ECO!"=="1" (
-    echo.
-    echo %COLOR_RED%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Combinaison JEU + ECO selectionnee.%COLOR_RESET%
-    echo %COLOR_WHITE%    Les optimisations de latence restent actives et reduiront l'autonomie.%COLOR_RESET%
-    echo %COLOR_WHITE%    Si l'autonomie est prioritaire, preferez QUOTIDIEN + ECO.%COLOR_RESET%
-    echo.
-    call :AZCHOICE ON "%STYLE_BOLD%%COLOR_YELLOW%Continuer quand meme ? [O/N] : %COLOR_RESET%"
-    if !errorlevel! NEQ 1 (
-        set "PROFILE_PROMPT="
-        exit /b 1
-    )
-)
-set "PROFILE_PROMPT="
 exit /b 0
 
 :REFRESH_INTERNET_STATUS
@@ -373,386 +516,418 @@ powershell -NoProfile -Command "try { $c=(Invoke-WebRequest -Uri 'http://www.msf
 if !errorlevel! EQU 0 set "HAS_INTERNET=1"
 exit /b
 
-:FINISH_ACTION
-echo.
-echo %COLOR_CYAN%===============================================================================%COLOR_RESET%
-echo %COLOR_GREEN%[TERMINE]%COLOR_RESET% %STYLE_BOLD%%COLOR_WHITE%Fin de la section : %~1.%COLOR_RESET%
-echo %COLOR_CYAN%===============================================================================%COLOR_RESET%
-if not "!AIO_MODE!"=="1" if not "!SKIP_PAUSE!"=="1" echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Un redemarrage est recommande pour finaliser les changements.%COLOR_RESET%
-call :PROMPT_MANUAL_REBOOT
-exit /b
-
-:PROMPT_MANUAL_REBOOT
-if "!AIO_MODE!"=="1" exit /b 0
-if "!SKIP_PAUSE!"=="1" exit /b 0
-echo.
-call :AZCHOICE ON "%STYLE_BOLD%%COLOR_YELLOW%Voulez-vous redemarrer maintenant ? [O/N] : %COLOR_RESET%"
-if !errorlevel! NEQ 1 exit /b 0
-shutdown /r /t 10 /c "Redemarrage demande par WindowsOptimizer"
-if !errorlevel! EQU 0 (
-    cls
-    echo.
-    echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Redemarrage programme dans 10 secondes...%COLOR_RESET%
-    ping -n 6 127.0.0.1 >nul
-    exit /b 0
-)
-echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Impossible de programmer le redemarrage.%COLOR_RESET%
-exit /b 1
-
 :AFFICHER_RESUME_OPTIMISATION
-call :SCREEN_HEADER " PARCOURS TERMINE - !AIO_USAGE_NAME! / !AIO_POWER_NAME!"
-echo   Systeme, memoire, disques, affichage, reseau et peripheriques traites.
-if not "!AIO_SYSTEM_RC!"=="0" echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% Section Systeme partielle : voir les erreurs signalees.
-if not "!AIO_MEM_RC!"=="0" echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% Section Memoire partielle : voir les erreurs signalees.
-if not "!AIO_GPU_RC!"=="0" echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% Section GPU partielle : voir les erreurs signalees.
-if not "!AIO_NETWORK_RC!"=="0" echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% Section Reseau partielle : verifiez ncpa.cpl, reconnectez le Wi-Fi ^(SSID^) ou redemarrez le PC.
-if not "!AIO_PERIPH_RC!"=="0" echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% Section Peripheriques partielle : voir les erreurs signalees.
-if "!AIO_RUNTIME_RC!"=="0" (
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Runtimes Visual C++ et DirectX verifies.%COLOR_RESET%
-) else (
-    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Visual C++ ou DirectX non installe ou verifie completement.%COLOR_RESET%
-    if defined AIO_RUNTIME_LOG echo %COLOR_WHITE%Journal : !AIO_RUNTIME_LOG!%COLOR_RESET%
-)
-if not "!AIO_POWER_RC!"=="0" echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% Section Energie partielle : voir les erreurs signalees.
+set "AIO_JOURNAL=%ProgramData%\WindowsOptimizer\Journal.txt"
+set "WINOPT_PS_ARG1=!AIO_DIR!"
+set "WINOPT_PS_ARG2=!AIO_RUNTIME_LOG!"
+call :PS_CALL JOURNAL
+set "WINOPT_PS_ARG2="
+set "AIO_RUNTIME_LOG="
+call :NOMMER_PROFIL
+call :SCREEN_HEADER " TOUT OPTIMISER  /  TERMIN%EM%"
+echo   %STYLE_BOLD%%COLOR_GREEN%Votre PC est optimis%EA%.%COLOR_RESET%
 echo.
-
-if "!APPLIQUER_SECURITE!!DESACTIVER_DEFENDER!!DESACTIVER_ANIMATIONS!!DESACTIVER_IA!!DESACTIVER_IA_NAV!!DESACTIVER_UAC!"=="000000" echo   Options Windows conservees.
-if "!APPLIQUER_SECURITE!"=="1" (
-    if "!PROFIL_USAGE!"=="0" (
-        echo %COLOR_YELLOW%[DEMANDE]%COLOR_RESET% %COLOR_WHITE%Protections Windows adaptees aux jeux demandees.%COLOR_RESET%
-    ) else (
-        echo %COLOR_YELLOW%[DEMANDE]%COLOR_RESET% %COLOR_WHITE%Base de protections Windows demandee.%COLOR_RESET%
-    )
+echo   %COLOR_BLUE%CE QUI A %EM%T%EM% FAIT%COLOR_RESET%
+set "AIO_LIGNE=Fichiers temporaires effac%EA%s"
+if !AIO_LIBERE! GTR 1 set "AIO_LIGNE=!AIO_LIBERE! Mo de fichiers temporaires effac%EA%s"
+echo       Nettoyage        %COLOR_WHITE%!AIO_LIGNE!%COLOR_RESET%
+if !AIO_PRECLEAN_RC! GEQ 100 (
+    set /a "AIO_ANCIENS=(AIO_PRECLEAN_RC-100)%%1000"
+    set "AIO_LIGNE=Aucun reste %AG% corriger"
+    if !AIO_ANCIENS! EQU 1 set "AIO_LIGNE=1 ancien r%EA%glage remis %AG% niveau"
+    if !AIO_ANCIENS! GTR 1 set "AIO_LIGNE=!AIO_ANCIENS! anciens r%EA%glages remis %AG% niveau"
+    echo       Remise %AG% niveau  %COLOR_WHITE%!AIO_LIGNE!%COLOR_RESET%
 )
-if "!DESACTIVER_DEFENDER!"=="1" (
-    echo %COLOR_YELLOW%[DEMANDE]%COLOR_RESET% %COLOR_WHITE%Desactivation de Windows Defender demandee.%COLOR_RESET%
-    if not "!AIO_DEFENDER_RC!"=="0" if not defined AIO_DEFENDER_PERF_RC echo %COLOR_YELLOW%[AVERTISSEMENT] Desactivation de Defender non confirmee.%COLOR_RESET%
-    if "!AIO_DEFENDER_PERF_RC!"=="0" echo %COLOR_GREEN%[OK]%COLOR_RESET% %COLOR_WHITE%Defender reste actif : ses analyses sont allegees.%COLOR_RESET%
-    if "!AIO_DEFENDER_PERF_RC!"=="1" echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Defender reste actif et ses analyses n'ont pas pu etre allegees.%COLOR_RESET%
+if defined AIO_NB echo       Windows          %COLOR_WHITE%!AIO_NB! r%EA%glages contr%OX%l%EA%s et enregistr%EA%s%COLOR_RESET%
+set "AIO_LIGNE=R%EA%glages de Windows"
+if "!PROFIL_USAGE!"=="0" set "AIO_LIGNE=R%EA%gl%EA%e pour jouer"
+if "!HAS_NVIDIA!!PROFIL_USAGE!!PROFIL_POWER!"=="100" set "AIO_LIGNE=R%EA%gl%EA%e pour jouer, profil NVIDIA appliqu%EA%"
+echo       Carte graphique  %COLOR_WHITE%!AIO_LIGNE!%COLOR_RESET%
+set "AIO_LIGNE=%EM%quilibr%EA%e, %EA%conomies d'%EA%nergie actives"
+set "AIO_TIMER="
+if "!PROFIL_POWER!"=="0" (
+    set "AIO_LIGNE=Puissance maximale"
+    if exist "%LOCALAPPDATA%\WindowsOptimizer\timer_resolution.txt" for /f "usebackq delims=; " %%T in ("%LOCALAPPDATA%\WindowsOptimizer\timer_resolution.txt") do set "AIO_TIMER=%%T"
 )
-if "!DESACTIVER_UAC!"=="1" (
-    echo %COLOR_YELLOW%[DEMANDE]%COLOR_RESET% %COLOR_WHITE%Desactivation de l'UAC demandee.%COLOR_RESET%
-)
-if "!DESACTIVER_ANIMATIONS!"=="1" (
-    echo %COLOR_YELLOW%[DEMANDE]%COLOR_RESET% %COLOR_WHITE%Reduction des animations et effets visuels demandee.%COLOR_RESET%
-)
-if "!DESACTIVER_IA!"=="1" (
-    if "!AIO_IA_RC!"=="0" echo %COLOR_GREEN%[OK]%COLOR_RESET% Controles de la section IA confirmes ; prise en compte selon Windows.
-    if not "!AIO_IA_RC!"=="0" echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% Restrictions IA incompletes ou refusees : voir les erreurs.
-)
-if "!DESACTIVER_IA_NAV!"=="1" (
-    if "!AIO_IA_NAV_RC!"=="0" echo %COLOR_GREEN%[OK]%COLOR_RESET% IA d'Edge et de Chrome coupee ; redemarrez les navigateurs.
-    if not "!AIO_IA_NAV_RC!"=="0" echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% Strategies IA des navigateurs non confirmees.
+if defined AIO_TIMER set "AIO_LIGNE=!AIO_LIGNE!, minuteur mesur%EA% %AG% 0,!AIO_TIMER! ms"
+echo       %EM%nergie          %COLOR_WHITE%!AIO_LIGNE!%COLOR_RESET%
+if "!AIO_POINT_RC!"=="0" (
+    set "AIO_LIGNE=Point de restauration cr%EA%%EA%"
+    call :PS_CALL POINT_DATE
+    if !errorlevel! EQU 0 for /f "usebackq delims=" %%D in ("!WINOPT_PS_DIR!\out.txt") do set "AIO_LIGNE=Point de restauration du %%D"
+    echo       Retour arri%EG%re   %COLOR_WHITE%!AIO_LIGNE!%COLOR_RESET%
 )
 echo.
-
-echo %COLOR_CYAN%===============================================================================%COLOR_RESET%
-echo.
-call :SUIVI_PROFIL save
-if !errorlevel! GEQ 100 (
-    set "AIO_SAVED=!PROFIL_USAGE!!PROFIL_POWER!"
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Profil enregistre : [V] au menu principal verifie qu'il reste en place.%COLOR_RESET%
-) else (
-    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Profil non enregistre : ouvrez [V] au menu principal.%COLOR_RESET%
+echo   %COLOR_BLUE%VOS CHOIX%COLOR_RESET%
+call :AIO_CHOIX_LISTE
+set "WINOPT_PS_ARG1="
+call :PS_CALL FREE_SPACE
+if !errorlevel! EQU 0 (
+    set "AIO_PLACE="
+    set /p AIO_PLACE=<"!WINOPT_PS_DIR!\out.txt"
+    if defined AIO_PLACE if !AIO_PLACE! LSS 15360 call :AIO_ALERTE "Disque presque plein : menu [A] puis [N] fait plus de place."
+    set "AIO_PLACE="
 )
-if not defined AIO_PRECLEAN_RC set "AIO_PRECLEAN_RC=0"
-set /a "HISTORY_FOUND=!AIO_PRECLEAN_RC!-100"
-if !HISTORY_FOUND! LSS 0 (
-    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Restes des anciennes versions non verifies : ouvrez [V] au menu principal.%COLOR_RESET%
-    set "HISTORY_FOUND=0"
+if not "!AIO_ALERTES!"=="0" (
+    echo.
+    echo   %COLOR_YELLOW%%AM% V%EM%RIFIER%COLOR_RESET%
+    for /l %%L in (1,1,!AIO_ALERTES!) do echo   %COLOR_YELLOW%!AIO_ALERTE_%%L!%COLOR_RESET%
+    echo       %STYLE_GRIS%D%EA%tails : !AIO_JOURNAL!%COLOR_RESET%
 )
-set /a "HISTORY_KO=HISTORY_FOUND/1000000, HISTORY_PREF=(HISTORY_FOUND/1000)%%1000, HISTORY_FOUND=HISTORY_FOUND%%1000"
-if !HISTORY_FOUND! EQU 999 set "HISTORY_FOUND=999 ou plus"
-if not "!HISTORY_FOUND!"=="0" echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Restes d'anciennes versions nettoyes avant optimisation : !HISTORY_FOUND!. Annulable avec [V] puis [4].%COLOR_RESET%
-if !HISTORY_KO! GTR 0 echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Certains restes n'ont pas pu etre nettoyes : ouvrez [V].%COLOR_RESET%
-if !HISTORY_PREF! GTR 0 echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Anciennes preferences revenues conservees : !HISTORY_PREF!. Ouvrez [V] pour revoir.%COLOR_RESET%
-set "HISTORY_KO="
-set "HISTORY_PREF="
-set "HISTORY_FOUND="
-echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Un redemarrage est recommande pour finaliser les reglages.%COLOR_RESET%
 echo.
-call :AZCHOICE ON "%STYLE_BOLD%%COLOR_YELLOW%Voulez-vous redemarrer maintenant ? [O/N] : %COLOR_RESET%"
+echo   %STYLE_GRIS%Pour v%EA%rifier ou revenir en arri%EG%re plus tard : menu [V].%COLOR_RESET%
+echo.
+for %%V in (AIO_LIGNE AIO_ANCIENS AIO_TIMER) do set "%%V="
+rd /s /q "!AIO_DIR!" >nul 2>&1
+call :AZCHOICE ON "Dernier geste : red%EA%marrer maintenant ? [O/N] : "
 if !errorlevel! EQU 1 (
     shutdown /r /t 3 /c "Redemarrage demande par WindowsOptimizer"
     if !errorlevel! EQU 0 (
-        echo.
-        echo %COLOR_GREEN%[OK]%COLOR_RESET% %COLOR_WHITE%Redemarrage dans 3 secondes...%COLOR_RESET%
-        ping -n 3 127.0.0.1 >nul
+        ping -n 5 127.0.0.1 >nul
     ) else (
-        echo.
-        echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Echec de la demande de redemarrage. Veuillez redemarrer manuellement.%COLOR_RESET%
-        pause
+        echo   %COLOR_YELLOW%Windows a refus%EA%. Red%EA%marrez depuis le menu D%EA%marrer.%COLOR_RESET%
+        call :ATTENDRE
     )
 )
 exit /b
+
 
 :ASK_CONFIRM
 call :AZCHOICE ON "%~1"
 if !errorlevel! NEQ 1 exit /b 1
 exit /b 0
 
-:ASK_IF_INTERACTIVE
-if not "!SKIP_PAUSE!"=="0" exit /b 0
-call :ASK_CONFIRM "%~1"
-if !errorlevel! EQU 1 exit /b 1
+:ATTENDRE
+<nul set /p "=!STYLE_GRIS!  Appuyez sur une touche pour continuer...!COLOR_RESET!"
+pause >nul
+echo.
 exit /b 0
 
-:DO_PERIPHERIQUES
-call :CONFIRMER_REGLAGES_AVANCES
-if !errorlevel! NEQ 0 goto :MENU_PRINCIPAL
-call :CHOISIR_PROFILS "CONFIGURATION PROFILS : PERIPHERIQUES" "USAGE"
-if !errorlevel! NEQ 0 goto :MENU_PRINCIPAL
-call :OPTIMISATIONS_PERIPHERIQUES
-call :SUIVI_PROFIL suivi
-goto :MENU_PRINCIPAL
+:RELANCER_EXPLORATEUR
+ping -n 3 127.0.0.1 >nul
+tasklist /fi "imagename eq explorer.exe" 2>nul | find /i "explorer.exe" >nul || start "" explorer.exe
+exit /b 0
 
-:DO_RESEAU
-call :CONFIRMER_REGLAGES_AVANCES
-if !errorlevel! NEQ 0 goto :MENU_PRINCIPAL
-call :CHOISIR_PROFILS "CONFIGURATION PROFILS : RESEAU" "BOTH"
-if !errorlevel! NEQ 0 goto :MENU_PRINCIPAL
-call :OPTIMISATIONS_RESEAU
-call :SUIVI_PROFIL suivi
-goto :MENU_PRINCIPAL
+:OUTIL_DEBUT
+set "OUTIL_NOM=%~2"
+set "AIO_DIR=!WINOPT_PS_DIR!"
+if not defined AIO_DIR set "AIO_DIR=%TEMP%"
+set "AIO_DIR=!AIO_DIR!\outil_%RANDOM%%RANDOM%"
+mkdir "!AIO_DIR!" >nul 2>&1
+set "AIO_LOG=!AIO_DIR!\1.txt"
+call :SCREEN_HEADER " %~1"
+if defined ESC <nul set /p "=!ESC![1G  !COLOR_CYAN![ .. ]!COLOR_RESET! !COLOR_WHITE!Un instant, le script s'en occupe.!COLOR_RESET!"
+exit /b 0
 
-:DO_GPU
-call :CONFIRMER_REGLAGES_AVANCES
-if !errorlevel! NEQ 0 goto :MENU_PRINCIPAL
-call :CHOISIR_PROFILS "CONFIGURATION PROFILS : GPU" "USAGE"
-if !errorlevel! NEQ 0 goto :MENU_PRINCIPAL
-call :OPTIMISATIONS_GPU
-call :SUIVI_PROFIL suivi
-goto :MENU_PRINCIPAL
-
-:DO_DISQUES
-call :CONFIRMER_REGLAGES_AVANCES
-if !errorlevel! NEQ 0 goto :MENU_PRINCIPAL
-call :CHOISIR_PROFILS "CONFIGURATION PROFILS : DISQUES" "USAGE"
-if !errorlevel! NEQ 0 goto :MENU_PRINCIPAL
-call :OPTIMISATIONS_DISQUES
-call :SUIVI_PROFIL suivi
-goto :MENU_PRINCIPAL
-
-:DO_MEMOIRE
-call :CONFIRMER_REGLAGES_AVANCES
-if !errorlevel! NEQ 0 goto :MENU_PRINCIPAL
-call :CHOISIR_PROFILS "CONFIGURATION PROFILS : MEMOIRE" "BOTH"
-if !errorlevel! NEQ 0 goto :MENU_PRINCIPAL
-call :OPTIMISATIONS_MEMOIRE
-call :SUIVI_PROFIL suivi
-goto :MENU_PRINCIPAL
-
-:DO_SYSTEME
-call :CONFIRMER_REGLAGES_AVANCES
-if !errorlevel! NEQ 0 goto :MENU_PRINCIPAL
-call :CHOISIR_PROFILS "CONFIGURATION PROFILS : SYSTEME" "USAGE"
-if !errorlevel! NEQ 0 goto :MENU_PRINCIPAL
-call :OPTIMISATIONS_SYSTEME
-call :SUIVI_PROFIL suivi
-goto :MENU_PRINCIPAL
-
-:MENU_GESTION_WINDOWS
-set "SKIP_PAUSE=0"
-call :SCREEN_HEADER " GESTION DES COMPOSANTS WINDOWS"
-echo %STYLE_BOLD%%COLOR_BLUE%--- SECURITE ---%COLOR_RESET%
-echo %COLOR_YELLOW%[1]%COLOR_RESET% %COLOR_GREEN%Gerer Windows Defender%COLOR_RESET%
-echo %COLOR_YELLOW%[2]%COLOR_RESET% %COLOR_GREEN%Gerer UAC, le controle du compte utilisateur%COLOR_RESET%
-echo.
-echo %STYLE_BOLD%%COLOR_BLUE%--- INTERFACE ---%COLOR_RESET%
-echo %COLOR_YELLOW%[3]%COLOR_RESET% %COLOR_GREEN%Gerer les animations Windows%COLOR_RESET%
-echo %COLOR_YELLOW%[4]%COLOR_RESET% %COLOR_GREEN%Gerer Copilot, Widgets et Recall sous Windows 11%COLOR_RESET%
-echo.
-echo %STYLE_BOLD%%COLOR_BLUE%--- APPLICATIONS ET COMPOSANTS ---%COLOR_RESET%
-echo %COLOR_YELLOW%[5]%COLOR_RESET% %COLOR_RED%Desinstaller OneDrive%COLOR_RESET%
-echo %COLOR_YELLOW%[6]%COLOR_RESET% %COLOR_RED%Desinstaller Edge%COLOR_RESET%
-echo %COLOR_YELLOW%[7]%COLOR_RESET% %COLOR_GREEN%Verifier/installer Visual C++ et DirectX pour les jeux%COLOR_RESET%
-echo %COLOR_YELLOW%[8]%COLOR_RESET% %COLOR_RED%Choisir les applications Windows a desinstaller%COLOR_RESET%
-echo.
-echo %STYLE_BOLD%%COLOR_BLUE%--- RECUPERATION ET JEUX ---%COLOR_RESET%
-echo %COLOR_YELLOW%[9]%COLOR_RESET% %COLOR_CYAN%Annuler les reglages ou corriger une ancienne optimisation%COLOR_RESET%
-echo %COLOR_YELLOW%[V]%COLOR_RESET% %COLOR_MAGENTA%Profil Valorant : appliquer ou restaurer%COLOR_RESET%
-echo %COLOR_YELLOW%[P]%COLOR_RESET% %COLOR_CYAN%Confidentialite, navigateurs et Widgets : choix avec sauvegarde%COLOR_RESET%
-echo %COLOR_YELLOW%[E]%COLOR_RESET% %COLOR_CYAN%Recuperer Shopping, Rewards et le nouvel onglet Edge%COLOR_RESET%
-call :SUBMENU_CHOICE "principal" "Choisissez une option [1-9, V, P, E, M] : " 123456789VPEM
-if !errorlevel! EQU 13 goto :MENU_PRINCIPAL
-if !errorlevel! EQU 12 goto :RECUPERATION_EDGE
-if !errorlevel! EQU 11 goto :PARCOURS_RECOMMANDE
-if !errorlevel! EQU 10 goto :MENU_VALORANT
-if !errorlevel! EQU 9 goto :MENU_RECUPERATION
-if !errorlevel! EQU 8  goto :SUPPRIMER_BLOATWARES
-if !errorlevel! EQU 7  goto :DO_INSTALLER_VISUAL_REDIST
-if !errorlevel! EQU 6  goto :DESINSTALLER_EDGE
-if !errorlevel! EQU 5  goto :DESINSTALLER_ONEDRIVE
-if !errorlevel! EQU 4  goto :MENU_IA_WIDGETS_RECALL
-if !errorlevel! EQU 3  goto :TOGGLE_ANIMATIONS
-if !errorlevel! EQU 2  goto :TOGGLE_UAC
-if !errorlevel! EQU 1  goto :TOGGLE_DEFENDER
-if !errorlevel! GEQ 250 (
-    goto :END_SCRIPT
+:OUTIL_FIN
+if defined ESC <nul set /p "=!ESC![2K!ESC![1G"
+set "WINOPT_PS_ARG1=!AIO_DIR!"
+set "WINOPT_PS_ARG2=+!OUTIL_NOM!"
+call :PS_CALL JOURNAL
+set "WINOPT_PS_ARG1="
+set "WINOPT_PS_ARG2="
+if "%~1"=="0" (
+    echo   %COLOR_GREEN%[ OK ]%COLOR_RESET% %COLOR_WHITE%!OUTIL_NOM!%COLOR_RESET%
+    echo.
+    if not "%~2"=="" echo   %COLOR_WHITE%%~2%COLOR_RESET%
+) else (
+    echo   %COLOR_YELLOW%[VOIR]%COLOR_RESET% %COLOR_WHITE%Pas termin%EA%%COLOR_RESET%
+    echo.
+    if not "%~3"=="" echo   %COLOR_YELLOW%%~3%COLOR_RESET%
+    if not "%~4"=="" echo   %COLOR_YELLOW%%~4%COLOR_RESET%
+    echo   %STYLE_GRIS%D%EA%tails : %ProgramData%\WindowsOptimizer\Journal.txt%COLOR_RESET%
 )
-goto :MENU_GESTION_WINDOWS
+echo.
+rd /s /q "!AIO_DIR!" >nul 2>&1
+for %%V in (AIO_DIR AIO_LOG OUTIL_NOM) do set "%%V="
+call :ATTENDRE
+exit /b 0
+
+:MENU_REGLAGES
+set "AIO_MODE=0"
+call :LIRE_ETATS
+if defined AIO_PREFS (
+    if not "!AIO_EXTRAS!"=="C" if "!ETAT_COPILOT:COUP%EM%=!"=="!ETAT_COPILOT!" set "AIO_EXTRAS=C"
+    if "!ETAT_ANIMATIONS:COUP%EM%=!"=="!ETAT_ANIMATIONS!" (set "AIO_ALLURE=A") else (set "AIO_ALLURE=B")
+    if "!AIO_SECURITE!"=="C" if "!ETAT_DEFENDER:COUP%EM%=!"=="!ETAT_DEFENDER!" set "AIO_SECURITE=B"
+    if not "!ETAT_CPU:NORMAL=!"=="!ETAT_CPU!" set "AIO_SECURITE=A"
+    set "AIO_SECU_AVANT=!AIO_SECURITE!"
+    set "AIO_PREFS=!AIO_EXTRAS!!AIO_ALLURE!!AIO_VALORANT!!AIO_SECURITE!!AIO_NVME!"
+)
+call :SCREEN_HEADER " REMETTRE OU CHANGER UN R%EM%GLAGE"
+echo   %STYLE_GRIS%Tout optimiser r%EG%gle d%EA%j%AG% tout. Ici, une lettre change une seule chose.%COLOR_RESET%
+echo.
+echo   %COLOR_BLUE%WINDOWS%COLOR_RESET%
+echo    %STYLE_TOUCHE%[B]%COLOR_RESET% !ETAT_ANIMATIONS!  Animations et transparence
+echo    %STYLE_TOUCHE%[C]%COLOR_RESET% !ETAT_COPILOT!  Copilot
+echo    %STYLE_TOUCHE%[G]%COLOR_RESET% !ETAT_IANAV!  IA d'Edge et de Chrome
+echo    %STYLE_TOUCHE%[L]%COLOR_RESET% !ETAT_RECALL!  Recall
+echo    %STYLE_TOUCHE%[W]%COLOR_RESET% !ETAT_WIDGETS!  Widgets
+echo    %STYLE_TOUCHE%[P]%COLOR_RESET% !ETAT_ENERGIE!  %EM%nergie
+if defined HW_NVME echo    %STYLE_TOUCHE%[N]%COLOR_RESET% !ETAT_NVME! Pilote du SSD NVMe
+echo.
+echo   %COLOR_BLUE%S%EM%CURIT%EM%%COLOR_RESET%
+echo    %STYLE_TOUCHE%[D]%COLOR_RESET% !ETAT_DEFENDER!  Antivirus Defender
+echo    %STYLE_TOUCHE%[K]%COLOR_RESET% !ETAT_CPU! Protections du processeur
+echo    %STYLE_TOUCHE%[U]%COLOR_RESET% !ETAT_UAC!  Confirmations administrateur
+echo.
+echo   %COLOR_BLUE%%AM% REMETTRE COMME AVANT%COLOR_RESET%
+echo    %STYLE_TOUCHE%[F]%COLOR_RESET% Confidentialit%EA% et navigateurs
+echo    %STYLE_TOUCHE%[V]%COLOR_RESET% Graphismes de Valorant
+echo    %STYLE_TOUCHE%[H]%COLOR_RESET% Store, licences, Edge ou fichier hosts bloqu%EA%s
+echo.
+echo   %STYLE_TOUCHE%[M]%COLOR_RESET% Retour au menu
+echo.
+call :AZCHOICE BCGLWPDKUFVHNM "Changer [une lettre] : "
+set "REGLAGE=!errorlevel!"
+if !REGLAGE! EQU 1 goto :BASCULE_ANIMATIONS
+if !REGLAGE! EQU 2 goto :BASCULE_COPILOT
+if !REGLAGE! EQU 3 goto :BASCULE_IA_NAV
+if !REGLAGE! EQU 4 goto :BASCULE_RECALL
+if !REGLAGE! EQU 5 goto :BASCULE_WIDGETS
+if !REGLAGE! EQU 6 goto :BASCULE_ENERGIE
+if !REGLAGE! EQU 7 goto :TOGGLE_DEFENDER
+if !REGLAGE! EQU 8 goto :TOGGLE_PROTECTIONS_NOYAU
+if !REGLAGE! EQU 9 goto :BASCULE_UAC
+if !REGLAGE! EQU 10 goto :MENU_CONFIDENTIALITE
+if !REGLAGE! EQU 11 goto :MENU_VALORANT
+if !REGLAGE! EQU 12 goto :MENU_RECUPERATION
+if !REGLAGE! EQU 13 goto :BASCULE_NVME
+goto :MENU_PRINCIPAL
+
+:MENU_OUTILS
+set "AIO_MODE=0"
+call :SCREEN_HEADER " AUTRES OUTILS"
+echo   %STYLE_GRIS%Ce que Tout optimiser ne fait pas sans vous le demander.%COLOR_RESET%
+echo.
+echo   %COLOR_BLUE%FAIRE DE LA PLACE%COLOR_RESET%
+echo    %STYLE_TOUCHE%[N]%COLOR_RESET% %COLOR_WHITE%Nettoyer en profondeur%COLOR_RESET%      %STYLE_GRIS%Caches, corbeille, ancien Windows%COLOR_RESET%
+echo    %STYLE_TOUCHE%[A]%COLOR_RESET% %COLOR_WHITE%D%EA%sinstaller des applis%COLOR_RESET%     %STYLE_GRIS%Teams, Outlook, Clipchamp...%COLOR_RESET%
+echo    %STYLE_TOUCHE%[O]%COLOR_RESET% %COLOR_WHITE%D%EA%sinstaller OneDrive%COLOR_RESET%
+echo    %STYLE_TOUCHE%[E]%COLOR_RESET% %COLOR_WHITE%D%EA%sinstaller Edge%COLOR_RESET%
+echo.
+echo   %COLOR_BLUE%D%EM%PANNER%COLOR_RESET%
+echo    %STYLE_TOUCHE%[R]%COLOR_RESET% %COLOR_WHITE%Cr%EA%er un point de restauration%COLOR_RESET%
+echo    %STYLE_TOUCHE%[S]%COLOR_RESET% %COLOR_WHITE%Refaire une seule partie%COLOR_RESET%    %STYLE_GRIS%Internet, carte graphique, composants...%COLOR_RESET%
+echo.
+echo   %COLOR_BLUE%PROGRAMMES EXTERNES%COLOR_RESET%
+echo    %STYLE_TOUCHE%[X]%COLOR_RESET% %COLOR_WHITE%Activer Windows ou Office%COLOR_RESET%   %STYLE_GRIS%Script MAS%COLOR_RESET%
+echo    %STYLE_TOUCHE%[T]%COLOR_RESET% %COLOR_WHITE%WinUtil%COLOR_RESET%                     %STYLE_GRIS%Outil de Chris Titus%COLOR_RESET%
+echo.
+echo   %STYLE_TOUCHE%[M]%COLOR_RESET% Retour au menu
+echo.
+call :AZCHOICE NAOERSXTM "Outils [une lettre] : "
+set "OUTIL=!errorlevel!"
+if !OUTIL! EQU 1 goto :NETTOYAGE_AVANCE_WINDOWS
+if !OUTIL! EQU 2 goto :SUPPRIMER_BLOATWARES
+if !OUTIL! EQU 3 goto :DESINSTALLER_ONEDRIVE
+if !OUTIL! EQU 4 goto :DESINSTALLER_EDGE
+if !OUTIL! EQU 5 goto :CREER_POINT_RESTAURATION
+if !OUTIL! EQU 6 goto :MENU_SECTIONS
+if !OUTIL! EQU 7 goto :OUTIL_ACTIVATION
+if !OUTIL! EQU 8 goto :OUTIL_CHRIS_TITUS
+goto :MENU_PRINCIPAL
+
+:LIRE_ETATS
+call :ETAT ETAT_ANIMATIONS "HKCU\Control Panel\Desktop\WindowMetrics" MinAnimate "REG_SZ    0"
+call :ETAT ETAT_COPILOT "HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsCopilot" TurnOffWindowsCopilot "0x1"
+call :ETAT ETAT_IANAV "HKLM\SOFTWARE\Policies\Google\Chrome" GeminiSettings "0x1"
+call :ETAT ETAT_WIDGETS "HKLM\SOFTWARE\Policies\Microsoft\Dsh" AllowNewsAndInterests "0x0"
+call :ETAT ETAT_RECALL "HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsAI" AllowRecallEnablement "0x0"
+call :ETAT ETAT_UAC "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System" EnableLUA "0x0"
+if not "!ETAT_UAC:COUP%EM%=!"=="!ETAT_UAC!" set "ETAT_UAC=%COLOR_RED%COUP%EM%%COLOR_RESET%"
+set "ETAT_CPU=%COLOR_GREEN%NORMAL%COLOR_RESET%"
+reg query "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management" /v FeatureSettingsOverride 2>nul | findstr /I /C:"0x2000003" >nul && set "ETAT_CPU=%COLOR_YELLOW%R%EM%DUIT%COLOR_RESET%"
+set "ETAT_DEFENDER=%COLOR_RED%COUP%EM%%COLOR_RESET%"
+sc query WinDefend 2>nul | findstr /C:"RUNNING" >nul && set "ETAT_DEFENDER=%COLOR_GREEN%ACTIF%COLOR_RESET%"
+set "ETAT_NVME=%COLOR_GREEN%NORMAL%COLOR_RESET%"
+reg query "HKLM\SYSTEM\CurrentControlSet\Policies\Microsoft\FeatureManagement\Overrides" /v 3244671118 2>nul | findstr /C:"0x1" >nul && set "ETAT_NVME=%COLOR_CYAN%RAPIDE%COLOR_RESET%"
+set "ETAT_ENERGIE=%COLOR_GREEN%ECO  %COLOR_RESET%"
+powercfg /getactivescheme 2>nul | findstr /C:"99999999-9999-9999-9999-999999999999" >nul && set "ETAT_ENERGIE=%COLOR_CYAN%MAXI %COLOR_RESET%"
+exit /b 0
+
+:ETAT
+set "%~1=%COLOR_GREEN%ACTIF%COLOR_RESET%"
+reg query "%~2" /v %~3 2>nul | findstr /R /C:"%~4 *$" >nul && set "%~1=%STYLE_GRIS%COUP%EM%%COLOR_RESET%"
+exit /b 0
+
+:BASCULE_ANIMATIONS
+if "!ETAT_ANIMATIONS:COUP%EM%=!"=="!ETAT_ANIMATIONS!" (
+    call :OUTIL_DEBUT "ANIMATIONS" "Animations et transparence coup%EA%es"
+    call :DESACTIVER_ANIMATIONS_SECTION >"!AIO_LOG!" 2>&1
+) else (
+    call :OUTIL_DEBUT "ANIMATIONS" "Animations et transparence remises"
+    call :ACTIVER_ANIMATIONS_SECTION >"!AIO_LOG!" 2>&1
+)
+call :OUTIL_FIN !errorlevel! "Complet apr%EG%s un red%EA%marrage. La m%EX%me touche fait l'inverse." "Windows a refus%EA% une partie du changement."
+goto :MENU_REGLAGES
+
+:BASCULE_UAC
+if not "!ETAT_UAC:COUP%EM%=!"=="!ETAT_UAC!" (
+    call :OUTIL_DEBUT "CONFIRMATIONS UAC" "Confirmations remises"
+    call :ACTIVER_UAC_SECTION >"!AIO_LOG!" 2>&1
+    call :OUTIL_FIN !errorlevel! "Complet apr%EG%s un red%EA%marrage." "Windows a refus%EA% une partie du changement."
+    goto :MENU_REGLAGES
+)
+call :SCREEN_HEADER " CONFIRMATIONS UAC"
+echo   %COLOR_WHITE%Windows ne demandera plus votre accord avant un changement important.%COLOR_RESET%
+echo   %COLOR_YELLOW%Un programme malveillant pourrait tout modifier sans vous pr%EA%venir.%COLOR_RESET%
+echo.
+call :ASK_CONFIRM "Couper les confirmations ? [O/N] : "
+if !errorlevel! NEQ 0 goto :MENU_REGLAGES
+call :OUTIL_DEBUT "CONFIRMATIONS UAC" "Confirmations coup%EA%es"
+call :DESACTIVER_UAC_SECTION >"!AIO_LOG!" 2>&1
+call :OUTIL_FIN !errorlevel! "Complet apr%EG%s un red%EA%marrage. La m%EX%me touche les remet." "Windows a refus%EA% une partie du changement."
+goto :MENU_REGLAGES
+
+:BASCULE_NVME
+if not defined HW_NVME goto :MENU_REGLAGES
+if not "!ETAT_NVME:RAPIDE=!"=="!ETAT_NVME!" (
+    call :OUTIL_DEBUT "PILOTE DU SSD NVME" "Pilote standard remis"
+    call :REGLER_NVME off >"!AIO_LOG!" 2>&1
+    set "AIO_NVME=B"
+) else (
+    call :OUTIL_DEBUT "PILOTE DU SSD NVME" "Pilote rapide demand%EA%"
+    call :REGLER_NVME on >"!AIO_LOG!" 2>&1
+    set "AIO_NVME=A"
+)
+call :OUTIL_FIN !NVME_RC! "Complet apr%EG%s un red%EA%marrage. La m%EX%me touche fait l'inverse." "Windows a refus%EA% le changement."
+goto :MENU_REGLAGES
+
+:BASCULE_ENERGIE
+if not "!ETAT_ENERGIE:MAXI=!"=="!ETAT_ENERGIE!" (
+    call :OUTIL_DEBUT "%EM%NERGIE  -  %EM%CO" "Retour aux %EA%conomies d'%EA%nergie"
+    call :RESTAURER_ECONOMIES_ENERGIE >"!AIO_LOG!" 2>&1
+    set "OUTIL_RC=!errorlevel!"
+    call :SUIVI_PROFIL suivi >nul 2>&1
+    call :OUTIL_FIN !OUTIL_RC! "Complet apr%EG%s un red%EA%marrage. La m%EX%me touche fait l'inverse." "Windows a refus%EA% une partie du changement."
+    goto :MENU_REGLAGES
+)
+call :SCREEN_HEADER " %EM%NERGIE  -  TOUTE LA PUISSANCE"
+echo   %COLOR_WHITE%Le processeur, les disques et la carte r%EA%seau ne ralentissent plus.%COLOR_RESET%
+echo   %COLOR_WHITE%Le PC consomme et chauffe davantage. La m%EX%me touche revient en %EM%co.%COLOR_RESET%
+echo.
+call :ASK_CONFIRM "Passer en puissance maximale ? [O/N] : "
+if !errorlevel! NEQ 0 goto :MENU_REGLAGES
+call :OUTIL_DEBUT "%EM%NERGIE  -  TOUTE LA PUISSANCE" "Passage en puissance maximale"
+call :DESACTIVER_ECONOMIES_ENERGIE >"!AIO_LOG!" 2>&1
+set "OUTIL_RC=!errorlevel!"
+call :SUIVI_PROFIL suivi >nul 2>&1
+call :OUTIL_FIN !OUTIL_RC! "Complet apr%EG%s un red%EA%marrage. La m%EX%me touche fait l'inverse." "Windows a refus%EA% une partie du changement."
+goto :MENU_REGLAGES
+
+:MENU_SECTIONS
+call :INIT_PROFILS
+call :NOMMER_PROFIL
+call :SCREEN_HEADER " REFAIRE UNE SEULE PARTIE"
+echo   %COLOR_WHITE%Usage :%COLOR_RESET% %STYLE_BOLD%!AIO_USAGE_NAME!%COLOR_RESET%
+echo.
+echo   %STYLE_TOUCHE%[A]%COLOR_RESET% Windows
+echo   %STYLE_TOUCHE%[B]%COLOR_RESET% M%EA%moire
+echo   %STYLE_TOUCHE%[C]%COLOR_RESET% Disques
+echo   %STYLE_TOUCHE%[D]%COLOR_RESET% Carte graphique
+echo   %STYLE_TOUCHE%[E]%COLOR_RESET% Internet   %STYLE_GRIS%(la connexion se coupe un instant)%COLOR_RESET%
+echo   %STYLE_TOUCHE%[F]%COLOR_RESET% Clavier et souris
+echo   %STYLE_TOUCHE%[G]%COLOR_RESET% Visual C++ et DirectX
+echo.
+echo   %STYLE_TOUCHE%[U]%COLOR_RESET% Changer d'usage
+echo   %STYLE_TOUCHE%[M]%COLOR_RESET% Retour
+echo.
+call :AZCHOICE ABCDEFGUM "Partie [A-G, U, M] : "
+set "PARTIE=!errorlevel!"
+if !PARTIE! GEQ 9 goto :MENU_OUTILS
+if !PARTIE! EQU 7 goto :DO_INSTALLER_VISUAL_REDIST
+if !PARTIE! EQU 8 (
+    call :DEMANDER_USAGE "REFAIRE UNE SEULE PARTIE"
+    goto :MENU_SECTIONS
+)
+if !PARTIE! EQU 1 set "PARTIE_NOM=Windows"
+if !PARTIE! EQU 2 set "PARTIE_NOM=Memoire"
+if !PARTIE! EQU 3 set "PARTIE_NOM=Disques"
+if !PARTIE! EQU 4 set "PARTIE_NOM=Carte graphique"
+if !PARTIE! EQU 5 set "PARTIE_NOM=Internet"
+if !PARTIE! EQU 6 set "PARTIE_NOM=Clavier et souris"
+call :OUTIL_DEBUT "REFAIRE UNE SEULE PARTIE" "!PARTIE_NOM!"
+set "OUTIL_RC=0"
+if !PARTIE! EQU 1 call :OPTIMISATIONS_SYSTEME >"!AIO_LOG!" 2>&1 || set "OUTIL_RC=1"
+if !PARTIE! EQU 2 call :OPTIMISATIONS_MEMOIRE >"!AIO_LOG!" 2>&1 || set "OUTIL_RC=1"
+if !PARTIE! EQU 3 call :OPTIMISATIONS_DISQUES >"!AIO_LOG!" 2>&1 || set "OUTIL_RC=1"
+if !PARTIE! EQU 4 call :OPTIMISATIONS_GPU >"!AIO_LOG!" 2>&1 || set "OUTIL_RC=1"
+if !PARTIE! EQU 5 call :OPTIMISATIONS_RESEAU >"!AIO_LOG!" 2>&1 || set "OUTIL_RC=1"
+if !PARTIE! EQU 6 call :OPTIMISATIONS_PERIPHERIQUES >"!AIO_LOG!" 2>&1 || set "OUTIL_RC=1"
+set "PARTIE="
+set "PARTIE_NOM="
+call :SUIVI_PROFIL suivi >nul 2>&1
+call :OUTIL_FIN !OUTIL_RC! "Complet apr%EG%s un red%EA%marrage." "Windows a refus%EA% une partie du changement."
+goto :MENU_SECTIONS
 
 :SUBMENU_CHOICE
 echo.
-echo %COLOR_YELLOW%[M]%COLOR_RESET% %COLOR_CYAN%Retour au menu %~1%COLOR_RESET%
+echo   %STYLE_TOUCHE%[M]%COLOR_RESET% Retour
 echo.
-echo %COLOR_CYAN%===============================================================================%COLOR_RESET%
-echo.
-call :AZCHOICE %~3 "%STYLE_BOLD%%COLOR_YELLOW%%~2%COLOR_RESET%"
+call :AZCHOICE %~2 "%~1"
 exit /b !errorlevel!
-
-:RECUPERATION_EDGE
-echo Restaure les trois preferences Edge sauvegardees si elles sont encore forcees a zero.
-echo Les strategies machine concernent tous les comptes. Une valeur sans sauvegarde est conservee.
-call :ASK_CONFIRM "Restaurer les preferences Edge sauvegardees ? [O/N] : "
-if !errorlevel! NEQ 0 goto :MENU_GESTION_WINDOWS
-call :SAFE_SETTINGS edge
-if errorlevel 1 echo [ERREUR] Recuperation Edge incomplete. Verifiez la sauvegarde.
-pause
-goto :MENU_GESTION_WINDOWS
 
 :DO_INSTALLER_VISUAL_REDIST
-call :INSTALLER_VISUAL_REDIST
-goto :MENU_GESTION_WINDOWS
+call :OUTIL_DEBUT "VISUAL C++ ET DIRECTX" "Composants des jeux et logiciels"
+call :INSTALLER_VISUAL_REDIST >"!AIO_LOG!" 2>&1
+call :OUTIL_FIN !errorlevel! "Tout est install%EA%." "Installation incompl%EG%te : v%EA%rifiez Internet, puis r%EA%essayez."
+goto :MENU_SECTIONS
 
-:CONFIRMER_REGLAGES_AVANCES
-call :SCREEN_HEADER " UNE SECTION SEULE"
-echo Vous allez appliquer une seule partie des reglages.
-echo [O] Tout optimiser, au menu principal, les applique toutes dans le bon ordre.
+:MENU_CONFIDENTIALITE
+call :SCREEN_HEADER " CONFIDENTIALIT%EM% ET NAVIGATEURS"
+echo   %COLOR_WHITE%Tout optimiser s'en charge d%EA%j%AG%. Ici, rien d'autre n'est modifi%EA%.%COLOR_RESET%
 echo.
-echo Internet peut se couper quelques instants. Gain de FPS non garanti.
-echo Le retour arriere est partiel : creez d'abord un point de restauration avec [R].
+echo   %STYLE_TOUCHE%[A]%COLOR_RESET% %STYLE_BOLD%%COLOR_WHITE%Moins de publicit%EA%s et de collecte%COLOR_RESET%
+echo       %STYLE_GRIS%Suggestions, identifiant publicitaire et diagnostics facultatifs.%COLOR_RESET%
 echo.
-call :ASK_CONFIRM "Continuer avec les reglages avances ? [O=Continuer / N=Annuler] : "
-exit /b !errorlevel!
-
-:PARCOURS_RECOMMANDE
-set "SAFE_PRIVACY=1"
-set "SAFE_BACKGROUND=1"
-set "SAFE_WIDGETS=0"
-set "SAFE_RUNTIMES=0"
-goto :PERSONNALISER_RECOMMANDE
-
-:PERSONNALISER_RECOMMANDE
-call :SCREEN_HEADER " PREFERENCES WINDOWS - ETAPE 1 / 4"
-echo Repondez aux quatre questions, puis validez le recapitulatif.
-echo Sauvegarde automatique ; retour arriere dans [G] puis [9].
-echo Chaque reglage garde sa premiere sauvegarde, meme apres plusieurs passages.
-echo Certains reglages et leur restauration concernent tous les comptes Windows.
-echo Des sauvegardes de plusieurs comptes peuvent se contredire.
-echo Compte concerne pour les reglages personnels :
-whoami
-echo Si l'UAC utilise un autre compte, c'est son profil qui sera modifie.
-echo Sur un PC deja optimise, la sauvegarde inclut les anciens reglages.
-echo Securite, pilotes, reseau et veille preserves. Details dans le README.
+echo   %STYLE_TOUCHE%[B]%COLOR_RESET% %STYLE_BOLD%%COLOR_WHITE%Fermer vraiment Edge et Chrome%COLOR_RESET%
+echo       %STYLE_GRIS%Plus d'activit%EA% ni de notifications une fois ferm%EA%s.%COLOR_RESET%
 echo.
-echo [1/4] Reduire diagnostics facultatifs, publicites et suggestions Windows ?
-echo Les diagnostics requis peuvent rester actifs selon l'edition Windows.
-echo Shopping, Rewards et le contenu du nouvel onglet Edge sont conserves.
-call :COMMON_YES_NO "%STYLE_BOLD%%COLOR_YELLOW%Confidentialite [O=Appliquer / N=Conserver / M=Annuler] : %COLOR_RESET%" SAFE_PRIVACY
-if !errorlevel! EQU 2 goto :MENU_PRINCIPAL
-call :SCREEN_HEADER " PREFERENCES WINDOWS - ETAPE 2 / 4"
-echo [2/4] Limiter Edge et Chrome apres fermeture et les prechargements Edge ?
-echo Les extensions et notifications de ces navigateurs seront suspendues.
-echo Une prochaine ouverture peut etre plus lente. WebView2 reste disponible.
-call :COMMON_YES_NO "%STYLE_BOLD%%COLOR_YELLOW%Navigateurs [O=Limiter / N=Conserver / M=Annuler] : %COLOR_RESET%" SAFE_BACKGROUND
-if !errorlevel! EQU 2 goto :MENU_PRINCIPAL
-call :SCREEN_HEADER " PREFERENCES WINDOWS - ETAPE 3 / 4"
-echo [3/4] Desactiver le panneau Widgets de Windows 11 ?
-echo Meteo/actualites du panneau seront indisponibles jusqu'a restauration.
-call :COMMON_YES_NO "%STYLE_BOLD%%COLOR_YELLOW%Widgets [O=Desactiver / N=Conserver / M=Annuler] : %COLOR_RESET%" SAFE_WIDGETS
-if !errorlevel! EQU 2 goto :MENU_PRINCIPAL
-call :SCREEN_HEADER " PREFERENCES WINDOWS - ETAPE 4 / 4"
-echo [4/4] Installer/verifier Visual C++ et DirectX pour les jeux ?
-echo Telechargements Microsoft signes ; les runtimes installes ne sont pas annules.
-call :COMMON_YES_NO "%STYLE_BOLD%%COLOR_YELLOW%Runtimes [O=Verifier / N=Ignorer / M=Annuler] : %COLOR_RESET%" SAFE_RUNTIMES
-if !errorlevel! EQU 2 goto :MENU_PRINCIPAL
-
-:RECAP_RECOMMANDE
-call :SCREEN_HEADER " PREFERENCES WINDOWS - PRET A APPLIQUER"
-echo Aucun reglage applique avant validation. Personnalisez si besoin.
+echo   %STYLE_TOUCHE%[C]%COLOR_RESET% %STYLE_BOLD%%COLOR_WHITE%Les deux%COLOR_RESET%
+echo   %STYLE_TOUCHE%[R]%COLOR_RESET% %STYLE_BOLD%%COLOR_WHITE%Remettre comme avant%COLOR_RESET%
 echo.
-echo %STYLE_BOLD%%COLOR_CYAN%VOS CHOIX :%COLOR_RESET%
-if "!SAFE_PRIVACY!"=="1" echo   Confidentialite : reduire diagnostics facultatifs et suggestions
-if not "!SAFE_PRIVACY!"=="1" echo   Confidentialite : conserver vos reglages
-if "!SAFE_BACKGROUND!"=="1" echo   Navigateurs : limiter l'activite apres fermeture
-if not "!SAFE_BACKGROUND!"=="1" echo   Navigateurs : conserver vos reglages
-if "!SAFE_WIDGETS!"=="1" echo   Widgets / Actualites : desactiver
-if not "!SAFE_WIDGETS!"=="1" echo   Widgets / Actualites : conserver vos reglages
-if "!SAFE_RUNTIMES!"=="1" echo   Composants pour les jeux : verifier et installer si besoin
-if not "!SAFE_RUNTIMES!"=="1" echo   Composants pour les jeux : ignorer
-echo.
-if "!SAFE_BACKGROUND!"=="1" echo Apres fermeture : extensions/notifications coupees, reouverture moins rapide.
-if "!SAFE_RUNTIMES!"=="1" echo Telechargements Microsoft signes ; installations non annulees au retour.
-echo Securite, pilotes, reseau, veille et applications conserves.
-echo.
-echo Premiere sauvegarde de chaque reglage conservee ; retour : [G], [9] puis [1].
-echo Elle capture votre etat actuel, meme s'il a deja ete optimise.
-echo Certaines strategies et leur restauration touchent tous les comptes.
-echo Compte personnel cible - celui de l'administrateur si l'UAC en utilise un :
-whoami
-echo Des sauvegardes de plusieurs comptes peuvent se contredire.
-echo.
-call :AZCHOICE OPNM "%COLOR_YELLOW%[O]%COLOR_RESET% %COLOR_GREEN%Appliquer%COLOR_RESET% / %COLOR_YELLOW%[P]%COLOR_RESET% %COLOR_CYAN%Personnaliser%COLOR_RESET% / %COLOR_YELLOW%[N]%COLOR_RESET% Annuler / %COLOR_YELLOW%[M]%COLOR_RESET% Retour : "
-if !errorlevel! EQU 2 goto :PERSONNALISER_RECOMMANDE
-if !errorlevel! NEQ 1 goto :MENU_PRINCIPAL
+echo   %STYLE_GRIS%Les valeurs d'origine sont sauvegard%EA%es. Compte modifi%EA% : !USERNAME!.%COLOR_RESET%
+echo   %STYLE_GRIS%Certains r%EA%glages valent pour tous les comptes du PC.%COLOR_RESET%
+call :SUBMENU_CHOICE "Vie priv%EA%e [A/B/C/R/M] : " ABCRM
+set "SAFE_CHOIX=!errorlevel!"
+if !SAFE_CHOIX! GEQ 5 goto :MENU_REGLAGES
 set "WINOPT_SAFE_GROUPS="
-if "!SAFE_PRIVACY!"=="1" set "WINOPT_SAFE_GROUPS=!WINOPT_SAFE_GROUPS! privacy"
-if "!SAFE_BACKGROUND!"=="1" set "WINOPT_SAFE_GROUPS=!WINOPT_SAFE_GROUPS! background"
-if "!SAFE_WIDGETS!"=="1" set "WINOPT_SAFE_GROUPS=!WINOPT_SAFE_GROUPS! widgets"
-call :SAFE_SETTINGS apply
-set "SAFE_RC=!errorlevel!"
-if not "!SAFE_RC!"=="0" if "!SAFE_RUNTIMES!"=="1" (
-    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% Reglages partiels ou sauvegarde impossible. Voir les erreurs.
-    pause
-)
-set "SKIP_PAUSE=1"
-if "!SAFE_RUNTIMES!"=="1" call :INSTALLER_VISUAL_REDIST
-set "SKIP_PAUSE=0"
-echo.
-if "!SAFE_RC!"=="0" (
-    echo %COLOR_GREEN%[OK]%COLOR_RESET% Valeurs selectionnees sauvegardees et relues dans le registre.
+if !SAFE_CHOIX! EQU 1 set "WINOPT_SAFE_GROUPS=privacy"
+if !SAFE_CHOIX! EQU 2 set "WINOPT_SAFE_GROUPS=background"
+if !SAFE_CHOIX! EQU 3 set "WINOPT_SAFE_GROUPS=privacy background"
+if !SAFE_CHOIX! EQU 4 (
+    call :OUTIL_DEBUT "CONFIDENTIALIT%EM% ET NAVIGATEURS" "Anciens r%EA%glages remis"
+    call :SAFE_SETTINGS restore >"!AIO_LOG!" 2>&1
 ) else (
-    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% Reglages partiels ou sauvegarde impossible. Voir les erreurs.
+    call :OUTIL_DEBUT "CONFIDENTIALIT%EM% ET NAVIGATEURS" "R%EA%glages appliqu%EA%s"
+    call :SAFE_SETTINGS apply >"!AIO_LOG!" 2>&1
 )
-echo Fermez et rouvrez les navigateurs pour leur prise en compte.
-echo Une deconnexion/reconnexion ou un redemarrage peut etre requis pour Widgets.
-echo La relecture des valeurs ne prouve pas un gain de performances.
-echo Retour arriere : [G] Gestion Windows, [9] Recuperation, puis [1].
-pause
-goto :MENU_PRINCIPAL
+call :OUTIL_FIN !errorlevel! "Fermez puis rouvrez vos navigateurs." "R%EA%sultat partiel. Vos anciens r%EA%glages restent sauvegard%EA%s."
+set "WINOPT_SAFE_GROUPS="
+set "SAFE_CHOIX="
+goto :MENU_REGLAGES
 
 :MENU_RECUPERATION
-call :SCREEN_HEADER " SAUVEGARDES ET RECUPERATION"
-echo %COLOR_YELLOW%[1]%COLOR_RESET% %COLOR_GREEN%Annuler les preferences Windows sauvegardees%COLOR_RESET%
-echo     Certaines strategies et leur restauration touchent tous les comptes.
-echo     Restaure la sauvegarde initiale de ce compte, conservee pour reessai.
-echo %COLOR_YELLOW%[2]%COLOR_RESET% %COLOR_GREEN%Corriger les anciens blocages Store et taches fonctionnelles%COLOR_RESET%
-echo     Retire le refus Everyone ajoute par l'ancien script sur store.db.
-echo     Reactive famille, synchro, licences et diagnostics fonctionnels presents.
-echo     Ce sont des corrections ciblees, pas la restauration de leur etat initial.
-echo %COLOR_YELLOW%[3]%COLOR_RESET% %COLOR_GREEN%Restaurer les protections noyau et les anciennes analyses Defender%COLOR_RESET%
-echo %COLOR_YELLOW%[4]%COLOR_RESET% %COLOR_GREEN%Reactiver Defender et SmartScreen - action distincte de la restauration%COLOR_RESET%
-echo %COLOR_YELLOW%[5]%COLOR_RESET% %COLOR_GREEN%Reactiver UAC - redemarrage requis%COLOR_RESET%
-echo %COLOR_YELLOW%[H]%COLOR_RESET% %COLOR_GREEN%Verifier mon PC et corriger les restes des anciennes versions%COLOR_RESET%
-echo %COLOR_YELLOW%[6]%COLOR_RESET% %COLOR_GREEN%Retirer l'exclusion Defender du fichier hosts%COLOR_RESET%
-echo %COLOR_YELLOW%[7]%COLOR_RESET% %COLOR_GREEN%Retirer le bloc de telemetrie du fichier hosts%COLOR_RESET%
-call :SUBMENU_CHOICE "Gestion Windows" "Recuperation [1-7, H, M] : " 1234567HM
-if !errorlevel! EQU 9 goto :MENU_GESTION_WINDOWS
-if !errorlevel! EQU 8 goto :VERIFIER_PC
-if !errorlevel! EQU 7 goto :RECUPERATION_HOSTS_BLOCK
-if !errorlevel! EQU 6 goto :RECUPERATION_HOSTS
-if !errorlevel! EQU 5 goto :RECUPERATION_UAC
-if !errorlevel! EQU 4 goto :RECUPERATION_DEFENDER
-if !errorlevel! EQU 3 goto :RECUPERATION_PROTECTIONS
-if !errorlevel! EQU 2 goto :RECUPERATION_LEGACY
-if !errorlevel! NEQ 1 goto :MENU_GESTION_WINDOWS
-call :ASK_CONFIRM "%STYLE_BOLD%%COLOR_YELLOW%Restaurer les preferences Windows sauvegardees ? [O/N] : %COLOR_RESET%"
-if !errorlevel! NEQ 0 goto :MENU_RECUPERATION
-call :SAFE_SETTINGS restore
-if !errorlevel! EQU 0 echo %COLOR_GREEN%[OK]%COLOR_RESET% Valeurs capturees restaurees et relues.
-if !errorlevel! NEQ 0 echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% Restauration incomplete ou sans capture. Sauvegarde conservee.
-pause
+call :SCREEN_HEADER " R%EM%PARER D'ANCIENS R%EM%GLAGES"
+echo   %STYLE_GRIS%Pour revenir en arri%EG%re d'un coup : menu principal, [V].%COLOR_RESET%
+echo.
+echo   %STYLE_TOUCHE%[A]%COLOR_RESET% %COLOR_WHITE%Microsoft Store, famille, synchronisation ou licences bloqu%EA%s%COLOR_RESET%
+echo   %STYLE_TOUCHE%[B]%COLOR_RESET% %COLOR_WHITE%Edge : retrouver Shopping, Rewards et le nouvel onglet%COLOR_RESET%
+echo   %STYLE_TOUCHE%[C]%COLOR_RESET% %COLOR_WHITE%Fichier hosts : retirer le blocage de la t%EA%l%EA%m%EA%trie%COLOR_RESET%
+echo   %STYLE_TOUCHE%[D]%COLOR_RESET% %COLOR_WHITE%Fichier hosts : le faire %AG% nouveau analyser par Defender%COLOR_RESET%
+call :SUBMENU_CHOICE "D%EA%pannage [A/B/C/D/M] : " ABCDM
+if !errorlevel! GEQ 5 goto :MENU_REGLAGES
+if !errorlevel! EQU 4 goto :RECUPERATION_HOSTS
+if !errorlevel! EQU 3 goto :RECUPERATION_HOSTS_BLOCK
+if !errorlevel! EQU 2 goto :RECUPERATION_EDGE
+if !errorlevel! EQU 1 goto :RECUPERATION_LEGACY
+goto :MENU_REGLAGES
+
+:RECUPERATION_EDGE
+call :OUTIL_DEBUT "R%EM%PARER D'ANCIENS R%EM%GLAGES" "Shopping, Rewards et nouvel onglet d'Edge"
+call :SAFE_SETTINGS edge >"!AIO_LOG!" 2>&1
+call :OUTIL_FIN !errorlevel! "Remis pour tous les comptes. Rouvrez Edge." "Aucun ancien r%EA%glage d'Edge %AG% remettre, ou Windows a refus%EA%."
 goto :MENU_RECUPERATION
 
 :SUIVI_PROFIL
@@ -761,65 +936,124 @@ call :PS_CALL SUIVI_PROFIL
 exit /b !errorlevel!
 
 :VERIFIER_PC
-call :SCREEN_HEADER " VERIFIER MON PC ET CORRIGER"
-echo Analyse en cours. Rien n'est modifie sans votre accord.
+call :SCREEN_HEADER " V%EM%RIFIER OU REVENIR EN ARRI%EN%RE"
+echo   %STYLE_GRIS%Cette analyse ne modifie aucun r%EA%glage.%COLOR_RESET%
 echo.
 set "WINOPT_HISTORY_MODE=bilan"
 call :EXECUTER_HISTORIQUE
 set "VERIF_RC=!errorlevel!"
-if !VERIF_RC! LSS 100 set "VERIF_RC=101"
+if !VERIF_RC! LSS 100 goto :VERIF_INCOMPLETE
+if !VERIF_RC! GTR 163 goto :VERIF_INCOMPLETE
 set /a "VERIF_RC-=100"
 set /a "VERIF_RESTES=VERIF_RC&1"
 set /a "VERIF_ECARTS=(VERIF_RC>>1)&1"
 set /a "VERIF_USAGE=(VERIF_RC>>2)&1"
 set /a "VERIF_ENERGIE=(VERIF_RC>>3)&1"
-if "!VERIF_RESTES!!VERIF_ECARTS!"=="00" (
-    echo %COLOR_GREEN%[OK] Votre PC est a jour. Vous n'avez rien a faire.%COLOR_RESET%
+set /a "VERIF_JAMAIS=(VERIF_RC>>4)&1"
+set /a "VERIF_PARTIEL=(VERIF_RC>>5)&1"
+call :PS_CALL DISQUE_WINDOWS SHOW
+if !errorlevel! NEQ 0 echo   %COLOR_YELLOW%Pilote du disque Windows non identifi%EA%.%COLOR_RESET%
+set "VERIF_POINT="
+call :PS_CALL POINT_DATE
+if !errorlevel! EQU 0 set /p VERIF_POINT=<"!WINOPT_PS_DIR!\out.txt"
+echo.
+if "!VERIF_RESTES!!VERIF_ECARTS!!VERIF_JAMAIS!"=="001" (
+    echo   %STYLE_TOUCHE%[O]%COLOR_RESET% %STYLE_BOLD%%COLOR_GREEN%Tout optimiser%COLOR_RESET%   %COLOR_GREEN%^<-- conseill%EA%%COLOR_RESET%
+) else if "!VERIF_RESTES!!VERIF_ECARTS!"=="00" (
+    if "!VERIF_PARTIEL!"=="0" echo   %STYLE_BOLD%%COLOR_GREEN%Rien %AG% corriger.%COLOR_RESET%
+    echo.
 ) else (
-    echo %COLOR_YELLOW%[CONSEIL] Appuyez sur [1] pour tout corriger automatiquement.%COLOR_RESET%
+    echo   %STYLE_TOUCHE%[C]%COLOR_RESET% %STYLE_BOLD%%COLOR_GREEN%Tout corriger%COLOR_RESET%   %COLOR_GREEN%^<-- conseill%EA%%COLOR_RESET%
 )
+if defined VERIF_POINT echo   %STYLE_TOUCHE%[A]%COLOR_RESET% %COLOR_WHITE%Revenir en arri%EG%re%COLOR_RESET%   %STYLE_GRIS%Point du !VERIF_POINT!%COLOR_RESET%
+echo   %STYLE_TOUCHE%[D]%COLOR_RESET% %COLOR_WHITE%Voir les d%EA%tails ou choisir un par un%COLOR_RESET%
+echo   %STYLE_TOUCHE%[M]%COLOR_RESET% %COLOR_WHITE%Retour%COLOR_RESET%
 echo.
-echo %COLOR_YELLOW%[1]%COLOR_RESET% %STYLE_BOLD%%COLOR_GREEN%Tout corriger automatiquement - conseille%COLOR_RESET%
-echo %COLOR_YELLOW%[2]%COLOR_RESET% %COLOR_GREEN%Remettre aussi les anciennes preferences comme Windows%COLOR_RESET%
-echo %COLOR_YELLOW%[3]%COLOR_RESET% %COLOR_GREEN%Choisir un par un - avec explications et conseils%COLOR_RESET%
-echo %COLOR_YELLOW%[4]%COLOR_RESET% %COLOR_GREEN%Annuler la derniere correction%COLOR_RESET%
-echo %COLOR_YELLOW%[5]%COLOR_RESET% %COLOR_GREEN%Voir le detail complet, NVIDIA compris%COLOR_RESET%
-call :SUBMENU_CHOICE "principal" "Verifier mon PC [1-5, M] : " 12345M
+call :AZCHOICE CADMO "Suite [une lettre] : "
 set "VERIF_CHOIX=!errorlevel!"
-if !VERIF_CHOIX! LSS 1 goto :MENU_PRINCIPAL
-if !VERIF_CHOIX! GEQ 6 goto :MENU_PRINCIPAL
+if !VERIF_CHOIX! EQU 5 goto :TOUT_OPTIMISER
+if !VERIF_CHOIX! GEQ 4 goto :MENU_PRINCIPAL
+if !VERIF_CHOIX! EQU 3 goto :VERIFIER_DETAILS
+if !VERIF_CHOIX! EQU 2 goto :REVENIR_EN_ARRIERE
+if "!VERIF_RESTES!!VERIF_ECARTS!"=="00" goto :VERIFIER_PC
+if "!VERIF_ECARTS!"=="0" goto :VERIFIER_NETTOYER
+setlocal
+set "PROFIL_USAGE=!VERIF_USAGE!"
+set "PROFIL_POWER=!VERIF_ENERGIE!"
+goto :AIO_PRET
+
+:VERIF_INCOMPLETE
+echo   %COLOR_YELLOW%V%EA%rification interrompue. Aucun correctif appliqu%EA%.%COLOR_RESET%
+echo   Relancez le script pour r%EA%essayer.
+call :ATTENDRE
+goto :MENU_PRINCIPAL
+
+:VERIFIER_NETTOYER
 echo.
-if not "!VERIF_CHOIX!"=="1" goto :VERIFIER_PC_ACTION
-if "!VERIF_RESTES!!VERIF_ECARTS!"=="00" (
-    echo %COLOR_GREEN%[OK]%COLOR_RESET% Rien a corriger.
-    pause
+call :SUIVI_PROFIL pre
+set "VERIF_RC=!errorlevel!"
+if !VERIF_RC! GEQ 100 if !VERIF_RC! LSS 1000000 (
+    echo   %COLOR_GREEN%C'est corrig%EA%.%COLOR_RESET% %COLOR_WHITE%Red%EA%marrez le PC quand vous pourrez.%COLOR_RESET%
+    call :ATTENDRE
     goto :VERIFIER_PC
 )
-if "!VERIF_RESTES!"=="0" goto :VERIFIER_PC_PROFIL
-:VERIFIER_PC_ACTION
-for /f "tokens=%VERIF_CHOIX%" %%A in ("clean all one restore audit") do set "WINOPT_HISTORY_MODE=%%A"
-if not "!WINOPT_HISTORY_MODE!"=="audit" goto :VERIFIER_PC_LANCER
-for /f "tokens=*" %%K in ('%WINOPT_QUERY_GPU_CLASS%') do reg query "%%K" /v ProviderName 2>nul | findstr /i "NVIDIA" >nul 2>&1 && set "WINOPT_HISTORY_NV=1"
-if defined WINOPT_HISTORY_NV call :PREPARER_NPI ""
-:VERIFIER_PC_LANCER
+echo   %COLOR_YELLOW%Une partie n'a pas pu %EX%tre corrig%EA%e. Red%EA%marrez le PC, puis r%EA%essayez.%COLOR_RESET%
+call :ATTENDRE
+goto :VERIFIER_PC
+
+:VERIFIER_DETAILS
+call :SCREEN_HEADER " V%EM%RIFIER MON PC  -  D%EM%TAILS"
+echo   %STYLE_TOUCHE%[A]%COLOR_RESET% %COLOR_WHITE%Tout afficher, NVIDIA compris%COLOR_RESET%
+echo   %STYLE_TOUCHE%[B]%COLOR_RESET% %COLOR_WHITE%Choisir un par un, avec explications%COLOR_RESET%
+echo   %STYLE_TOUCHE%[C]%COLOR_RESET% %COLOR_WHITE%Remettre aussi les anciennes pr%EA%f%EA%rences comme Windows%COLOR_RESET%
+echo   %STYLE_TOUCHE%[D]%COLOR_RESET% %COLOR_WHITE%Annuler la derni%EG%re correction, services compris%COLOR_RESET%
+call :SUBMENU_CHOICE "Analyse [A/B/C/D/M] : " ABCDM
+set "VERIF_CHOIX=!errorlevel!"
+if !VERIF_CHOIX! GEQ 5 goto :VERIFIER_PC
+call :SCREEN_HEADER " V%EM%RIFIER MON PC  -  D%EM%TAILS"
+for /f "tokens=%VERIF_CHOIX%" %%A in ("audit one all restore") do set "WINOPT_HISTORY_MODE=%%A"
+if "!WINOPT_HISTORY_MODE!"=="audit" (
+    for /f "tokens=*" %%K in ('%WINOPT_QUERY_GPU_CLASS%') do reg query "%%K" /v ProviderName 2>nul | findstr /i "NVIDIA" >nul 2>&1 && set "WINOPT_HISTORY_NV=1"
+    if defined WINOPT_HISTORY_NV call :PREPARER_NPI ""
+)
 call :EXECUTER_HISTORIQUE
 if defined WINOPT_HISTORY_NV call :NETTOYER_NPI
 set "WINOPT_HISTORY_NV="
-if not "!VERIF_CHOIX!!VERIF_ECARTS!"=="11" (
-    pause
+echo.
+call :ATTENDRE
+goto :VERIFIER_DETAILS
+
+:REVENIR_EN_ARRIERE
+if not defined VERIF_POINT goto :VERIFIER_PC
+call :SCREEN_HEADER " REVENIR EN ARRI%EN%RE"
+echo   %COLOR_WHITE%Windows, les pilotes et les programmes redeviennent comme au%COLOR_RESET%
+echo   %STYLE_BOLD%%COLOR_WHITE%!VERIF_POINT!%COLOR_RESET%
+echo.
+echo   %COLOR_WHITE%Vos documents, photos et musiques ne changent pas.%COLOR_RESET%
+echo   %COLOR_YELLOW%Les programmes install%EA%s depuis cette date seront retir%EA%s.%COLOR_RESET%
+echo   %COLOR_YELLOW%Le PC red%EA%marre tout seul et travaille quelques minutes.%COLOR_RESET%
+echo.
+echo   %STYLE_TOUCHE%[O]%COLOR_RESET% %STYLE_BOLD%%COLOR_WHITE%Revenir %AG% cette date%COLOR_RESET%
+echo   %STYLE_TOUCHE%[D]%COLOR_RESET% %COLOR_WHITE%Choisir une autre date%COLOR_RESET%
+echo   %STYLE_TOUCHE%[M]%COLOR_RESET% %COLOR_WHITE%Annuler%COLOR_RESET%
+echo.
+call :AZCHOICE ODM "Retour [O/D/M] : "
+if !errorlevel! EQU 2 (
+    start "" rstrui.exe
     goto :VERIFIER_PC
 )
-:VERIFIER_PC_PROFIL
+if !errorlevel! NEQ 1 goto :VERIFIER_PC
 echo.
-echo Des reglages de votre profil ont change. Le reappliquer les remet en place.
-echo Defender, UAC, protections, animations et IA ne seront pas modifies.
-call :ASK_CONFIRM "%STYLE_BOLD%%COLOR_YELLOW%Reappliquer mon profil ? [O/N] : %COLOR_RESET%"
-if !errorlevel! NEQ 0 goto :VERIFIER_PC
-set "PROFIL_USAGE=!VERIF_USAGE!"
-set "PROFIL_POWER=!VERIF_ENERGIE!"
-call :INIT_PROFILS
-call :AIO_CHOIX_NEUTRES
-goto :TOUT_OPTIMISER_RECAPITULATIF
+echo   %COLOR_WHITE%Pr%EA%paration. Le PC va red%EA%marrer, ne l'%EA%teignez pas.%COLOR_RESET%
+call :PS_CALL POINT_RESTAURER
+if !errorlevel! NEQ 0 (
+    echo   %COLOR_YELLOW%Windows n'a pas pu lancer la restauration. Choisissez la date vous-m%EX%me.%COLOR_RESET%
+    start "" rstrui.exe
+    call :ATTENDRE
+    goto :VERIFIER_PC
+)
+ping -n 60 127.0.0.1 >nul
+goto :VERIFIER_PC
 
 :EXECUTER_HISTORIQUE
 if "!WINOPT_HISTORY_MODE!"=="bilan" goto :HISTORIQUE_LECTURE
@@ -827,7 +1061,7 @@ if "!WINOPT_HISTORY_MODE!!WINOPT_HISTORY_NV!"=="audit" goto :HISTORIQUE_LECTURE
 setlocal DisableDelayedExpansion
 powershell -NoProfile -Command "$ErrorActionPreference='Stop';try{$c=@([IO.File]::ReadAllLines($env:WINOPT_SELF_BACKUP_SOURCE)|Where-Object{$_.StartsWith('::HISTPS ')}|ForEach-Object{$_.Substring(9)});if($c[-1] -cne 'exit $bilan.Code'){throw 'Inventaire incomplet'};& ([scriptblock]::Create($c-join[Environment]::NewLine))}catch{Write-Host ('[ERREUR] '+$_.Exception.Message);exit 1}"
 set "HISTORY_RC=%errorlevel%"
-if "%HISTORY_RC%"=="1" echo [ERREUR] Operation interrompue. Les sauvegardes deja creees sont conservees.
+if "%HISTORY_RC%"=="1" echo [ERREUR] Op%EA%ration interrompue. Les sauvegardes d%EA%j%AG% cr%EA%%EA%es sont conserv%EA%es.
 endlocal & set "WINOPT_HISTORY_MODE=" & exit /b %HISTORY_RC%
 
 :HISTORIQUE_LECTURE
@@ -836,68 +1070,35 @@ set "WINOPT_HISTORY_MODE="
 call :PS_CALL HISTORIQUE SHOW
 exit /b !errorlevel!
 
-:RECUPERATION_PROTECTIONS
-echo Restaure la capture des protections ou applique la base Windows mesuree.
-call :ASK_CONFIRM "%STYLE_BOLD%%COLOR_YELLOW%Restaurer les protections Windows ? [O/N] : %COLOR_RESET%"
-if !errorlevel! NEQ 0 goto :MENU_RECUPERATION
-call :RESTAURER_PROTECTIONS_SECURITE
-call :RESTORE_DEFENDER_PERF_SECTION
-call :FINISH_ACTION "Mode Defaut Windows"
-goto :MENU_RECUPERATION
-
 :RECUPERATION_HOSTS
-echo Cette action retire aussi une exclusion personnelle du fichier hosts.
-call :ASK_CONFIRM "%STYLE_BOLD%%COLOR_YELLOW%Retirer cette exclusion et laisser Defender analyser le fichier hosts ? [O/N] : %COLOR_RESET%"
+echo.
+echo   %COLOR_YELLOW%Si vous avez ajout%EA% cette exception vous-m%EX%me, elle dispara%IX%t aussi.%COLOR_RESET%
+call :ASK_CONFIRM "Retirer l'exception ? [O/N] : "
 if !errorlevel! NEQ 0 goto :MENU_RECUPERATION
-powershell -NoProfile -Command "$ErrorActionPreference='Stop';try{$h=Join-Path $env:SystemRoot 'System32\drivers\etc\hosts';if((Get-MpPreference).ExclusionPath -contains $h){Remove-MpPreference -ExclusionPath $h;if((Get-MpPreference).ExclusionPath -contains $h){exit 1}};exit 0}catch{exit 1}" >nul 2>&1
-if !errorlevel! EQU 0 (
-    echo %COLOR_GREEN%[OK]%COLOR_RESET% Aucune exclusion Defender pour ce chemin exact.
-) else (
-    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% Retrait de l'exclusion non confirme.
-)
-pause
+call :OUTIL_DEBUT "R%EM%PARER D'ANCIENS R%EM%GLAGES" "Fichier hosts de nouveau analys%EA% par Defender"
+powershell -NoProfile -Command "$ErrorActionPreference='Stop';try{$h=Join-Path $env:SystemRoot 'System32\drivers\etc\hosts';if((Get-MpPreference).ExclusionPath -contains $h){Remove-MpPreference -ExclusionPath $h;if((Get-MpPreference).ExclusionPath -contains $h){exit 1}};exit 0}catch{exit 1}" >nul 2>&1 >"!AIO_LOG!" 2>&1
+call :OUTIL_FIN !errorlevel! "Plus aucune exception pour ce fichier." "Windows a refus%EA% une partie du changement."
 goto :MENU_RECUPERATION
 
 :RECUPERATION_HOSTS_BLOCK
-echo Cette action retire uniquement le bloc delimite par # Telemetry Block Start/End.
-echo Vos autres entrees du fichier hosts sont conservees.
-call :ASK_CONFIRM "%STYLE_BOLD%%COLOR_YELLOW%Retirer le bloc de telemetrie du fichier hosts ? [O/N] : %COLOR_RESET%"
-if !errorlevel! NEQ 0 goto :MENU_RECUPERATION
+call :OUTIL_DEBUT "R%EM%PARER D'ANCIENS R%EM%GLAGES" "Blocage de la t%EA%l%EA%m%EA%trie retir%EA% du fichier hosts"
 set "HOSTS=%SystemRoot%\System32\drivers\etc\hosts"
 call :PS_CALL HOSTS_UNBLOCK
 set "HOSTS_RC=!errorlevel!"
 set "HOSTS="
-if "!HOSTS_RC!"=="0" (
-    ipconfig /flushdns >nul 2>&1
-    echo %COLOR_GREEN%[OK]%COLOR_RESET% Bloc de telemetrie retire du fichier hosts.
-) else if "!HOSTS_RC!"=="3" (
-    echo %COLOR_GREEN%[OK]%COLOR_RESET% Aucun bloc de telemetrie trouve dans le fichier hosts.
-) else if "!HOSTS_RC!"=="2" (
-    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% Backup hosts impossible : le fichier n'a pas ete modifie.
-) else (
-    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% Retrait du bloc de telemetrie non confirme.
-)
+if "!HOSTS_RC!"=="3" set "HOSTS_RC=0"
+if "!HOSTS_RC!"=="0" ipconfig /flushdns >nul 2>&1
+call :OUTIL_FIN !HOSTS_RC! "Vos autres lignes du fichier sont conserv%EA%es." "Windows a refus%EA%. Le fichier n'a pas chang%EA%."
 set "HOSTS_RC="
-pause
-goto :MENU_RECUPERATION
-
-:RECUPERATION_UAC
-call :ASK_CONFIRM "%STYLE_BOLD%%COLOR_YELLOW%Reactiver UAC ? [O/N] : %COLOR_RESET%"
-if !errorlevel! NEQ 0 goto :MENU_RECUPERATION
-call :ACTIVER_UAC_SECTION
-goto :MENU_RECUPERATION
-
-:RECUPERATION_DEFENDER
-call :ASK_CONFIRM "%STYLE_BOLD%%COLOR_YELLOW%Reactiver Defender et SmartScreen ? [O/N] : %COLOR_RESET%"
-if !errorlevel! NEQ 0 goto :MENU_RECUPERATION
-call :ACTIVER_DEFENDER_SECTION
 goto :MENU_RECUPERATION
 
 :RECUPERATION_LEGACY
-echo L'etat d'avant l'ancien script n'a pas ete capture pour ces reglages.
-echo Des refus Everyone personnalises sur store.db seraient aussi retires.
-call :ASK_CONFIRM "%STYLE_BOLD%%COLOR_YELLOW%Appliquer ces corrections ciblees ? [O/N] : %COLOR_RESET%"
-if !errorlevel! NEQ 0 goto :MENU_RECUPERATION
+call :OUTIL_DEBUT "R%EM%PARER D'ANCIENS R%EM%GLAGES" "Store, famille, synchronisation, licences"
+call :REPARER_LEGACY >"!AIO_LOG!" 2>&1
+call :OUTIL_FIN !errorlevel! "Tout ce qui existe sur ce PC est de nouveau actif." "Windows a refus%EA% une partie du changement."
+goto :MENU_RECUPERATION
+
+:REPARER_LEGACY
 set "LEGACY_ERRORS=0"
 powershell -NoProfile -Command "$ErrorActionPreference='Stop';try{$f=Join-Path $env:LOCALAPPDATA 'Packages\Microsoft.WindowsStore_8wekyb3d8bbwe\LocalState\store.db';if(Test-Path -LiteralPath $f){$a=Get-Acl -LiteralPath $f;$sid='S-1-1-0';foreach($r in @($a.Access)){if($r.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value-eq$sid-and$r.AccessControlType-eq'Deny'-and-not$r.IsInherited){[void]$a.RemoveAccessRuleSpecific($r)}};Set-Acl -LiteralPath $f -AclObject $a;$a=Get-Acl -LiteralPath $f;if(@($a.Access|Where-Object{$_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value-eq$sid-and$_.AccessControlType-eq'Deny'-and-not$_.IsInherited}).Count){exit 1}};exit 0}catch{Write-Host $_.Exception.Message;exit 1}"
 if !errorlevel! NEQ 0 set /a "LEGACY_ERRORS+=1"
@@ -920,40 +1121,34 @@ for %%U in (
 call :SET_TASK_ENABLED "!WINOPT_LEGACY_TASKS!" true
 if !errorlevel! NEQ 0 set /a "LEGACY_ERRORS+=1"
 set "WINOPT_LEGACY_TASKS="
-if "!LEGACY_ERRORS!"=="0" (
-    echo %COLOR_GREEN%[OK]%COLOR_RESET% Corrections verifiees pour les elements presents.
-) else (
-    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% Corrections incompletes : voir les refus et erreurs ci-dessus.
-)
-echo Les autres anciens reglages ne sont pas annules par cette action.
-pause
-goto :MENU_RECUPERATION
+exit /b !LEGACY_ERRORS!
 
 :MENU_VALORANT
-call :SCREEN_HEADER " PROFIL VALORANT - ACTION EXPLICITE"
-echo Compte Windows cible pour les configurations Valorant :
-whoami
-echo Si l'UAC a utilise un autre compte, ses fichiers sont cibles.
-echo Fermez le jeu. Tous les comptes Valorant de ce profil Windows sont concernes.
-echo %COLOR_YELLOW%[1]%COLOR_RESET% %COLOR_GREEN%Appliquer le profil fourni - plein ecran, qualite minimale, VSync/HDR OFF%COLOR_RESET%
-echo %COLOR_YELLOW%[2]%COLOR_RESET% %COLOR_RED%Restaurer les fichiers .winopt-backup - reglages ulterieurs remplaces%COLOR_RESET%
-call :SUBMENU_CHOICE "Gestion Windows" "Valorant [1=Appliquer / 2=Restaurer / M=Retour] : " 12M
-if !errorlevel! EQU 3 goto :MENU_GESTION_WINDOWS
+call :SCREEN_HEADER " GRAPHISMES DE VALORANT"
+echo   %COLOR_WHITE%Fermez le jeu avant. Compte Windows modifi%EA% : !USERNAME!.%COLOR_RESET%
+echo.
+echo   %STYLE_TOUCHE%[A]%COLOR_RESET% %STYLE_BOLD%%COLOR_WHITE%Viser le maximum d'images par seconde%COLOR_RESET%
+echo       %STYLE_GRIS%Qualit%EA% minimale, plein %EA%cran, sans VSync ni HDR.%COLOR_RESET%
+echo.
+echo   %STYLE_TOUCHE%[B]%COLOR_RESET% %STYLE_BOLD%%COLOR_WHITE%Remettre mes anciens graphismes%COLOR_RESET%
+echo       %STYLE_GRIS%Ceux d'avant la premi%EG%re application du profil.%COLOR_RESET%
+call :SUBMENU_CHOICE "Valorant [A/B/M] : " ABM
+if !errorlevel! EQU 3 goto :MENU_REGLAGES
 if !errorlevel! EQU 2 goto :RESTAURER_VALORANT
-if !errorlevel! NEQ 1 goto :MENU_GESTION_WINDOWS
+if !errorlevel! NEQ 1 goto :MENU_REGLAGES
+call :OUTIL_DEBUT "GRAPHISMES DE VALORANT" "Profil pour le maximum d'images par seconde"
 if exist "%LOCALAPPDATA%\VALORANT\Saved\Config\" (
-    call :APPLIQUER_VALORANT
+    call :APPLIQUER_VALORANT >"!AIO_LOG!" 2>&1
+    call :OUTIL_FIN !errorlevel! "Vos anciens graphismes sont sauvegard%EA%s." "Fermez Valorant, puis r%EA%essayez."
 ) else (
-    echo %COLOR_CYAN%[IGNORE]%COLOR_RESET% %COLOR_WHITE%Valorant n'a pas encore ete lance avec ce compte Windows.%COLOR_RESET%
+    call :OUTIL_FIN 1 "" "Valorant n'a pas encore %EA%t%EA% lanc%EA% avec ce compte Windows."
 )
-pause
 goto :MENU_VALORANT
 
 :RESTAURER_VALORANT
-call :ASK_CONFIRM "%STYLE_BOLD%%COLOR_YELLOW%Remplacer les configurations par leur sauvegarde initiale ? [O/N] : %COLOR_RESET%"
-if !errorlevel! NEQ 0 goto :MENU_VALORANT
-powershell -NoProfile -Command "$ErrorActionPreference='Stop';try{if(Get-Process -Name 'VALORANT','VALORANT-Win64-Shipping' -EA SilentlyContinue){throw 'Fermez Valorant avant restauration'};$d=Join-Path $env:LOCALAPPDATA 'VALORANT\Saved\Config';$fs=@(Get-ChildItem -LiteralPath $d -Filter 'GameUserSettings.ini.winopt-backup' -Recurse -File -EA SilentlyContinue);if(-not$fs.Count){throw 'Aucune sauvegarde Valorant'};foreach($f in $fs){$t=$f.FullName.Substring(0,$f.FullName.Length-14);Copy-Item -LiteralPath $f.FullName -Destination $t -Force;if((Get-FileHash -LiteralPath $t).Hash-ne(Get-FileHash -LiteralPath $f.FullName).Hash){throw 'Verification de restauration echouee'}};Write-Host ('[OK] Configurations restaurees : '+$fs.Count);exit 0}catch{Write-Host ('[ERREUR] '+$_.Exception.Message);exit 1}"
-pause
+call :OUTIL_DEBUT "GRAPHISMES DE VALORANT" "Anciens graphismes remis"
+powershell -NoProfile -Command "$ErrorActionPreference='Stop';try{if(Get-Process -Name 'VALORANT','VALORANT-Win64-Shipping' -EA SilentlyContinue){throw 'Fermez Valorant avant restauration'};$d=Join-Path $env:LOCALAPPDATA 'VALORANT\Saved\Config';$fs=@(Get-ChildItem -LiteralPath $d -Filter 'GameUserSettings.ini.winopt-backup' -Recurse -File -EA SilentlyContinue);if(-not$fs.Count){throw 'Aucune sauvegarde Valorant'};foreach($f in $fs){$t=$f.FullName.Substring(0,$f.FullName.Length-14);Copy-Item -LiteralPath $f.FullName -Destination $t -Force;if((Get-FileHash -LiteralPath $t).Hash-ne(Get-FileHash -LiteralPath $f.FullName).Hash){throw 'Verification de restauration echouee'}};Write-Host ('[OK] Configurations restaurees : '+$fs.Count);exit 0}catch{Write-Host ('[ERREUR] '+$_.Exception.Message);exit 1}" >"!AIO_LOG!" 2>&1
+call :OUTIL_FIN !errorlevel! "" "Fermez Valorant. Si rien n'a %EA%t%EA% chang%EA% avant, il n'y a rien %AG% remettre."
 goto :MENU_VALORANT
 
 :SAFE_SETTINGS
@@ -963,256 +1158,116 @@ set "WINOPT_SAFE_SOURCE=%~f0"
 powershell -NoProfile -Command "$ErrorActionPreference='Stop';try{$c=@(foreach($line in [IO.File]::ReadAllLines($env:WINOPT_SAFE_SOURCE)){if($line.StartsWith('::SAFEPS ')){$line.Substring(9)}});if($c.Count-lt 50){throw 'Helper incomplet'};& ([scriptblock]::Create($c-join[Environment]::NewLine))}catch{Write-Host ('[ERREUR] '+$_.Exception.Message);exit 1}"
 endlocal & exit /b %errorlevel%
 
-:TOUT_OPTIMISER_QUESTIONS
-call :SCREEN_HEADER " OPTIONS WINDOWS"
-echo   Ouvrez uniquement les options a changer. Rien ne sera applique ici.
+:AIO_PRET
+if not defined AIO_EXTRAS set "AIO_EXTRAS=C"
+if not defined AIO_ALLURE set "AIO_ALLURE=A"
+if not defined AIO_VALORANT set "AIO_VALORANT=A"
+if not defined AIO_SECURITE set "AIO_SECURITE=A"
+if not defined AIO_NVME set "AIO_NVME=A"
+if "!PROFIL_USAGE!!PROFIL_POWER!"=="11" set "AIO_SECURITE=A"
+call :INIT_PROFILS
+call :NOMMER_PROFIL
+set "AIO_EDITION=1"
+call :SCREEN_HEADER " TOUT OPTIMISER  /  AVANT DE LANCER"
+echo   %COLOR_BLUE%VOS CHOIX%COLOR_RESET%   %STYLE_GRIS%Une lettre pour changer la ligne.%COLOR_RESET%
 echo.
-echo   [1] Protections Windows             [2] Defender et SmartScreen
-echo   [3] Animations                      [4] Copilot, Widgets et Recall
-echo   [5] IA dans Edge et Chrome          [6] Confirmations administrateur
+call :AIO_CHOIX_LISTE 1
 echo.
-echo   [R] Conserver toutes les options actuelles
-echo   [M] Revenir au resume
+echo   %COLOR_BLUE%LE SCRIPT S'OCCUPE DU RESTE%COLOR_RESET%
+echo   1. Point de restauration, puis nettoyage des fichiers temporaires
+echo   2. Anciens r%EA%glages et restes d'autres versions remis %AG% niveau
+echo   3. Windows, m%EA%moire, disques, graphismes, Internet, souris, %EA%nergie
+echo   4. V%EA%rification et r%EA%capitulatif. Vos documents ne changent pas.
 echo.
-call :AZCHOICE 123456RM "%COLOR_YELLOW%Option Windows [1-6/R/M] : %COLOR_RESET%"
-if !errorlevel! EQU 1 goto :AIO_PROTECTIONS
-if !errorlevel! EQU 2 goto :AIO_DEFENDER
-if !errorlevel! EQU 3 goto :AIO_ANIMATIONS
-if !errorlevel! EQU 4 goto :AIO_IA
-if !errorlevel! EQU 5 goto :AIO_IA_NAV
-if !errorlevel! EQU 6 goto :AIO_UAC
-if !errorlevel! EQU 7 call :AIO_CHOIX_NEUTRES
-goto :TOUT_OPTIMISER_RECAPITULATIF
-
-:AIO_PROTECTIONS
-call :AIO_QUESTION_HEADER 1 "PROTECTIONS WINDOWS"
-if "!PROFIL_USAGE!"=="0" (
-    echo %COLOR_WHITE% Vous avez choisi JEU pour privilegier les jeux et la reactivite.%COLOR_RESET%
-    echo %COLOR_WHITE% Le script peut adapter les protections Windows a cet usage :%COLOR_RESET%
-    echo %COLOR_WHITE% il active VBS et HVCI, utiles aux anti-cheats modernes, et reduit%COLOR_RESET%
-    echo %COLOR_WHITE% les mitigations CPU et la protection des pilotes.%COLOR_RESET%
-    echo.
-    echo %COLOR_RED% [AVANCE]%COLOR_RESET% %COLOR_WHITE%Protection reduite ; compatibilite et gain non garantis.%COLOR_RESET%
-    echo %COLOR_YELLOW% [INFO]%COLOR_RESET% %COLOR_WHITE%Modifiable ensuite depuis Gerer les protections Windows.%COLOR_RESET%
-    echo.
-    echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
-    echo %COLOR_GREEN% [O] APPLIQUER%COLOR_RESET%        - Adapter les protections Windows aux jeux
-) else (
-    echo %COLOR_WHITE% Vous avez choisi QUOTIDIEN pour un usage quotidien et stable.%COLOR_RESET%
-    echo %COLOR_WHITE% Le script peut appliquer sa base de protections Windows,%COLOR_RESET%
-    echo %COLOR_WHITE% en conservant l'isolation memoire ^(HVCI^) et l'hyperviseur actuels,%COLOR_RESET%
-    echo %COLOR_WHITE% et en reactivant le blocage des pilotes vulnerables.%COLOR_RESET%
-    echo.
-    echo %COLOR_GREEN% [RECOMMANDE]%COLOR_RESET% %COLOR_WHITE%Adapte a un usage quotidien, stable et polyvalent.%COLOR_RESET%
-    echo %COLOR_YELLOW% [INFO]%COLOR_RESET% %COLOR_WHITE%Modifiable ensuite depuis Gerer les protections Windows.%COLOR_RESET%
-    echo.
-    echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
-    echo %COLOR_GREEN% [O] APPLIQUER%COLOR_RESET%        - Utiliser la base de protections Windows
-)
-if "!PROFIL_USAGE!"=="0" (
-    echo %COLOR_GREEN% [N] NE PAS MODIFIER%COLOR_RESET% - Garder les reglages actuels - conseille
-) else (
-    echo %COLOR_GREEN% [N] NE PAS MODIFIER%COLOR_RESET% - Garder les reglages actuels
-)
-echo %COLOR_YELLOW% [M] RETOUR%COLOR_RESET%          - Revenir aux options sans rien changer
-echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
-echo.
-call :COMMON_YES_NO "%STYLE_BOLD%%COLOR_YELLOW% Votre choix [O/N/M] : %COLOR_RESET%" APPLIQUER_SECURITE
-if !errorlevel! EQU 2 goto :TOUT_OPTIMISER_QUESTIONS
-goto :TOUT_OPTIMISER_RECAPITULATIF
-
-:AIO_DEFENDER
-call :AIO_QUESTION_HEADER 2 "WINDOWS DEFENDER"
-call :AIO_ETAT "HKLM\SOFTWARE\Policies\Microsoft\Windows Defender\Real-Time Protection" DisableRealtimeMonitoring 0x1 "les reglages qui coupent Defender sont en place. N les laisse."
-echo %COLOR_WHITE% Defender est l'antivirus integre de Windows.%COLOR_RESET%
-echo %COLOR_WHITE% Le desactiver coupe l'analyse en temps reel et SmartScreen.%COLOR_RESET%
-echo.
-echo %COLOR_RED% [ATTENTION]%COLOR_RESET% %COLOR_WHITE%Ne le desactivez que si un autre antivirus protege le PC.%COLOR_RESET%
-echo %COLOR_YELLOW% [INFO]%COLOR_RESET% %COLOR_WHITE%Vous pourrez reactiver Defender depuis Gestion Windows.%COLOR_RESET%
-echo %COLOR_WHITE% Avec [O], si Windows bloque l'arret, Performance max allege les analyses.%COLOR_RESET%
-echo.
-echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
-echo %COLOR_RED% [O] DESACTIVER%COLOR_RESET%        - Couper Defender et les protections associees
-echo %COLOR_GREEN% [N] NE PAS DESACTIVER%COLOR_RESET% - Laisser Defender tel quel %COLOR_GREEN%[RECOMMANDE]%COLOR_RESET%
-echo %COLOR_YELLOW% [M] RETOUR%COLOR_RESET%           - Revenir aux options sans rien changer
-echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
-echo.
-call :COMMON_YES_NO "%STYLE_BOLD%%COLOR_YELLOW% Votre choix [O/N/M] : %COLOR_RESET%" DESACTIVER_DEFENDER
-if !errorlevel! EQU 2 goto :TOUT_OPTIMISER_QUESTIONS
-goto :TOUT_OPTIMISER_RECAPITULATIF
-
-:AIO_ANIMATIONS
-call :AIO_QUESTION_HEADER 3 "ANIMATIONS WINDOWS"
-call :AIO_ETAT "HKCU\Control Panel\Desktop\WindowMetrics" MinAnimate "REG_SZ    0" "les animations sont coupees. N les laisse coupees."
-echo %COLOR_WHITE% Les animations rendent l'interface plus fluide visuellement.%COLOR_RESET%
-echo %COLOR_WHITE% Les retirer peut rendre un PC limite plus reactif.%COLOR_RESET%
-echo.
-echo %COLOR_YELLOW% [INFO]%COLOR_RESET% %COLOR_WHITE%Ce reglage est reversible depuis le menu Gestion Windows.%COLOR_RESET%
-echo.
-echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
-echo %COLOR_CYAN% [O] DESACTIVER%COLOR_RESET%      - Retirer les animations et la transparence
-echo %COLOR_GREEN% [N] NE PAS MODIFIER%COLOR_RESET% - Garder les effets visuels actuels
-echo %COLOR_YELLOW% [M] RETOUR%COLOR_RESET%         - Revenir aux options sans rien changer
-echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
-echo.
-call :COMMON_YES_NO "%STYLE_BOLD%%COLOR_YELLOW% Votre choix [O/N/M] : %COLOR_RESET%" DESACTIVER_ANIMATIONS
-if !errorlevel! EQU 2 goto :TOUT_OPTIMISER_QUESTIONS
-goto :TOUT_OPTIMISER_RECAPITULATIF
-
-:AIO_IA
-call :AIO_QUESTION_HEADER 4 "COPILOT, WIDGETS ET RECALL"
-call :AIO_ETAT "HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsCopilot" TurnOffWindowsCopilot 0x1 "Copilot est bloque. N le laisse bloque."
-echo %COLOR_WHITE% Cette option vise l'ancien Copilot, l'IA du Bloc-notes, les Widgets et Recall.%COLOR_RESET%
-echo %COLOR_WHITE% L'application Copilot moderne demande un retrait separe via Gestion Windows.%COLOR_RESET%
-echo %COLOR_WHITE% Elle utilise les reglages disponibles sur votre version de Windows.%COLOR_RESET%
-echo.
-echo %COLOR_RED% [AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Les instantanes deja enregistres seront SUPPRIMES du PC.%COLOR_RESET%
-echo %COLOR_WHITE%        C'est le comportement documente de Windows, pas un choix de ce script.%COLOR_RESET%
-echo %COLOR_YELLOW% [INFO]%COLOR_RESET% %COLOR_WHITE%Chaque fonction disponible sera reactivable dans Gestion Windows.%COLOR_RESET%
-echo.
-echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
-echo %COLOR_CYAN% [O] DESACTIVER%COLOR_RESET%      - Bloquer Copilot, Widgets et Recall
-echo %COLOR_GREEN% [N] NE PAS MODIFIER%COLOR_RESET% - Garder ces fonctions telles quelles
-echo %COLOR_YELLOW% [M] RETOUR%COLOR_RESET%         - Revenir aux options sans rien changer
-echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
-echo.
-call :COMMON_YES_NO "%STYLE_BOLD%%COLOR_YELLOW% Votre choix [O/N/M] : %COLOR_RESET%" DESACTIVER_IA
-if !errorlevel! EQU 2 goto :TOUT_OPTIMISER_QUESTIONS
-goto :TOUT_OPTIMISER_RECAPITULATIF
-
-:AIO_IA_NAV
-call :AIO_QUESTION_HEADER 5 "IA DES NAVIGATEURS"
-echo %COLOR_WHITE% Edge et Chrome : Gemini, mode IA, aide a l'ecriture, themes IA.%COLOR_RESET%
-echo %COLOR_WHITE% Leurs modeles IA locaux ne sont plus telecharges ; Chrome efface le sien.%COLOR_RESET%
-call :COMMON_YES_NO "%STYLE_BOLD%%COLOR_YELLOW% IA des navigateurs [O=Couper / N=Conserver / M=Retour] : %COLOR_RESET%" DESACTIVER_IA_NAV
-if !errorlevel! EQU 2 goto :TOUT_OPTIMISER_QUESTIONS
-goto :TOUT_OPTIMISER_RECAPITULATIF
-
-:AIO_UAC
-call :AIO_QUESTION_HEADER 6 "CONFIRMATIONS ADMINISTRATEUR - UAC"
-call :AIO_ETAT "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System" EnableLUA 0x0 "l'UAC est coupe. N le laisse coupe."
-echo %COLOR_WHITE% L'UAC demande votre accord avant une action administrateur.%COLOR_RESET%
-echo %COLOR_WHITE% Le desactiver permet aux applications d'agir sans cette demande.%COLOR_RESET%
-echo.
-echo %COLOR_RED% [ATTENTION]%COLOR_RESET% %COLOR_WHITE%Cela facilite aussi les actions non souhaitees.%COLOR_RESET%
-echo %COLOR_YELLOW% [INFO]%COLOR_RESET% %COLOR_WHITE%Vous pourrez reactiver l'UAC depuis Gestion Windows.%COLOR_RESET%
-echo %COLOR_YELLOW% [INFO]%COLOR_RESET% %COLOR_WHITE%Defender et SmartScreen ne seront pas modifies.%COLOR_RESET%
-echo.
-echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
-echo %COLOR_RED% [O] DESACTIVER%COLOR_RESET%        - Supprimer les confirmations apres redemarrage
-echo %COLOR_GREEN% [N] NE PAS DESACTIVER%COLOR_RESET% - Laisser l'UAC tel quel %COLOR_GREEN%[RECOMMANDE]%COLOR_RESET%
-echo %COLOR_YELLOW% [M] RETOUR%COLOR_RESET%           - Revenir aux options sans rien changer
-echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
-echo.
-call :COMMON_YES_NO "%STYLE_BOLD%%COLOR_YELLOW% Votre choix [O/N/M] : %COLOR_RESET%" DESACTIVER_UAC
-if !errorlevel! EQU 2 goto :TOUT_OPTIMISER_QUESTIONS
-goto :TOUT_OPTIMISER_RECAPITULATIF
-
-:TOUT_OPTIMISER_RECAPITULATIF
-call :SCREEN_HEADER " TOUT OPTIMISER"
-echo %STYLE_BOLD%%COLOR_GREEN%   !AIO_USAGE_NAME!   /   !AIO_POWER_NAME!%COLOR_RESET%
-if "!AIO_SAVED!"=="!PROFIL_USAGE!!PROFIL_POWER!" echo    Dernier profil enregistre pour ce compte.
-if "!PROFIL_POWER!"=="0" echo    Plus de consommation et de chaleur possibles.
-if "!IS_GAMING_ECO!"=="1" echo    Jeu : les reglages de latence peuvent reduire l'autonomie.
-if "!PROFIL_USAGE!"=="0" echo    Jeu : VRR et Auto HDR modifies. Gain de FPS non garanti.
-echo.
-echo    Nettoie les anciens reglages, puis optimise Windows et les pilotes.
-echo    Internet peut se couper quelques instants. Un redemarrage termine le travail.
-echo    Pour remettre les anciens reglages nettoyes : [V] puis [4].
+echo   %COLOR_YELLOW%Enregistrez votre travail.%COLOR_RESET% %STYLE_GRIS%Quelques minutes, Internet peut se couper.%COLOR_RESET%
 reg query "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\SessionInfo" >nul 2>&1
 if !errorlevel! NEQ 0 (
-    echo %COLOR_YELLOW% [ATTENTION]%COLOR_RESET% %COLOR_WHITE%Le compte !USERNAME! n'est pas celui de la session ouverte.%COLOR_RESET%
-    echo %COLOR_WHITE% Ses preferences changeront, pas celles de votre session.%COLOR_RESET%
+    echo.
+    echo   %COLOR_YELLOW%Attention : le script applique les pr%EA%f%EA%rences au compte !USERNAME!.%COLOR_RESET%
+    echo   %COLOR_YELLOW%Pour les votres, lancez le script depuis un compte administrateur.%COLOR_RESET%
 )
 echo.
-if "!APPLIQUER_SECURITE!!DESACTIVER_DEFENDER!!DESACTIVER_ANIMATIONS!!DESACTIVER_IA!!DESACTIVER_IA_NAV!!DESACTIVER_UAC!"=="000000" (
-    echo %COLOR_CYAN%   Protections, Defender, UAC, animations et IA : choix conserves.%COLOR_RESET%
-    goto :AIO_COMMANDES
-)
-if "!APPLIQUER_SECURITE!"=="1" (
-    if "!PROFIL_USAGE!"=="0" (
-        echo %COLOR_CYAN% [APPLIQUER]%COLOR_RESET% %COLOR_WHITE%Protections Windows adaptees aux jeux%COLOR_RESET%
-    ) else (
-        echo %COLOR_CYAN% [APPLIQUER]%COLOR_RESET% %COLOR_WHITE%Base de protections Windows%COLOR_RESET%
-    )
-) else (
-    echo %COLOR_GREEN% [INCHANGE]%COLOR_RESET% %COLOR_WHITE%Reglages de securite actuels%COLOR_RESET%
-)
-if "!DESACTIVER_DEFENDER!"=="1" (
-    echo %COLOR_RED% [DESACTIVER]%COLOR_RESET% %COLOR_WHITE%Windows Defender%COLOR_RESET%
-    if "!PROFIL_POWER!"=="0" echo    Si Windows bloque l'arret : analyses allegees.
-) else (
-    echo %COLOR_GREEN% [INCHANGE]%COLOR_RESET% %COLOR_WHITE%Windows Defender et SmartScreen%COLOR_RESET%
-)
-if "!DESACTIVER_ANIMATIONS!"=="1" (
-    echo %COLOR_YELLOW% [DESACTIVER]%COLOR_RESET% %COLOR_WHITE%Animations Windows%COLOR_RESET%
-) else (
-    echo %COLOR_GREEN% [INCHANGE]%COLOR_RESET% %COLOR_WHITE%Animations Windows%COLOR_RESET%
-)
-if "!DESACTIVER_IA!"=="1" (
-    echo %COLOR_CYAN% [DESACTIVER]%COLOR_RESET% %COLOR_WHITE%Copilot, Widgets et Recall%COLOR_RESET%
-) else (
-    echo %COLOR_GREEN% [INCHANGE]%COLOR_RESET% %COLOR_WHITE%Copilot, Widgets et Recall%COLOR_RESET%
-)
-if "!DESACTIVER_IA_NAV!"=="1" (
-    echo %COLOR_CYAN% [DESACTIVER]%COLOR_RESET% %COLOR_WHITE%IA d'Edge et de Chrome%COLOR_RESET%
-) else (
-    echo %COLOR_GREEN% [INCHANGE]%COLOR_RESET% %COLOR_WHITE%IA d'Edge et de Chrome%COLOR_RESET%
-)
-if "!DESACTIVER_UAC!"=="1" (
-    echo %COLOR_RED% [DESACTIVER]%COLOR_RESET% %COLOR_WHITE%Confirmations UAC%COLOR_RESET%
-) else (
-    echo %COLOR_GREEN% [INCHANGE]%COLOR_RESET% %COLOR_WHITE%Confirmations UAC%COLOR_RESET%
-)
-echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
+echo   %STYLE_TOUCHE%[O]%COLOR_RESET% %STYLE_BOLD%%COLOR_GREEN%Lancer l'optimisation%COLOR_RESET%     %STYLE_TOUCHE%[C]%COLOR_RESET% Tout revoir     %STYLE_TOUCHE%[M]%COLOR_RESET% Annuler
 echo.
-:AIO_COMMANDES
-echo.
-echo %COLOR_GREEN% [O] Lancer%COLOR_RESET%             [M] Annuler
-echo %COLOR_CYAN% [J] Jeu    [B] Quotidien    [E] Changer d'energie%COLOR_RESET%
-echo %COLOR_CYAN% [P] Personnaliser les options Windows%COLOR_RESET%
-echo    Changer de profil ou d'energie efface vos choix d'options.
-echo.
-call :AZCHOICE OPMJBE "%STYLE_BOLD%%COLOR_YELLOW% Votre choix [O/P/M/J/B/E] : %COLOR_RESET%"
-if !errorlevel! EQU 6 goto :AIO_ENERGIE
-if !errorlevel! EQU 5 goto :AIO_QUOTIDIEN
-if !errorlevel! EQU 4 goto :AIO_JEU
-if !errorlevel! EQU 3 goto :MENU_PRINCIPAL
-if !errorlevel! EQU 2 goto :TOUT_OPTIMISER_QUESTIONS
-if !errorlevel! NEQ 1 goto :MENU_PRINCIPAL
+call :AZCHOICE !AIO_TOUCHES! "Votre choix [une lettre] : "
+set "AIO_REP=!errorlevel!"
+set /a "AIO_REP-=1"
+for %%N in (!AIO_REP!) do set "AIO_REP=!AIO_TOUCHES:~%%N,1!"
+if "!AIO_REP!"=="U" goto :AIO_QUESTIONS
+if "!AIO_REP!"=="I" goto :AIO_EXTRAS_CHOIX
+if "!AIO_REP!"=="F" goto :AIO_APPARENCE
+if "!AIO_REP!"=="S" goto :AIO_SECURITE_CHOIX
+if "!AIO_REP!"=="V" goto :AIO_JEU
+if "!AIO_REP!"=="N" (
+    if "!AIO_NVME!"=="B" (set "AIO_NVME=A") else set "AIO_NVME=B"
+    goto :AIO_PRET
+)
+if "!AIO_REP!"=="C" (
+    set "AIO_EDITION="
+    goto :AIO_QUESTIONS
+)
+if not "!AIO_REP!"=="O" goto :AIO_ANNULER
+if "!AIO_EXTRAS!"=="A" if not defined HW_APPLIS goto :AIO_EXTRAS_CHOIX
+endlocal & set "PROFIL_USAGE=%PROFIL_USAGE%" & set "PROFIL_POWER=%PROFIL_POWER%" & set "AIO_EXTRAS=%AIO_EXTRAS%" & set "AIO_ALLURE=%AIO_ALLURE%" & set "AIO_VALORANT=%AIO_VALORANT%" & set "AIO_SECURITE=%AIO_SECURITE%" & set "AIO_NVME=%AIO_NVME%"
+call :INIT_PROFILS
 
-cls
-set "SKIP_PAUSE=1"
 set "AIO_MODE=1"
-echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Demarrage de Tout optimiser avec les choix du recapitulatif.%COLOR_RESET%
-echo %COLOR_WHITE%       Les options non selectionnees restent inchangees.%COLOR_RESET%
+set "DESACTIVER_ANIMATIONS=0"
+if "!AIO_ALLURE!"=="B" set "DESACTIVER_ANIMATIONS=1"
+set "DESACTIVER_IA=1"
+if "!AIO_EXTRAS!"=="C" set "DESACTIVER_IA=0"
+set "AIO_ETAPE=0"
+set "AIO_ALERTES=0"
+set "AIO_DIR=!WINOPT_PS_DIR!"
+if not defined AIO_DIR set "AIO_DIR=%TEMP%"
+set "AIO_DIR=!AIO_DIR!\aio_%RANDOM%%RANDOM%"
+mkdir "!AIO_DIR!" >nul 2>&1
+call :SCREEN_HEADER " TOUT OPTIMISER  /  TRAVAIL EN COURS"
+echo   %COLOR_WHITE%Vous n'avez rien %AG% faire. Laissez cette fen%EX%tre ouverte.%COLOR_RESET%
 echo.
+call :AIO_DEBUT "Point de restauration"
+set "AIO_POINT_ASYNC=0"
+call :PS_ASYNC POINT AIO_POINT
+if !errorlevel! EQU 0 set "AIO_POINT_ASYNC=1"
+call :PS_CALL CLEAN_LIGHT
+set "AIO_CLEAN_RC=!errorlevel!"
+set "AIO_LIBERE=0"
+if "!AIO_CLEAN_RC!"=="0" set /p AIO_LIBERE=<"!WINOPT_PS_DIR!\out.txt"
+if "!AIO_POINT_ASYNC!"=="1" (call :PS_AWAIT POINT AIO_POINT) else (call :PS_CALL AIO_POINT)
+set "AIO_POINT_RC=!errorlevel!"
+if "!AIO_POINT_RC!"=="3" (
+    set "AIO_TITRE=Point de restauration conserv%EA%, moins de 24 h"
+    set "AIO_POINT_RC=0"
+)
+call :AIO_FIN !AIO_POINT_RC! "Windows n'a pas cr%EA%%EA% de point de restauration."
+call :AIO_DEBUT "Fichiers temporaires"
+call :AIO_FIN !AIO_CLEAN_RC! "Des fichiers temporaires n'ont pas pu %EX%tre effac%EA%s."
+
 set "AIO_POWER_PRESELECTED=0"
 call :SELECT_TARGET_POWER_SCHEME !PROFIL_POWER!
 if !errorlevel! NEQ 0 (
-    echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Plan d'alimentation cible non active. Aucune optimisation appliquee.%COLOR_RESET%
-    set "SKIP_PAUSE=0"
+    echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Mode d'%EA%nergie refuse. Arr%EX%t apr%EG%s le nettoyage temporaire.%COLOR_RESET%
+    rd /s /q "!AIO_DIR!" >nul 2>&1
     set "AIO_MODE=0"
     set "AIO_POWER_PRESELECTED="
-    pause
+    call :ATTENDRE
     goto :MENU_PRINCIPAL
 )
 set "AIO_POWER_PRESELECTED=1"
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Nettoyage automatique des anciens reglages avant optimisation...%COLOR_RESET%
-call :SUIVI_PROFIL pre
+call :INIT_PROFILS
+
+call :AIO_DEBUT "Restes des anciennes versions"
+call :SUIVI_PROFIL pre >"!AIO_LOG!" 2>&1
 set "AIO_PRECLEAN_RC=!errorlevel!"
-if !AIO_PRECLEAN_RC! GEQ 100 (
-    set /a "AIO_PRECLEAN_OK=(!AIO_PRECLEAN_RC!-100)%%1000"
-    if !AIO_PRECLEAN_OK! GTR 0 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Anciens reglages nettoyes avant optimisation : !AIO_PRECLEAN_OK!.%COLOR_RESET%
-    set "AIO_PRECLEAN_OK="
-)
+set "AIO_PRECLEAN_KO=0"
+if !AIO_PRECLEAN_RC! LSS 100 set "AIO_PRECLEAN_KO=1"
+if !AIO_PRECLEAN_RC! GEQ 1000000 set "AIO_PRECLEAN_KO=1"
+call :AIO_FIN !AIO_PRECLEAN_KO! "Certains anciens r%EA%glages restent : menu [V] pour les revoir."
+
 set "AIO_TRIM_IN_PSHOST="
 set "AIO_HOSTS_ASYNC=0"
 set "AIO_BG_JOBS=0"
 if defined WINOPT_PS_PIPE (
-    call :INIT_PROFILS
-    set "RAM_GB=0"
-    for /f "delims=0123456789" %%X in ("x!HW_RAM!") do if "%%X"=="x" if defined HW_RAM set "RAM_GB=!HW_RAM!"
     set "HOSTS=%SystemRoot%\System32\drivers\etc\hosts"
     call :PS_ASYNC HOSTS_BLOCK AIO_HOSTS
     if !errorlevel! EQU 0 set "AIO_HOSTS_ASYNC=1"
@@ -1228,10 +1283,10 @@ if defined WINOPT_PS_PIPE (
     call :PS_ASYNC RESV RESV_STORAGE
     set "AIO_BG_JOBS=1"
 )
-call :START_AIO_RUNTIMES
+call :AIO_DEBUT "Windows : vitesse, publicit%EA%s, services"
+call :START_AIO_RUNTIMES >"!AIO_LOG!.composants" 2>&1
 set "AIO_TCP_ASYNC="
 if "!AIO_BG_JOBS!!AIO_RUNTIME_FALLBACK_RC!"=="10" (
-    call :INIT_PROFILS
     call :PS_ASYNC TCP NETSH_TCP
     if !errorlevel! EQU 0 set "AIO_TCP_ASYNC=1"
 )
@@ -1240,110 +1295,187 @@ if "!AIO_BG_JOBS!!DESACTIVER_IA!"=="11" (
     call :PS_ASYNC RECALL RECALL_OFF
     if !errorlevel! EQU 0 set "AIO_RECALL_ASYNC=1"
 )
-call :OPTIMISATIONS_SYSTEME
-set "AIO_SYSTEM_RC=!errorlevel!"
-call :OPTIMISATIONS_MEMOIRE
-set "AIO_MEM_RC=!errorlevel!"
-call :OPTIMISATIONS_DISQUES
-call :OPTIMISATIONS_GPU
-set "AIO_GPU_RC=!errorlevel!"
-call :WAIT_AIO_RUNTIMES
-set "AIO_RUNTIME_RC=!errorlevel!"
-call :OPTIMISATIONS_RESEAU
+call :OPTIMISATIONS_SYSTEME >"!AIO_LOG!" 2>&1
+call :AIO_FIN !errorlevel! "Quelques r%EA%glages de Windows ont %EA%t%EA% refus%EA%s."
+call :AIO_DEBUT "M%EA%moire"
+call :OPTIMISATIONS_MEMOIRE >"!AIO_LOG!" 2>&1
+call :AIO_FIN !errorlevel! "Quelques r%EA%glages de la m%EA%moire ont %EA%t%EA% refus%EA%s."
+call :AIO_DEBUT "Disques"
+call :OPTIMISATIONS_DISQUES >"!AIO_LOG!" 2>&1
+call :AIO_FIN !errorlevel! "Quelques r%EA%glages des disques ont %EA%t%EA% refus%EA%s."
+call :AIO_DEBUT "Carte graphique"
+call :OPTIMISATIONS_GPU >"!AIO_LOG!" 2>&1
+call :AIO_FIN !errorlevel! "Quelques r%EA%glages de la carte graphique ont %EA%t%EA% refus%EA%s."
+call :AIO_DEBUT "Composants pour les jeux et logiciels"
+call :WAIT_AIO_RUNTIMES >"!AIO_LOG!" 2>&1
+call :AIO_FIN !errorlevel! "Visual C++ ou DirectX n'a pas pu %EX%tre install%EA% : v%EA%rifiez Internet."
+call :AIO_DEBUT "Internet"
+call :OPTIMISATIONS_RESEAU >"!AIO_LOG!" 2>&1
 set "AIO_NETWORK_RC=!errorlevel!"
-call :OPTIMISATIONS_PERIPHERIQUES
-set "AIO_PERIPH_RC=!errorlevel!"
+call :AIO_FIN !AIO_NETWORK_RC! "Carte r%EA%seau : reconnectez le Wi-Fi ou red%EA%marrez si Internet manque."
+call :AIO_DEBUT "Clavier, souris et USB"
+call :OPTIMISATIONS_PERIPHERIQUES >"!AIO_LOG!" 2>&1
+call :AIO_FIN !errorlevel! "Quelques r%EA%glages du clavier ou de la souris ont %EA%t%EA% refus%EA%s."
+call :AIO_DEBUT "%EM%nergie"
 if "!PROFIL_POWER!"=="0" (
-    call :DESACTIVER_ECONOMIES_ENERGIE
+    call :DESACTIVER_ECONOMIES_ENERGIE >"!AIO_LOG!" 2>&1
     set "AIO_POWER_RC=!errorlevel!"
 ) else (
-    if "!AIO_BG_JOBS!!AIO_NIC_ASYNC!"=="11" (
-        call :PS_AWAIT NIC_CHAIN
-        if !errorlevel! NEQ 0 if defined WINOPT_PS_PIPE (set "AIO_NETWORK_RC=1") else (
-            call :SET_NIC_PROFILE !PROFIL_POWER! !PROFIL_USAGE!
-            if !errorlevel! NEQ 0 set "AIO_NETWORK_RC=1"
-            call :PS_CALL NIC_BINDINGS
-        )
-        set "AIO_NIC_ASYNC=0"
-    )
-    call :RESTAURER_ECONOMIES_ENERGIE
+    if "!AIO_BG_JOBS!!AIO_NIC_ASYNC!"=="11" call :AIO_ATTENDRE_CARTE
+    call :RESTAURER_ECONOMIES_ENERGIE >"!AIO_LOG!" 2>&1
     set "AIO_POWER_RC=!errorlevel!"
 )
-if "!APPLIQUER_SECURITE!"=="1" (
-    call :APPLIQUER_PROFIL_SECURITE
+call :AIO_FIN !AIO_POWER_RC! "Quelques r%EA%glages d'%EA%nergie ont %EA%t%EA% refus%EA%s."
+call :AIO_DEBUT "Vos pr%EA%f%EA%rences"
+call :AIO_PREFERENCES >"!AIO_LOG!" 2>&1
+call :AIO_FIN !errorlevel! "Certaines pr%EA%f%EA%rences n'ont pas %EA%t%EA% accept%EA%es par Windows."
+call :AIO_DEBUT "Protections de Windows"
+call :AIO_SECURITE_APPLIQUER >"!AIO_LOG!" 2>&1
+set "AIO_SECU_RC=!errorlevel!"
+if "!AIO_SECU_RC!"=="2" (
+    call :AIO_FIN 1 "Defender reste actif, Windows le prot%EG%ge. Menu [R] puis [D] pour finir."
+) else (
+    call :AIO_FIN !AIO_SECU_RC! "Certaines protections n'ont pas pu %EX%tre chang%EA%es."
 )
-set "AIO_DEFENDER_PERF_RC="
-if "!DESACTIVER_DEFENDER!"=="1" (
-    call :DESACTIVER_DEFENDER_SECTION
-    set "AIO_DEFENDER_RC=!errorlevel!"
-    if not "!AIO_DEFENDER_RC!"=="0" if "!PROFIL_POWER!"=="0" (
-        call :ALLEGER_DEFENDER_SECTION
-        set "AIO_DEFENDER_PERF_RC=!errorlevel!"
-    )
-)
-if "!DESACTIVER_ANIMATIONS!"=="1" (
-    call :DESACTIVER_ANIMATIONS_SECTION
-)
-set "AIO_IA_RC="
-if "!DESACTIVER_IA!"=="1" (
-  call :DESACTIVER_IA_SECTION
-  set "AIO_IA_RC=!errorlevel!"
-)
-set "AIO_IA_NAV_RC="
-if "!DESACTIVER_IA_NAV!"=="1" (
-  call :CORE_DESACTIVER_IA_NAVIGATEURS
-  set "AIO_IA_NAV_RC=!errorlevel!"
-)
-if "!DESACTIVER_UAC!"=="1" (
-  call :DESACTIVER_UAC_SECTION
-)
+set "AIO_SECU_RC="
+call :AIO_DEBUT "V%EA%rification finale"
 if "!AIO_BG_JOBS!"=="1" (
-    if "!AIO_NIC_ASYNC!"=="1" (
-        call :PS_AWAIT NIC_CHAIN
-        if !errorlevel! NEQ 0 if defined WINOPT_PS_PIPE (set "AIO_NETWORK_RC=1") else (
-            call :SET_NIC_PROFILE !PROFIL_POWER! !PROFIL_USAGE!
-            if !errorlevel! NEQ 0 set "AIO_NETWORK_RC=1"
-            call :PS_CALL NIC_BINDINGS
-        )
-    )
+    if "!AIO_NIC_ASYNC!"=="1" call :AIO_ATTENDRE_CARTE
     if "!AIO_HOSTS_ASYNC!"=="1" if defined WINOPT_PS_PIPE call :PS_AWAIT HOSTS_BLOCK
     call :PS_AWAIT RESV RESV_STORAGE
     if "!AIO_TRIM_IN_PSHOST!"=="1" (
         call :PS_AWAIT TRIM
         if !errorlevel! NEQ 0 if not defined WINOPT_PS_PIPE call :TRIM_SSD_VOLUMES
-        call :SHOW_TRIM_RESULT !errorlevel!
+        call :SHOW_TRIM_RESULT !errorlevel! >"!AIO_LOG!" 2>&1
     )
 )
-set "AIO_NIC_ASYNC="
-set "AIO_TCP_ASYNC="
-set "AIO_RECALL_ASYNC="
-set "AIO_HOSTS_ASYNC="
-set "AIO_TRIM_IN_PSHOST="
+if "!PROFIL_USAGE!!PROFIL_POWER!"=="11" set "AIO_NVME=N"
+if not defined HW_NVME set "AIO_NVME=N"
+set "AIO_PREFS=!AIO_EXTRAS!!AIO_ALLURE!!AIO_VALORANT!!AIO_SECURITE!!AIO_NVME!"
+call :SUIVI_PROFIL save
+set "AIO_NB=!errorlevel!"
+if !AIO_NB! GEQ 1000 (set "AIO_SAVE_RC=0") else (set "AIO_SAVE_RC=1")
+if "!AIO_SAVE_RC!"=="0" (
+    set "AIO_SAVED=!PROFIL_USAGE!!PROFIL_POWER!"
+    set "AIO_DATE=aujourd'hui"
+    set /a "AIO_NB-=1000"
+) else set "AIO_NB="
+call :AIO_FIN !AIO_SAVE_RC! "Vos r%EA%ponses n'ont pas pu %EX%tre enregistr%EA%es."
+
 call :AFFICHER_RESUME_OPTIMISATION
+for %%V in (AIO_BG_JOBS AIO_POWER_PRESELECTED AIO_PRECLEAN_RC AIO_PRECLEAN_KO AIO_NETWORK_RC AIO_POWER_RC AIO_NIC_ASYNC AIO_TCP_ASYNC AIO_RECALL_ASYNC AIO_HOSTS_ASYNC AIO_TRIM_IN_PSHOST AIO_POINT_ASYNC AIO_POINT_RC AIO_CLEAN_RC AIO_LIBERE AIO_NB AIO_SAVE_RC AIO_DIR AIO_LOG AIO_TITRE AIO_ETAPE AIO_ALERTES DESACTIVER_IA DESACTIVER_ANIMATIONS) do set "%%V="
 set "AIO_MODE=0"
-set "AIO_BG_JOBS="
-set "SKIP_PAUSE=0"
-set "AIO_POWER_PRESELECTED="
-set "AIO_PRECLEAN_RC="
-set "AIO_USAGE_NAME="
-set "AIO_POWER_NAME="
-set "APPLIQUER_SECURITE="
-set "DESACTIVER_DEFENDER="
-set "DESACTIVER_ANIMATIONS="
-set "DESACTIVER_IA="
-set "DESACTIVER_IA_NAV="
-set "AIO_IA_NAV_RC="
-set "DESACTIVER_UAC="
-set "AIO_RUNTIME_RC="
-set "AIO_RUNTIME_LOG="
-set "AIO_IA_RC="
-set "AIO_SYSTEM_RC="
-set "AIO_MEM_RC="
-set "AIO_NETWORK_RC="
-set "AIO_POWER_RC="
-set "AIO_GPU_RC="
-set "AIO_PERIPH_RC="
 goto :MENU_PRINCIPAL
+
+:AIO_ATTENDRE_CARTE
+call :PS_AWAIT NIC_CHAIN
+if !errorlevel! EQU 0 (
+    set "AIO_NIC_ASYNC=0"
+    exit /b 0
+)
+if not defined WINOPT_PS_PIPE (
+    call :SET_NIC_PROFILE !PROFIL_POWER! !PROFIL_USAGE!
+    if !errorlevel! NEQ 0 set "AIO_NETWORK_RC=1"
+    call :PS_CALL NIC_BINDINGS
+) else (
+    set "AIO_NETWORK_RC=1"
+)
+set "AIO_NIC_ASYNC=0"
+if not "!AIO_NETWORK_RC!"=="0" call :AIO_ALERTE "Carte r%EA%seau : reconnectez le Wi-Fi ou red%EA%marrez si Internet manque."
+exit /b 0
+
+:AIO_SECURITE_APPLIQUER
+set "SECU_RC=0"
+if "!AIO_SECURITE!!AIO_SECU_AVANT!"=="AA" exit /b 0
+if "!AIO_SECURITE!"=="A" (
+    call :RESTAURER_PROTECTIONS_SECURITE || set "SECU_RC=1"
+    if "!AIO_SECU_AVANT!"=="C" (
+        call :ACTIVER_DEFENDER_SECTION || set "SECU_RC=1"
+    ) else (
+        call :RESTORE_DEFENDER_PERF_SECTION || set "SECU_RC=1"
+    )
+) else (
+    call :APPLIQUER_PROFIL_SECURITE || set "SECU_RC=1"
+    if "!AIO_SECURITE!!AIO_SECU_AVANT!"=="BC" call :ACTIVER_DEFENDER_SECTION || set "SECU_RC=1"
+    if "!AIO_SECURITE!"=="B" call :ALLEGER_DEFENDER_SECTION || set "SECU_RC=1"
+    if "!AIO_SECURITE!"=="C" (
+        call :DESACTIVER_DEFENDER_SECTION
+        if !errorlevel! NEQ 0 (
+            call :ALLEGER_DEFENDER_SECTION
+            set "SECU_RC=2"
+            set "AIO_SECURITE=B"
+        )
+    )
+)
+set "AIO_SECU_AVANT=!AIO_SECURITE!"
+exit /b !SECU_RC!
+
+:AIO_PREFERENCES
+set "AIO_PREF_ERREURS=0"
+call :LIRE_ETATS
+set "AIO_AVANT=!AIO_PREFS!"
+if not defined AIO_AVANT set "AIO_AVANT=CAAA"
+if "!AIO_AVANT:~0,1!"=="A" if not "!AIO_EXTRAS!"=="A" call :SAFE_SETTINGS restore
+set "WINOPT_SAFE_GROUPS=privacy"
+if "!AIO_EXTRAS!"=="A" set "WINOPT_SAFE_GROUPS=privacy background"
+call :SAFE_SETTINGS apply
+if !errorlevel! NEQ 0 set /a "AIO_PREF_ERREURS+=1"
+set "WINOPT_SAFE_GROUPS="
+if not "!AIO_EXTRAS!"=="C" (
+    set "WINOPT_PS_ARG1=!AIO_EXTRAS!"
+    call :PS_CALL RETIRER_APPLIS SHOW
+    if !errorlevel! NEQ 0 set /a "AIO_PREF_ERREURS+=1"
+    call :CORE_DESACTIVER_COPILOT
+    if !errorlevel! NEQ 0 set /a "AIO_PREF_ERREURS+=1"
+    call :CORE_DESACTIVER_RECALL
+    if !errorlevel! NEQ 0 set /a "AIO_PREF_ERREURS+=1"
+    call :CORE_DESACTIVER_IA_NAVIGATEURS
+    if !errorlevel! NEQ 0 set /a "AIO_PREF_ERREURS+=1"
+)
+if "!AIO_EXTRAS!"=="A" (
+    call :CORE_DESACTIVER_WIDGETS
+    if !errorlevel! NEQ 0 set /a "AIO_PREF_ERREURS+=1"
+)
+if "!AIO_AVANT:~0,1!"=="A" if not "!AIO_EXTRAS!"=="A" call :CORE_ACTIVER_WIDGETS
+if not "!AIO_AVANT:~0,1!"=="C" if "!AIO_EXTRAS!"=="C" (
+    call :CORE_ACTIVER_COPILOT
+    call :CORE_ACTIVER_IA_NAVIGATEURS
+)
+if "!AIO_ALLURE!"=="B" (
+    call :DESACTIVER_ANIMATIONS_SECTION
+    if !errorlevel! NEQ 0 set /a "AIO_PREF_ERREURS+=1"
+) else if not "!ETAT_ANIMATIONS:COUP%EM%=!"=="!ETAT_ANIMATIONS!" (
+    call :ACTIVER_ANIMATIONS_SECTION
+    if !errorlevel! NEQ 0 set /a "AIO_PREF_ERREURS+=1"
+)
+if "!PROFIL_USAGE!!HW_VALORANT!!AIO_VALORANT!"=="01B" (
+    call :APPLIQUER_VALORANT
+    if !errorlevel! NEQ 0 set /a "AIO_PREF_ERREURS+=1"
+)
+exit /b !AIO_PREF_ERREURS!
+
+:AIO_DEBUT
+set /a "AIO_ETAPE+=1"
+set "AIO_TITRE=%~1"
+set "AIO_LOG=!AIO_DIR!\!AIO_ETAPE!.txt"
+if defined ESC <nul set /p "=!ESC![2K!ESC![1G  !COLOR_CYAN![ .. ]!COLOR_RESET! !COLOR_WHITE!!AIO_TITRE!!COLOR_RESET!   !STYLE_GRIS!%EA%tape !AIO_ETAPE! sur 14!COLOR_RESET!"
+exit /b 0
+
+:AIO_FIN
+if defined ESC <nul set /p "=!ESC![2K!ESC![1G"
+if "%~1"=="0" (
+    echo   !COLOR_GREEN![ OK ]!COLOR_RESET! !COLOR_WHITE!!AIO_TITRE!!COLOR_RESET!
+    exit /b 0
+)
+echo   !COLOR_YELLOW![VOIR]!COLOR_RESET! !COLOR_WHITE!!AIO_TITRE!!COLOR_RESET!
+call :AIO_ALERTE "%~2"
+exit /b 0
+
+:AIO_ALERTE
+set /a "AIO_ALERTES+=1"
+set "AIO_ALERTE_!AIO_ALERTES!=  - %~1"
+exit /b 0
+
 
 :SELECT_TARGET_POWER_SCHEME
 if "%~1"=="1" (
@@ -1366,164 +1498,78 @@ if errorlevel 1 (
 set "AIO_TARGET_GUID="
 exit /b 0
 
-:AIO_CHOIX_NEUTRES
-set "APPLIQUER_SECURITE=0"
-set "DESACTIVER_DEFENDER=0"
-set "DESACTIVER_ANIMATIONS=0"
-set "DESACTIVER_IA=0"
-set "DESACTIVER_IA_NAV=0"
-set "DESACTIVER_UAC=0"
-set "AIO_USAGE_NAME=QUOTIDIEN"
-set "AIO_POWER_NAME=ECO"
-if "!PROFIL_USAGE!"=="0" set "AIO_USAGE_NAME=JEU"
-if "!PROFIL_POWER!"=="0" set "AIO_POWER_NAME=PERFORMANCE MAX"
-exit /b 0
-
-:AIO_ETAT
-reg query "%~1" /v %~2 2>nul | findstr /R /C:"%~3 *$" >nul
-if !errorlevel! NEQ 0 exit /b 0
-echo %COLOR_CYAN% [ETAT ACTUEL]%COLOR_RESET% %COLOR_WHITE%Sur ce PC, %~4%COLOR_RESET%
-echo %COLOR_WHITE% Pour revenir en arriere : Gestion Windows, au menu principal.%COLOR_RESET%
-echo.
-exit /b 0
-
-:AIO_QUESTION_HEADER
-cls
-echo %COLOR_CYAN%===============================================================================%COLOR_RESET%
-echo %STYLE_BOLD%%COLOR_WHITE% TOUT OPTIMISER - OPTION %~1 / 6%COLOR_RESET%
-echo %COLOR_CYAN%===============================================================================%COLOR_RESET%
-echo.
-echo %STYLE_BOLD%%COLOR_CYAN% %~2%COLOR_RESET%
-echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
-echo.
-exit /b 0
-
-:COMMON_YES_NO
-call :AZCHOICE ONM "%~1"
-set "COMMON_CHOICE=!errorlevel!"
-if "!COMMON_CHOICE!"=="3" (
-    set "COMMON_CHOICE="
-    cls
-    exit /b 2
-)
-if "!COMMON_CHOICE!"=="2" (
-    set "%~2=0"
-    set "COMMON_CHOICE="
-    exit /b 0
-)
-if "!COMMON_CHOICE!"=="1" (
-    set "%~2=1"
-    set "COMMON_CHOICE="
-    exit /b 0
-)
-set "COMMON_CHOICE="
-exit /b 2
-
 :MENU_PRINCIPAL
 set "AIO_MODE=0"
-set "SKIP_PAUSE=0"
-call :SCREEN_HEADER " WINDOWS OPTIMIZER"
-echo    !HW_OS!   /   !HW_RAM! Go de RAM
-if "!DETECTE_PORTABLE!"=="1" echo    PC portable - autonomie prise en compte
 if defined WINOPT_PS_PIPE if exist "!WINOPT_PS_DIR!\offline" set "HAS_INTERNET=0"
 if defined WINOPT_PS_PIPE if exist "!WINOPT_PS_DIR!\online" set "HAS_INTERNET=1"
-if "!HAS_INTERNET!"=="0" echo %COLOR_YELLOW%   Hors ligne : certains telechargements seront indisponibles.%COLOR_RESET%
-echo.
-echo %STYLE_BOLD%%COLOR_GREEN%   [O]  Tout optimiser%COLOR_RESET%
-echo         Voir le profil propose avant de lancer.
-echo.
-echo %COLOR_CYAN%   [V]  Verifier mon PC et annuler une correction%COLOR_RESET%
-echo %COLOR_CYAN%   [A]  Outils, restauration et reglages avances%COLOR_RESET%
-echo    [Q]  Quitter
-echo.
-echo    Une touche suffit, sans Entree. [R] Creer un point de restauration.
-echo.
-call :AZCHOICE 12345678ONRGWTQVA "%STYLE_BOLD%%COLOR_YELLOW%Choisissez une option [O, V, A, Q] : %COLOR_RESET%"
-
-if !errorlevel! EQU 17 goto :MENU_SECTIONS_AVANCEES
-if !errorlevel! EQU 16 goto :VERIFIER_PC
-if !errorlevel! EQU 15 goto :END_SCRIPT
-if !errorlevel! EQU 14 goto :OUTIL_CHRIS_TITUS
-if !errorlevel! EQU 13 goto :OUTIL_ACTIVATION
-if !errorlevel! EQU 12 goto :MENU_GESTION_WINDOWS
-if !errorlevel! EQU 11 goto :CREER_POINT_RESTAURATION
-if !errorlevel! EQU 10 goto :NETTOYAGE_AVANCE_WINDOWS
-if !errorlevel! EQU 9  goto :TOUT_OPTIMISER
-if !errorlevel! EQU 8  goto :TOGGLE_PROTECTIONS_NOYAU
-if !errorlevel! EQU 7  goto :TOGGLE_ECONOMIES_ENERGIE
-if !errorlevel! EQU 6  goto :DO_PERIPHERIQUES
-if !errorlevel! EQU 5  goto :DO_RESEAU
-if !errorlevel! EQU 4  goto :DO_GPU
-if !errorlevel! EQU 3  goto :DO_DISQUES
-if !errorlevel! EQU 2  goto :DO_MEMOIRE
-if !errorlevel! EQU 1  goto :DO_SYSTEME
-if !errorlevel! GEQ 250 (
-    goto :END_SCRIPT
+call :SCREEN_HEADER " WINDOWS OPTIMIZER"
+set "HW_TYPE=PC fixe"
+if "!DETECTE_PORTABLE!"=="1" set "HW_TYPE=PC portable"
+if not "!HW_RAM!"=="0" set "HW_TYPE=!HW_RAM! Go   !HW_TYPE!"
+echo   %STYLE_GRIS%Windows          %COLOR_RESET%%COLOR_WHITE%!HW_OS:~0,58!%COLOR_RESET%
+if defined HW_CPU echo   %STYLE_GRIS%Processeur       %COLOR_RESET%%COLOR_WHITE%!HW_CPU:~0,58!%COLOR_RESET%
+echo   %STYLE_GRIS%Carte graphique  %COLOR_RESET%%COLOR_WHITE%!HW_GPU:~0,58!%COLOR_RESET%
+echo   %STYLE_GRIS%M%EA%moire          %COLOR_RESET%%COLOR_WHITE%!HW_TYPE!%COLOR_RESET%
+if "!HAS_INTERNET!"=="0" (
+    echo   %STYLE_GRIS%Internet         %COLOR_RESET%%COLOR_YELLOW%Hors ligne. N%EA%cessaire pour les t%EA%l%EA%chargements.%COLOR_RESET%
+) else if "!HAS_INTERNET!"=="1" (
+    echo   %STYLE_GRIS%Internet         %COLOR_RESET%%COLOR_GREEN%Connect%EA%%COLOR_RESET%
 )
-goto :MENU_PRINCIPAL
-
-:MENU_SECTIONS_AVANCEES
-set "AIO_MODE=0"
-set "SKIP_PAUSE=0"
-call :SCREEN_HEADER " OUTILS ET REGLAGES AVANCES"
-echo    !HW_CPU!
-echo    !HW_GPU!
+if defined AIO_SAVED if defined AIO_DATE (
+    call :NOMMER_PROFIL
+    echo   %STYLE_GRIS%Optimis%EA%         %COLOR_RESET%%COLOR_GREEN%!AIO_DATE!%COLOR_RESET%%COLOR_WHITE%, !AIO_USAGE_NAME!%COLOR_RESET%
+)
 echo.
-echo %COLOR_CYAN% [R] Point de restauration     [N] Nettoyage des fichiers%COLOR_RESET%
-echo %COLOR_CYAN% [G] Gestion Windows, applications, preferences et recuperation%COLOR_RESET%
-echo    [W] Activation via MAS        [T] WinUtil
+echo   %STYLE_TOUCHE%[O]%COLOR_RESET% %STYLE_BOLD%%COLOR_GREEN%Tout optimiser%COLOR_RESET%
+if defined AIO_PREFS (
+    echo       %STYLE_GRIS%Vos choix sont enregistr%EA%s. Relisez-les, puis lancez.%COLOR_RESET%
+) else (
+    echo       %STYLE_GRIS%Quelques questions, puis le script fait tout.%COLOR_RESET%
+)
 echo.
-echo %STYLE_BOLD%%COLOR_BLUE%--- OPTIMISATIONS PAR SECTION ---%COLOR_RESET%
-echo %COLOR_YELLOW%[1]%COLOR_RESET% %COLOR_GREEN%Optimisations Systeme%COLOR_RESET%    %COLOR_YELLOW%[2]%COLOR_RESET% %COLOR_GREEN%Optimisations Memoire%COLOR_RESET%
-echo %COLOR_YELLOW%[3]%COLOR_RESET% %COLOR_GREEN%Optimisations Disques%COLOR_RESET%    %COLOR_YELLOW%[4]%COLOR_RESET% %COLOR_GREEN%Optimisations GPU%COLOR_RESET%
-echo %COLOR_YELLOW%[5]%COLOR_RESET% %COLOR_GREEN%Optimisations Reseau%COLOR_RESET%     %COLOR_YELLOW%[6]%COLOR_RESET% %COLOR_GREEN%Optimisations Clavier/Souris%COLOR_RESET%
+echo   %STYLE_TOUCHE%[V]%COLOR_RESET% %STYLE_BOLD%%COLOR_WHITE%V%EA%rifier ou revenir en arri%EG%re%COLOR_RESET%
+echo       %STYLE_GRIS%Corrige ce qui a chang%EA%, ou remet Windows %AG% une date pass%EA%e.%COLOR_RESET%
 echo.
-echo %STYLE_BOLD%%COLOR_BLUE%--- ENERGIE ET PROTECTIONS ---%COLOR_RESET%
-echo %COLOR_YELLOW%[7]%COLOR_RESET% %COLOR_RED%Gerer les economies d'energie%COLOR_RESET%   %COLOR_YELLOW%[8]%COLOR_RESET% %COLOR_RED%Gerer les protections Windows%COLOR_RESET%
-call :SUBMENU_CHOICE "principal" "Sections manuelles [1-8, M] ou outil [R/N/G/W/T] : " 12345678MRNGWT
-if !errorlevel! EQU 14 goto :OUTIL_CHRIS_TITUS
-if !errorlevel! EQU 13 goto :OUTIL_ACTIVATION
-if !errorlevel! EQU 12 goto :MENU_GESTION_WINDOWS
-if !errorlevel! EQU 11 goto :NETTOYAGE_AVANCE_WINDOWS
-if !errorlevel! EQU 10 goto :CREER_POINT_RESTAURATION
-if !errorlevel! EQU 9 goto :MENU_PRINCIPAL
-if !errorlevel! EQU 8 goto :TOGGLE_PROTECTIONS_NOYAU
-if !errorlevel! EQU 7 goto :TOGGLE_ECONOMIES_ENERGIE
-if !errorlevel! EQU 6 goto :DO_PERIPHERIQUES
-if !errorlevel! EQU 5 goto :DO_RESEAU
-if !errorlevel! EQU 4 goto :DO_GPU
-if !errorlevel! EQU 3 goto :DO_DISQUES
-if !errorlevel! EQU 2 goto :DO_MEMOIRE
-if !errorlevel! EQU 1 goto :DO_SYSTEME
-if !errorlevel! GEQ 250 goto :END_SCRIPT
-goto :MENU_SECTIONS_AVANCEES
+echo   %STYLE_TOUCHE%[R]%COLOR_RESET% %STYLE_BOLD%%COLOR_WHITE%Remettre ou changer un r%EA%glage%COLOR_RESET%
+echo       %STYLE_GRIS%Defender, animations, Copilot, widgets, %EA%nergie, jeux...%COLOR_RESET%
+echo.
+echo   %STYLE_TOUCHE%[A]%COLOR_RESET% %STYLE_BOLD%%COLOR_WHITE%Autres outils%COLOR_RESET%
+echo       %STYLE_GRIS%Grand nettoyage, applis, OneDrive, Edge, activation.%COLOR_RESET%
+echo.
+echo   %STYLE_TOUCHE%[Q]%COLOR_RESET% Quitter
+echo.
+call :AZCHOICE OVRAQ "Menu [O/V/R/A/Q] : "
+if !errorlevel! EQU 5 goto :END_SCRIPT
+if !errorlevel! EQU 4 goto :MENU_OUTILS
+if !errorlevel! EQU 3 goto :MENU_REGLAGES
+if !errorlevel! EQU 2 goto :VERIFIER_PC
+if !errorlevel! EQU 1 goto :TOUT_OPTIMISER
+goto :END_SCRIPT
 
 :AZCHOICE
+<nul set /p "=!STYLE_BOLD!!COLOR_YELLOW!  "
 choice /c %~1 /n /m "%~2"
 if not errorlevel 1 exit 255
 if errorlevel 250 (
     echo.
-    echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Saisie clavier indisponible : arret du script.%COLOR_RESET%
+    echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Saisie clavier indisponible : arr%EX%t du script.%COLOR_RESET%
     exit 255
 )
-exit /b !errorlevel!
+set "AZ_RC=!errorlevel!"
+<nul set /p "=!COLOR_RESET!"
+exit /b !AZ_RC!
 
 :OPTIMISATIONS_SYSTEME
 set "SYSTEM_SECTION_ERROR=0"
-cls
 call :INIT_PROFILS
-echo %COLOR_CYAN%===============================================================================%COLOR_RESET%
-echo %STYLE_BOLD%%COLOR_WHITE% SECTION 1 : OPTIMISATIONS SYSTEME%COLOR_RESET%
-echo %COLOR_CYAN%===============================================================================%COLOR_RESET%
+call :SCREEN_HEADER " SECTION 1 : OPTIMISATIONS SYST%EN%ME"
+echo %COLOR_WHITE%  Ajuste la r%EA%activit%EA%, l'interface et la confidentialit%EA%,%COLOR_RESET%
+echo %COLOR_WHITE%  les services et le d%EA%marrage de Windows.%COLOR_RESET%
 echo.
-echo %COLOR_WHITE%  Ajuste la reactivite, l'interface et la confidentialite,%COLOR_RESET%
-echo %COLOR_WHITE%  les services et le demarrage de Windows.%COLOR_RESET%
-echo.
-echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
 if "!PROFIL_USAGE!"=="0" (
-    echo %COLOR_WHITE%  Profil actif : %STYLE_BOLD%JEU%COLOR_RESET%%COLOR_WHITE% : Reactivite maximale%COLOR_RESET%
+    echo %COLOR_WHITE%  Profil actif : %STYLE_BOLD%JEU%COLOR_RESET%%COLOR_WHITE% : R%EA%activit%EA% maximale%COLOR_RESET%
 ) else (
-    echo %COLOR_WHITE%  Profil actif : %STYLE_BOLD%QUOTIDIEN%COLOR_RESET%%COLOR_WHITE% : Usage quotidien, stabilite et confort%COLOR_RESET%
+    echo %COLOR_WHITE%  Profil actif : %STYLE_BOLD%QUOTIDIEN%COLOR_RESET%%COLOR_WHITE% : Usage quotidien, stabilit%EA% et confort%COLOR_RESET%
 )
 echo.
 
@@ -1533,7 +1579,7 @@ call :RESET_BCD_TIMER_OVERRIDES
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Horloges platform et synchronisation TSC rendues a Windows.%COLOR_RESET%
 
 REM  1.1 - Priorites CPU et planification
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Reglage de la reactivite du systeme...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%R%EA%glage de la r%EA%activit%EA% du syst%EG%me...%COLOR_RESET%
 call :REG_BLOCK RBLK_19 && goto :REG_DONE_RBLK_19
 REM WINOPT_REG_START RBLK_19
 if "!PROFIL_USAGE!"=="0" (
@@ -1547,10 +1593,10 @@ if "!PROFIL_USAGE!"=="0" (
 for %%E in (MsMpEng.exe MsMpEngCP.exe) do reg delete "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\%%E\PerfOptions" /v CpuPriorityClass /f >nul 2>&1
 REM WINOPT_REG_END RBLK_19
 :REG_DONE_RBLK_19
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Reglages de reactivite appliques%COLOR_RESET%
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%R%EA%glages de r%EA%activit%EA% appliqu%EA%s%COLOR_RESET%
 
 REM  1.2 - Profil Gaming MMCSS SystemProfile\Tasks\Games
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Configuration du profil de jeu et de la reactivite multimedia...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Configuration du profil de jeu et de la r%EA%activit%EA% multim%EA%dia...%COLOR_RESET%
 call :REG_BLOCK RBLK_20 && goto :REG_DONE_RBLK_20
 REM WINOPT_REG_START RBLK_20
 if "!PROFIL_USAGE!"=="0" (
@@ -1561,7 +1607,7 @@ if "!PROFIL_USAGE!"=="0" (
 reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games" /v "Priority" /t REG_DWORD /d 2 /f >nul 2>&1
 REM WINOPT_REG_END RBLK_20
 :REG_DONE_RBLK_20
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Profil de jeu et reactivite multimedia configures%COLOR_RESET%
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Profil de jeu et r%EA%activit%EA% multim%EA%dia configur%EA%s%COLOR_RESET%
 
 REM  1.3 - Interface Windows
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Optimisation de l'interface Windows...%COLOR_RESET%
@@ -1593,7 +1639,7 @@ REM WINOPT_REG_END RBLK_21
 :REG_DONE_RBLK_21
 
 REM  1.4 - Telemetrie et vie privee
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Desactivation de la telemetrie et des publicites...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%D%EA%sactivation de la t%EA%l%EA%m%EA%trie et des publicit%EA%s...%COLOR_RESET%
 call :REG_BLOCK RBLK_4 && goto :REG_DONE_RBLK_4
 REM WINOPT_REG_START RBLK_4
 reg add "HKCU\Software\Microsoft\InputPersonalization" /v "RestrictImplicitInkCollection" /t REG_DWORD /d 1 /f >nul 2>&1
@@ -1615,10 +1661,10 @@ reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer" /v DisableThum
 reg add "HKCU\Control Panel\Desktop" /v JPEGImportQuality /t REG_DWORD /d 100 /f >nul 2>&1
 REM WINOPT_REG_END RBLK_4
 :REG_DONE_RBLK_4
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Interface et confidentialite de base optimisees%COLOR_RESET%
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Interface et confidentialit%EA% de base optimis%EA%es%COLOR_RESET%
 
 REM  1.5 - Telemetrie systeme et vie privee approfondie
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Desactivation de la telemetrie et des traceurs...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%D%EA%sactivation de la t%EA%l%EA%m%EA%trie et des traceurs...%COLOR_RESET%
 call :REG_BLOCK RBLK_5 && goto :REG_DONE_RBLK_5
 REM WINOPT_REG_START RBLK_5
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\DataCollection" /v "AllowTelemetry" /t REG_DWORD /d 0 /f >nul 2>&1
@@ -1667,9 +1713,9 @@ reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\System" /v "PublishUserActivit
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\System" /v "UploadUserActivities" /t REG_DWORD /d 0 /f >nul 2>&1
 REM WINOPT_REG_END RBLK_6
 :REG_DONE_RBLK_6
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Reduction des diagnostics et suggestions demandee - selon l'edition%COLOR_RESET%
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%R%EA%duction des diagnostics et suggestions demand%EA%e - selon l'%EA%dition%COLOR_RESET%
 
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Desactivation des taches planifiees de telemetrie...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%D%EA%sactivation des t%AX%ches planifi%EA%es de t%EA%l%EA%m%EA%trie...%COLOR_RESET%
 set "WINOPT_TELEMETRY_TASKS="
 for %%T in (
     "Microsoft\Windows\Application Experience\Microsoft Compatibility Appraiser"
@@ -1689,9 +1735,9 @@ for %%T in (
 call :SET_TASK_ENABLED "!WINOPT_TELEMETRY_TASKS!" false
 if !errorlevel! NEQ 0 (
     set "SYSTEM_SECTION_ERROR=1"
-    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% Certaines taches de diagnostic n'ont pas pu etre desactivees.
+    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% Certaines t%AX%ches de diagnostic n'ont pas pu %EX%tre d%EA%sactiv%EA%es.
 ) else (
-    echo %COLOR_GREEN%[OK]%COLOR_RESET% Taches de diagnostic presentes confirmees desactivees.
+    echo %COLOR_GREEN%[OK]%COLOR_RESET% T%AX%ches de diagnostic pr%EA%sentes confirm%EA%es d%EA%sactiv%EA%es.
 )
 set "WINOPT_TELEMETRY_TASKS="
 
@@ -1706,7 +1752,7 @@ if "!IS_NORMAL_ECO_LAPTOP!"=="1" (
 reg add "HKLM\SYSTEM\CurrentControlSet\Control\WMI\Autologger\ReadyBoot" /v Start /t REG_DWORD /d 1 /f >nul 2>&1
 
 
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Preparation du blocage de la telemetrie...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Pr%EA%paration du blocage de la t%EA%l%EA%m%EA%trie...%COLOR_RESET%
 set "HOSTS=%SystemRoot%\System32\drivers\etc\hosts"
 if "!AIO_HOSTS_ASYNC!"=="1" if defined WINOPT_PS_PIPE (
     call :PS_CALL AWAIT_HOSTS
@@ -1718,19 +1764,19 @@ set "HOSTS_RC=!errorlevel!"
 :HOSTS_APPLIED
 if "!HOSTS_RC!"=="2" (
     echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Backup hosts impossible : le fichier ne sera pas modifie.%COLOR_RESET%
-    echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Fichier hosts non modifie. Les autres reglages continuent.%COLOR_RESET%
+    echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Fichier hosts non modifie. Les autres r%EA%glages continuent.%COLOR_RESET%
 ) else if "!HOSTS_RC!"=="0" (
-    echo %COLOR_GREEN%[OK]%COLOR_RESET% %COLOR_WHITE%Bloc de telemetrie ajoute au fichier hosts%COLOR_RESET%
+    echo %COLOR_GREEN%[OK]%COLOR_RESET% %COLOR_WHITE%Bloc de t%EA%l%EA%m%EA%trie ajout%EA% au fichier hosts%COLOR_RESET%
     if not "!AIO_MODE!"=="1" ipconfig /flushdns >nul 2>&1
-    echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Defender peut signaler le bloc de telemetrie du fichier hosts. Retrait : [G], [9], [7].%COLOR_RESET%
+    echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Defender peut signaler le bloc de t%EA%l%EA%m%EA%trie du fichier hosts. Retrait : [G], [9], [7].%COLOR_RESET%
 ) else (
-    echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Fichier hosts non modifie. Les autres reglages continuent.%COLOR_RESET%
+    echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Fichier hosts non modifie. Les autres r%EA%glages continuent.%COLOR_RESET%
 )
 set "HOSTS_RC="
 set "HOSTS="
 
 REM  1.6 - Services optimises
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Preparation du reglage des services Windows...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Pr%EA%paration du r%EA%glage des services Windows...%COLOR_RESET%
 set "SERVICE_CONFIG_SKIPPED=0"
 set "SERVICE_CONFIG_FAILED="
 set "WINOPT_SVC_2=WpnService;SysMain;WpnUserService"
@@ -1757,20 +1803,20 @@ set "WINOPT_SVC_4="
 set "WINOPT_SVC_RES="
 
 if not defined SERVICE_CONFIG_FAILED (
-  echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% Verification des services indisponible.
+  echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% V%EA%rification des services indisponible.
   set "SYSTEM_SECTION_ERROR=1"
 ) else if "!SERVICE_CONFIG_FAILED!"=="0" (
-  echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Reglages des services confirmes. Verifiez vos usages avant redemarrage.%COLOR_RESET%
+  echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%R%EA%glages des services confirmes. V%EA%rifiez vos usages avant red%EA%marrage.%COLOR_RESET%
 ) else (
   echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% Services non confirmes : !SERVICE_CONFIG_FAILED!.
   set "SYSTEM_SECTION_ERROR=1"
 )
-if !SERVICE_CONFIG_SKIPPED! GTR 0 echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Services absents ignores : !SERVICE_CONFIG_SKIPPED!. Aucune entree creee%COLOR_RESET%
+if !SERVICE_CONFIG_SKIPPED! GTR 0 echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Services absents ignor%EA%s : !SERVICE_CONFIG_SKIPPED!. Aucune entr%EA%e cr%EA%%EA%e%COLOR_RESET%
 set "SERVICE_CONFIG_SKIPPED="
 set "SERVICE_CONFIG_FAILED="
 
 REM  1.7 - Optimisations demarrage et systeme
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Optimisations systeme diverses...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Optimisations syst%EG%me diverses...%COLOR_RESET%
 call :REG_BLOCK RBLK_7 && goto :REG_DONE_RBLK_7
 REM WINOPT_REG_START RBLK_7
 reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Serialize" /v "StartupDelayInMSec" /t REG_DWORD /d 0 /f >nul 2>&1
@@ -1781,7 +1827,7 @@ reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\AppCompat" /v "AITEnable" /t R
 reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Configuration Manager" /v EnablePeriodicBackup /t REG_DWORD /d 1 /f >nul 2>&1
 REM WINOPT_REG_END RBLK_7
 :REG_DONE_RBLK_7
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Optimisations demarrage et stockage terminees%COLOR_RESET%
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Optimisations d%EA%marrage et stockage termin%EA%es%COLOR_RESET%
 
 REM  1.8 - Utilitaires et Bloatwares (Automatique)
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Ajout de l'option Devenir Proprietaire au menu contextuel...%COLOR_RESET%
@@ -1798,25 +1844,25 @@ if "!RUNAS_CAPTURE_RC!"=="0" (
     reg add "HKCR\Directory\shell\runas\command" /ve /t REG_SZ /d "cmd.exe /c takeown /f \"%%1\" /r /d y || takeown /f \"%%1\" /r /d o && icacls \"%%1\" /grant *S-1-5-32-544:F /t" /f >nul 2>&1 || set "RUNAS_APPLY_RC=1"
     reg add "HKCR\Directory\shell\runas" /v "IsolatedCommand" /t REG_SZ /d "cmd.exe /c takeown /f \"%%1\" /r /d y || takeown /f \"%%1\" /r /d o && icacls \"%%1\" /grant *S-1-5-32-544:F /t" /f >nul 2>&1 || set "RUNAS_APPLY_RC=1"
     if "!RUNAS_APPLY_RC!"=="0" (
-        echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Option Devenir Proprietaire ajoutee au menu contextuel.%COLOR_RESET%
+        echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Option Devenir Proprietaire ajout%EA%e au menu contextuel.%COLOR_RESET%
     ) else (
-        echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Verbe runas : ajout incomplet, capture conservee.%COLOR_RESET%
+        echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Verbe runas : ajout incomplet, capture conserv%EA%e.%COLOR_RESET%
     )
 ) else (
-    echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Verbe runas inchange : capture incomplete ou ancien etat inconnu.%COLOR_RESET%
+    echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Verbe runas inchang%EA% : capture incompl%EG%te ou ancien %EA%tat inconnu.%COLOR_RESET%
 )
 set "RUNAS_CAPTURE_RC="
 set "RUNAS_APPLY_RC="
 
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Preparation du reglage des installateurs tiers...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Pr%EA%paration du r%EA%glage des installateurs tiers...%COLOR_RESET%
 call :PS_CALL COINSTALLERS_CAPTURE
 reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Device Installer" /v DisableCoInstallers /t REG_DWORD /d 1 /f >nul 2>&1
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Co-installateurs tiers desactives.%COLOR_RESET%
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Co-installateurs tiers d%EA%sactiv%EA%s.%COLOR_RESET%
 
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Application des reglages de confidentialite complementaires...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Application des r%EA%glages de confidentialit%EA% compl%EA%mentaires...%COLOR_RESET%
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\DataCollection" /v AllowDeviceNameInTelemetry /t REG_DWORD /d 0 /f >nul 2>&1
 
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Application des reglages de confidentialite avances...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Application des r%EA%glages de confidentialit%EA% avances...%COLOR_RESET%
 call :REG_BLOCK RBLK_8 && goto :REG_DONE_RBLK_8
 REM WINOPT_REG_START RBLK_8
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\Handwriting" /v Enabled /t REG_DWORD /d 0 /f >nul 2>&1
@@ -1825,7 +1871,7 @@ reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\PerfTrack" /v Disabled /t REG_
 reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Diagnostics\PerfTrack" /v Enabled /t REG_DWORD /d 0 /f >nul 2>&1
 REM WINOPT_REG_END RBLK_8
 :REG_DONE_RBLK_8
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Reglages de confidentialite avances appliques%COLOR_RESET%
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%R%EA%glages de confidentialit%EA% avanc%EA%s appliqu%EA%s%COLOR_RESET%
 
 REM  1.9 - Navigateurs
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Optimisation navigateurs...%COLOR_RESET%
@@ -1843,45 +1889,45 @@ for %%B in ("Microsoft\Edge" "Google\Chrome") do (
 )
 call :SET_BROWSER_POLICIES setup
 if !errorlevel! EQU 0 (
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Optimisation des navigateurs demandee.%COLOR_RESET%
+    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Optimisation des navigateurs demand%EA%e.%COLOR_RESET%
 ) else (
-    echo %COLOR_YELLOW%[ATTENTION]%COLOR_RESET% %COLOR_WHITE%Strategies des navigateurs appliquees partiellement.%COLOR_RESET%
+    echo %COLOR_YELLOW%[ATTENTION]%COLOR_RESET% %COLOR_WHITE%Strat%EA%gies des navigateurs appliqu%EA%es partiellement.%COLOR_RESET%
 )
 
 REM  1.10 - Desactivation du stockage reserve
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Desactivation du stockage reserve Windows...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%D%EA%sactivation du stockage r%EA%serv%EA% Windows...%COLOR_RESET%
 reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\ReserveManager" /v PassedPolicy /t REG_DWORD /d 0 /f >nul 2>&1
 if "!AIO_BG_JOBS!"=="1" if defined WINOPT_PS_PIPE (
     rem RESV runs in parallel and is awaited before AIO summary
 ) else (
     call :PS_CALL RESV_STORAGE
 )
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Desactivation du stockage reserve demandee.%COLOR_RESET%
-echo %COLOR_WHITE%Windows appliquera ce reglage selon son etat.%COLOR_RESET%
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%D%EA%sactivation du stockage r%EA%serv%EA% demand%EA%e.%COLOR_RESET%
+echo %COLOR_WHITE%Windows appliquera ce r%EA%glage selon son %EA%tat.%COLOR_RESET%
 
 REM  1.11 - Desactivation P2P Windows Update (Delivery Optimization)
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Desactivation du P2P Windows Update...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%D%EA%sactivation du P2P Windows Update...%COLOR_RESET%
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization" /v DODownloadMode /t REG_DWORD /d 0 /f >nul 2>&1
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Mises a jour Windows telechargees depuis Microsoft uniquement%COLOR_RESET%
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Mises a jour Windows t%EA%l%EA%charg%EA%es depuis Microsoft uniquement%COLOR_RESET%
 
 REM  1.12 - Le Store reste accessible. Ancien refus NTFS retire du profil.
 
 REM  1.13 - Affichage du code erreur BSoD
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Activation de l'affichage des codes erreur BSoD...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Activation de l'affichage des cod%EA%s erreur BSoD...%COLOR_RESET%
 reg add "HKLM\SYSTEM\CurrentControlSet\Control\CrashControl" /v DisplayParameters /t REG_DWORD /d 1 /f >nul 2>&1
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Codes d'erreur BSoD visibles pour faciliter le diagnostic%COLOR_RESET%
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Cod%EA%s d'erreur BSoD visibles pour faciliter le diagnostic%COLOR_RESET%
 
 REM  1.14 - F1 et les inscriptions COM restent intacts.
 
 REM  1.15 - Optimisations audio (latence)
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Desactivation de l'attenuation audio Windows...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%D%EA%sactivation de l'att%EA%nuation audio Windows...%COLOR_RESET%
 reg add "HKCU\Software\Microsoft\Multimedia\Audio" /v UserDuckingPreference /t REG_DWORD /d 3 /f >nul 2>&1
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Attenuation audio desactivee, y compris pendant les appels%COLOR_RESET%
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Att%EA%nuation audio d%EA%sactiv%EA%e, y compris pendant les appels%COLOR_RESET%
 
 REM  1.16 - Desactivation Windows Platform Binary Table (WPBT)
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Desactivation de WPBT pour limiter les logiciels preinstalles...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%D%EA%sactivation de WPBT pour limiter les logiciels pr%EA%install%EA%s...%COLOR_RESET%
 reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager" /v DisableWpbtExecution /t REG_DWORD /d 1 /f >nul 2>&1
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%WPBT desactive%COLOR_RESET%
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%WPBT d%EA%sactive%COLOR_RESET%
 
 REM  1.17 - Intel Thread Director / Core Parking
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Configuration de la planification des coeurs du processeur...%COLOR_RESET%
@@ -1907,44 +1953,37 @@ if "!PROFIL_USAGE!"=="0" (
 )
 if not "!AIO_MODE!"=="1" powercfg /setactive SCHEME_CURRENT >nul 2>&1
 
-call :FINISH_ACTION "Reglages systeme"
 exit /b !SYSTEM_SECTION_ERROR!
 
 :OPTIMISATIONS_MEMOIRE
-cls
 call :INIT_PROFILS
-echo %COLOR_CYAN%===============================================================================%COLOR_RESET%
-echo %STYLE_BOLD%%COLOR_WHITE% SECTION 2 : OPTIMISATIONS MEMOIRE%COLOR_RESET%
-echo %COLOR_CYAN%===============================================================================%COLOR_RESET%
-echo.
-echo %COLOR_WHITE%  Configure la RAM, le fichier d'echange, Prefetch, FTH et la%COLOR_RESET%
-echo %COLOR_WHITE%  compression memoire selon la RAM detectee.%COLOR_RESET%
+call :SCREEN_HEADER " SECTION 2 : OPTIMISATIONS M%EM%MOIRE"
+echo %COLOR_WHITE%  Configure la RAM, le fichier d'%EA%change, Prefetch, FTH et la%COLOR_RESET%
+echo %COLOR_WHITE%  compression m%EA%moire selon la RAM d%EA%tect%EA%e.%COLOR_RESET%
 echo.
 if "!PROFIL_POWER!"=="0" (
-    echo %COLOR_WHITE%  Energie active : %STYLE_BOLD%Performance max%COLOR_RESET%
+    echo %COLOR_WHITE%  %EM%nergie active : %STYLE_BOLD%Performance max%COLOR_RESET%
 ) else (
-    echo %COLOR_WHITE%  Energie active : %STYLE_BOLD%ECO%COLOR_RESET%
+    echo %COLOR_WHITE%  %EM%nergie active : %STYLE_BOLD%%EM%CO%COLOR_RESET%
 )
-echo %COLOR_WHITE%  Compression memoire desactivee si la RAM depasse 8 Go.%COLOR_RESET%
-echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
+echo %COLOR_WHITE%  Compression m%EA%moire d%EA%sactiv%EA%e si la RAM d%EA%passe 8 Go.%COLOR_RESET%
 echo.
 
 REM  2.1 - Memory Management
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Optimisation de la gestion memoire...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Optimisation de la gestion m%EA%moire...%COLOR_RESET%
 reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management" /v "ClearPageFileAtShutdown" /t REG_DWORD /d 0 /f >nul 2>&1
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Gestion memoire optimisee%COLOR_RESET%
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Gestion m%EA%moire optimis%EA%e%COLOR_RESET%
 
 REM  2.2 - Prefetch/SysMain
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Configuration de Prefetch et SuperFetch...%COLOR_RESET%
 reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\PrefetchParameters" /v EnableSuperfetch /t REG_DWORD /d 3 /f >nul 2>&1
 reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\PrefetchParameters" /v EnablePrefetcher /t REG_DWORD /d 3 /f >nul 2>&1
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Prefetch et SuperFetch configures pour accelerer le chargement%COLOR_RESET%
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Prefetch et SuperFetch configur%EA%s pour acc%EA%l%EA%rer le chargement%COLOR_RESET%
 
 call :SET_MEMORY_POWER_PROFILE
 set "MEMORY_POWER_PROFILE_RC=!errorlevel!"
-if not "!MEMORY_POWER_PROFILE_RC!"=="0" echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Le profil memoire reste partiellement applique.%COLOR_RESET%
+if not "!MEMORY_POWER_PROFILE_RC!"=="0" echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Le profil m%EA%moire reste partiellement appliqu%EA%.%COLOR_RESET%
 
-call :FINISH_ACTION "Reglages memoire"
 exit /b !MEMORY_POWER_PROFILE_RC!
 
 :OPTIMISATIONS_DISQUES
@@ -1953,12 +1992,11 @@ call :SCREEN_HEADER " SECTION 3 : OPTIMISATIONS DISQUES ET STOCKAGE"
 echo %COLOR_WHITE%  Cette section conserve le TRIM et la maintenance Windows,%COLOR_RESET%
 echo %COLOR_WHITE%  puis adapte NTFS et les chemins longs au profil choisi.%COLOR_RESET%
 echo.
-echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
 echo.
 
 REM  3.1 - TRIM et restauration des heuristiques NTFS
 set "NTFS_RC=0"
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Activation du TRIM et reglages NTFS du profil...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Activation du TRIM et r%EA%glages NTFS du profil...%COLOR_RESET%
 fsutil behavior set disabledeletenotify 0 >nul 2>&1
 fsutil behavior set disabledeletenotify refs 0 >nul 2>&1
 call :REG_BLOCK RBLK_22 && goto :REG_DONE_RBLK_22
@@ -1979,58 +2017,65 @@ if "!PROFIL_USAGE!"=="0" (
 REM WINOPT_REG_END RBLK_22
 :REG_DONE_RBLK_22
 if not "!NTFS_RC!"=="0" (
-    echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Windows a refuse un reglage NTFS.%COLOR_RESET%
+    echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Windows a refus%EA% un r%EA%glage NTFS.%COLOR_RESET%
 ) else if "!PROFIL_USAGE!"=="0" (
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%NTFS allege pour Gaming : dates d'acces, noms courts et compression coupes, caches doubles%COLOR_RESET%
+    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%NTFS all%EA%g%EA% pour Gaming : dates d'acc%EG%s, noms courts et compression coup%EA%s, caches doubles%COLOR_RESET%
 ) else (
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Reglages NTFS rendus a Windows%COLOR_RESET%
+    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%R%EA%glages NTFS rendus a Windows%COLOR_RESET%
 )
 set "NTFS_RC="
 
 REM  3.2 - Chemins longs NTFS
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Activation des chemins longs de plus de 260 caracteres...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Activation des chemins longs de plus de 260 caract%EG%res...%COLOR_RESET%
 if "!PROFIL_USAGE!"=="0" (
     reg add "HKLM\SYSTEM\CurrentControlSet\Control\FileSystem" /v LongPathsEnabled /t REG_DWORD /d 1 /f >nul 2>&1
 ) else (
     reg add "HKLM\SYSTEM\CurrentControlSet\Control\FileSystem" /v LongPathsEnabled /t REG_DWORD /d 0 /f >nul 2>&1
 )
-if "!PROFIL_USAGE!"=="0" (echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Support des chemins longs active pour Gaming.%COLOR_RESET%) else (echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Chemins longs rendus au stock Windows.%COLOR_RESET%)
+if "!PROFIL_USAGE!"=="0" (echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Support des chemins longs activ%EA% pour Gaming.%COLOR_RESET%) else (echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Chemins longs rendus au stock Windows.%COLOR_RESET%)
 
 REM  3.3 - TRIM sur volumes SSD
 if "!AIO_MODE!"=="1" if "!AIO_TRIM_IN_PSHOST!"=="1" (
-    echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%TRIM des SSD en arriere-plan pendant les optimisations.%COLOR_RESET%
+    echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%TRIM des SSD en arri%EG%re-plan pendant les optimisations.%COLOR_RESET%
     goto :TRIM_DEFERRED
 )
 if "!AIO_MODE!"=="1" if defined AIO_RUNTIME_PID (
-    echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%TRIM des SSD en arriere-plan pendant les optimisations.%COLOR_RESET%
+    echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%TRIM des SSD en arri%EG%re-plan pendant les optimisations.%COLOR_RESET%
     goto :TRIM_DEFERRED
 )
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Preparation de la verification du TRIM...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Pr%EA%paration de la v%EA%rification du TRIM...%COLOR_RESET%
 call :TRIM_SSD_VOLUMES
 call :SHOW_TRIM_RESULT !errorlevel!
 :TRIM_DEFERRED
 
 REM  3.4 - Pile NVMe prise en charge par Windows
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Nettoyage des forcages NVMe experimentaux...%COLOR_RESET%
-call :REG_BLOCK RBLK_12 && goto :REG_DONE_RBLK_12
-REM WINOPT_REG_START RBLK_12
-reg delete "HKLM\SYSTEM\CurrentControlSet\Policies\Microsoft\FeatureManagement\Overrides" /v 1853569164 /f >nul 2>&1
-reg delete "HKLM\SYSTEM\CurrentControlSet\Policies\Microsoft\FeatureManagement\Overrides" /v 156965516 /f >nul 2>&1
-reg delete "HKLM\SYSTEM\CurrentControlSet\Policies\Microsoft\FeatureManagement\Overrides" /v 735209102 /f >nul 2>&1
-reg delete "HKLM\SYSTEM\CurrentControlSet\Policies\Microsoft\FeatureManagement\Overrides" /v 1176759950 /f >nul 2>&1
-reg delete "HKLM\SYSTEM\CurrentControlSet\Services\storport\Parameters" /v "IoRingEnabled" /f >nul 2>&1
-reg delete "HKLM\SYSTEM\CurrentControlSet\Services\stornvme\Parameters" /v "MaxOutstandingIORequests" /f >nul 2>&1
-REM WINOPT_REG_END RBLK_12
-:REG_DONE_RBLK_12
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Pile NVMe laissee au pilote pris en charge par Windows%COLOR_RESET%
+set "DISQUES_RC=0"
+set "NVME_ACTION=off"
+if defined HW_NVME if not "!AIO_NVME!"=="B" if not "!PROFIL_USAGE!!PROFIL_POWER!"=="11" set "NVME_ACTION=on"
+call :REGLER_NVME !NVME_ACTION!
+if !errorlevel! NEQ 0 (
+    echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Windows a refus%EA% le changement de pilote NVMe.%COLOR_RESET%
+    set "DISQUES_RC=1"
+) else if "!NVME_ACTION!"=="on" (
+    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Pilote NVMe natif de Windows demand%EA%, actif au prochain d%EA%marrage%COLOR_RESET%
+) else (
+    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Pilote NVMe standard de Windows%COLOR_RESET%
+)
+set "NVME_ACTION="
 
 REM  3.5 - Defragmentation automatique geree par Windows (TRIM automatique)
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Activation de la maintenance automatique des disques...%COLOR_RESET%
 schtasks /Change /TN "Microsoft\Windows\Defrag\ScheduledDefrag" /Enable >nul 2>&1
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Activation demandee : maintenance automatique des disques.%COLOR_RESET%
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Activation demand%EA%e : maintenance automatique des disques.%COLOR_RESET%
 
-call :FINISH_ACTION "Reglages disques"
-exit /b 0
+exit /b !DISQUES_RC!
+
+:REGLER_NVME
+set "WINOPT_PS_ARG1=%~1"
+call :PS_CALL NVME_NATIF
+set "NVME_RC=!errorlevel!"
+set "WINOPT_PS_ARG1="
+exit /b !NVME_RC!
 
 :TRIM_SSD_VOLUMES
 if "%~1"=="worker" (
@@ -2042,11 +2087,11 @@ exit /b !errorlevel!
 
 :SHOW_TRIM_RESULT
 if "%~1"=="0" (
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%TRIM execute sur les volumes SSD. Prochain passage dans 30 jours%COLOR_RESET%
+    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%TRIM ex%EA%cut%EA% sur les volumes SSD. Prochain passage dans 30 jours%COLOR_RESET%
 ) else if "%~1"=="2" (
-    echo %COLOR_CYAN%[IGNORE]%COLOR_RESET% %COLOR_WHITE%TRIM ignore. Passage deja effectue il y a moins de 30 jours%COLOR_RESET%
+    echo %COLOR_CYAN%[IGNORE]%COLOR_RESET% %COLOR_WHITE%TRIM ignor%EA%. Passage d%EA%j%AG% effectu%EA% il y a moins de 30 jours%COLOR_RESET%
 ) else if "%~1"=="3" (
-    echo %COLOR_CYAN%[IGNORE]%COLOR_RESET% %COLOR_WHITE%Aucun volume SSD traite par l'operation TRIM%COLOR_RESET%
+    echo %COLOR_CYAN%[IGNORE]%COLOR_RESET% %COLOR_WHITE%Aucun volume SSD trait%EA% par l'op%EA%ration TRIM%COLOR_RESET%
 ) else (
     echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Passage TRIM ignore ; le script continue.%COLOR_RESET%
 )
@@ -2077,27 +2122,22 @@ call :NETTOYER_NPI
 endlocal & exit /b %NPI_RC%
 
 :OPTIMISATIONS_GPU
-cls
 call :INIT_PROFILS
 set "GPU_SECTION_ERROR=0"
-echo %COLOR_CYAN%===============================================================================%COLOR_RESET%
-echo %STYLE_BOLD%%COLOR_WHITE% SECTION 4 : OPTIMISATIONS GPU%COLOR_RESET%
-echo %COLOR_CYAN%===============================================================================%COLOR_RESET%
+call :SCREEN_HEADER " SECTION 4 : OPTIMISATIONS GPU"
+echo %COLOR_WHITE%  Am%EA%liore la r%EA%activit%EA% des jeux et r%EA%duit les captures en arri%EG%re-plan.%COLOR_RESET%
+echo %COLOR_WHITE%  Les r%EA%glages s'adaptent %AG% votre profil et %AG% votre carte graphique.%COLOR_RESET%
 echo.
-echo %COLOR_WHITE%  Ameliore la reactivite des jeux et reduit les captures en arriere-plan.%COLOR_RESET%
-echo %COLOR_WHITE%  Les reglages s'adaptent a votre profil et a votre carte graphique.%COLOR_RESET%
-echo.
-echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
 
 if "!PROFIL_USAGE!"=="0" (
-    echo %COLOR_WHITE%  Profil actif : %STYLE_BOLD%JEU%COLOR_RESET%%COLOR_WHITE% : Priorite a la latence et a la reactivite du GPU%COLOR_RESET%
+    echo %COLOR_WHITE%  Profil actif : %STYLE_BOLD%JEU%COLOR_RESET%%COLOR_WHITE% : Priorit%EA% %AG% la latence et %AG% la r%EA%activit%EA% du GPU%COLOR_RESET%
 ) else (
-    echo %COLOR_WHITE%  Profil actif : %STYLE_BOLD%QUOTIDIEN%COLOR_RESET%%COLOR_WHITE% : Priorite a la stabilite et a la veille du GPU%COLOR_RESET%
+    echo %COLOR_WHITE%  Profil actif : %STYLE_BOLD%QUOTIDIEN%COLOR_RESET%%COLOR_WHITE% : Priorit%EA% %AG% la stabilit%EA% et %AG% la veille du GPU%COLOR_RESET%
 )
 echo.
 
 REM  4.1 - GameDVR desactive - Game Mode ON
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Desactivation de l'enregistrement automatique de gameplay...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%D%EA%sactivation de l'enregistrement automatique de gameplay...%COLOR_RESET%
 call :REG_BLOCK RBLK_13 && goto :REG_DONE_RBLK_13
 REM WINOPT_REG_START RBLK_13
 reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\GameDVR" /v "AppCaptureEnabled" /t REG_DWORD /d 0 /f >nul 2>&1
@@ -2117,19 +2157,19 @@ reg add "HKCU\System\GameConfigStore" /v GameDVR_HonorUserFSEBehaviorMode /t REG
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\GameDVR" /v "AllowGameDVR" /t REG_DWORD /d 0 /f >nul 2>&1
 REM WINOPT_REG_END RBLK_13
 :REG_DONE_RBLK_13
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%GameDVR desactive. Le mode Jeu reste actif pour les performances%COLOR_RESET%
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%GameDVR d%EA%sactiv%EA%. Le mode Jeu reste actif pour les performances%COLOR_RESET%
 
 REM  4.2 - Preferences DirectX (profil-aware : Gaming=latence, Normal=confort visuel)
 call :PS_CALL DIRECTX
 if errorlevel 1 (
     set "GPU_SECTION_ERROR=1"
-    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% Preferences DirectX non confirmees.
+    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% Pr%EA%f%EA%rences DirectX non confirm%EA%es.
 ) else (
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% Preferences DirectX traitees.
+    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% Pr%EA%f%EA%rences DirectX trait%EA%es.
 )
 
 REM  4.3 - Mode MSI (GPU) et telemetrie NVIDIA
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Reglage des interruptions GPU...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%R%EA%glage des interruptions GPU...%COLOR_RESET%
 set "STEP_ERRORS=0"
 call :SET_DEVICE_MSI_PROFILE Display !PROFIL_USAGE!
 if !errorlevel! NEQ 0 set /a "STEP_ERRORS+=1"
@@ -2149,7 +2189,7 @@ if not "!STEP_ERRORS!"=="0" set "GPU_SECTION_ERROR=1"
 call :STEP_RESULT "Interruptions GPU reglees" "" "Reglage MSI GPU applique partiellement"
 
 REM  4.4 - Desactivation AMD telemetry
-if "!PROFIL_USAGE!"=="0" (echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Desactivation de la telemetrie AMD...%COLOR_RESET%) else (echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Restauration des overrides de telemetrie AMD...%COLOR_RESET%)
+if "!PROFIL_USAGE!"=="0" (echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%D%EA%sactivation de la t%EA%l%EA%m%EA%trie AMD...%COLOR_RESET%) else (echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Restauration des overrides de t%EA%l%EA%m%EA%trie AMD...%COLOR_RESET%)
 if "!PROFIL_USAGE!"=="0" (
     reg add "HKLM\SOFTWARE\AMD\CN" /v "CollectGIData" /t REG_DWORD /d 0 /f >nul 2>&1
     reg add "HKLM\SOFTWARE\ATI ACE\AUEPLauncher" /v "ReportProcessedEvents" /t REG_DWORD /d 0 /f >nul 2>&1
@@ -2157,10 +2197,10 @@ if "!PROFIL_USAGE!"=="0" (
     reg delete "HKLM\SOFTWARE\AMD\CN" /v "CollectGIData" /f >nul 2>&1
     reg delete "HKLM\SOFTWARE\ATI ACE\AUEPLauncher" /v "ReportProcessedEvents" /f >nul 2>&1
 )
-if "!PROFIL_USAGE!"=="0" (echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Telemetrie AMD desactivee%COLOR_RESET%) else (echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Overrides AMD retires.%COLOR_RESET%)
+if "!PROFIL_USAGE!"=="0" (echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%T%EA%l%EA%m%EA%trie AMD d%EA%sactiv%EA%e%COLOR_RESET%) else (echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Overrides AMD retir%EA%s.%COLOR_RESET%)
 
 REM  4.5 - NVIDIA Low Latency
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Nettoyage des anciens reglages de latence NVIDIA...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Nettoyage des anciens r%EA%glages de latence NVIDIA...%COLOR_RESET%
 for /f "tokens=*" %%K in ('%WINOPT_QUERY_GPU_CLASS%') do (
     reg query "%%K" /v ProviderName 2>nul | findstr /i "NVIDIA" >nul 2>&1
     if !errorlevel! EQU 0 (
@@ -2170,24 +2210,24 @@ for /f "tokens=*" %%K in ('%WINOPT_QUERY_GPU_CLASS%') do (
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Latence NVIDIA rendue au pilote.%COLOR_RESET%
 
 REM  4.6 - HAGS Enable
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Activation de la planification GPU acceleree...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Activation de la planification GPU acc%EA%l%EA%r%EA%e...%COLOR_RESET%
 if "!PROFIL_USAGE!"=="0" (
     reg add "HKLM\SYSTEM\CurrentControlSet\Control\GraphicsDrivers" /v HwSchMode /t REG_DWORD /d 2 /f >nul 2>&1
 ) else (
     reg delete "HKLM\SYSTEM\CurrentControlSet\Control\GraphicsDrivers" /v HwSchMode /f >nul 2>&1
 )
-if "!PROFIL_USAGE!"=="0" (echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Planification GPU acceleree demandee.%COLOR_RESET%) else (echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Planification GPU rendue au comportement natif.%COLOR_RESET%)
-echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Le gain depend du GPU, du pilote et du jeu.%COLOR_RESET%
+if "!PROFIL_USAGE!"=="0" (echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Planification GPU acc%EA%l%EA%r%EA%e demand%EA%e.%COLOR_RESET%) else (echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Planification GPU rendue au comportement natif.%COLOR_RESET%)
+echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Le gain d%EA%pend du GPU, du pilote et du jeu.%COLOR_RESET%
 echo %COLOR_WHITE%Des saccades sont possibles selon la configuration.%COLOR_RESET%
 
 REM  4.7 - Preemption GPU
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Activation de la gestion des priorites GPU...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Activation de la gestion des priorit%EA%s GPU...%COLOR_RESET%
 if "!PROFIL_USAGE!"=="0" (
     reg add "HKLM\SYSTEM\CurrentControlSet\Control\GraphicsDrivers\Scheduler" /v EnablePreemption /t REG_DWORD /d 1 /f >nul 2>&1
 ) else (
     reg delete "HKLM\SYSTEM\CurrentControlSet\Control\GraphicsDrivers\Scheduler" /v EnablePreemption /f >nul 2>&1
 )
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Reglage des priorites demande au pilote GPU.%COLOR_RESET%
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%R%EA%glage des priorit%EA%s demand%EA% au pilote GPU.%COLOR_RESET%
 
 REM  4.8 - NVIDIA Profile Inspector
 if not "!HAS_NVIDIA!"=="1" (
@@ -2199,73 +2239,58 @@ if not "!HAS_NVIDIA!"=="1" (
     call :APPLIQUER_PROFIL_NPI restore
     if !errorlevel! NEQ 0 set "GPU_SECTION_ERROR=1"
 ) else (
-    echo %COLOR_CYAN%[IGNORE]%COLOR_RESET% %COLOR_WHITE%Profil de base NVIDIA conserve. Voir la recuperation ciblee dans le README.%COLOR_RESET%
+    echo %COLOR_CYAN%[IGNORE]%COLOR_RESET% %COLOR_WHITE%Profil de base NVIDIA conserv%EA%. Voir la r%EA%cup%EA%ration cibl%EA%e dans le README.%COLOR_RESET%
 )
 
-call :FINISH_ACTION "Reglages GPU"
 exit /b !GPU_SECTION_ERROR!
 
 :OPTIMISATIONS_RESEAU
-cls
 call :INIT_PROFILS
 set "NETWORK_SECTION_ERROR=0"
-echo %COLOR_CYAN%===============================================================================%COLOR_RESET%
-echo %STYLE_BOLD%%COLOR_WHITE% SECTION 5 : OPTIMISATIONS RESEAU ET INTERNET%COLOR_RESET%
-echo %COLOR_CYAN%===============================================================================%COLOR_RESET%
+call :SCREEN_HEADER " SECTION 5 : OPTIMISATIONS R%EM%SEAU ET INTERNET"
+echo %COLOR_WHITE%  Am%EA%liore la r%EA%activit%EA% et la stabilit%EA% de la connexion.%COLOR_RESET%
+echo %COLOR_WHITE%  R%EG%gle aussi l'%EA%nergie USB selon le profil choisi.%COLOR_RESET%
 echo.
-echo %COLOR_WHITE%  Ameliore la reactivite et la stabilite de la connexion.%COLOR_RESET%
-echo %COLOR_WHITE%  Regle aussi l'energie USB selon le profil choisi.%COLOR_RESET%
-echo.
-echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
-
-if "!SKIP_PAUSE!"=="0" if "!DETECTE_PORTABLE!"=="1" (
-    echo %COLOR_RED%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%PC portable detecte.%COLOR_RESET%
-    echo %COLOR_WHITE%Ces reglages peuvent modifier :%COLOR_RESET%
-    echo %COLOR_WHITE%  %COLOR_YELLOW%Wi-Fi%COLOR_RESET% : parametres de connexion peuvent reduire la stabilite.%COLOR_RESET%
-    echo %COLOR_WHITE%  %COLOR_YELLOW%Batterie%COLOR_RESET% : le mode Performance max peut augmenter la consommation.%COLOR_RESET%
-    echo %COLOR_WHITE%  %COLOR_YELLOW%Debit%COLOR_RESET% : le profil Gaming privilegie le temps de reponse.%COLOR_RESET%
-    echo.
-)
 
 if "!PROFIL_USAGE!"=="0" (
-    echo %COLOR_WHITE%  Profil actif : %STYLE_BOLD%JEU%COLOR_RESET%%COLOR_WHITE% : connexion et carte reseau reglees pour la reactivite.%COLOR_RESET%
+    echo %COLOR_WHITE%  Profil actif : %STYLE_BOLD%JEU%COLOR_RESET%%COLOR_WHITE% : connexion et carte r%EA%seau r%EA%gl%EA%es pour la r%EA%activit%EA%.%COLOR_RESET%
 ) else (
-    echo %COLOR_WHITE%  Profil actif : %STYLE_BOLD%QUOTIDIEN%COLOR_RESET%%COLOR_WHITE% : connexion et stabilite preservees.%COLOR_RESET%
+    echo %COLOR_WHITE%  Profil actif : %STYLE_BOLD%QUOTIDIEN%COLOR_RESET%%COLOR_WHITE% : connexion et stabilit%EA% pr%EA%serv%EA%es.%COLOR_RESET%
 )
 if "!PROFIL_POWER!"=="0" (
-    echo %COLOR_WHITE%  Energie active : %STYLE_BOLD%Performance max%COLOR_RESET%%COLOR_WHITE% : economies de la carte reduites.%COLOR_RESET%
+    echo %COLOR_WHITE%  %EM%nergie active : %STYLE_BOLD%Performance max%COLOR_RESET%%COLOR_WHITE% : %EA%conomies de la carte r%EA%duites.%COLOR_RESET%
 ) else (
-    echo %COLOR_WHITE%  Energie active : %STYLE_BOLD%ECO%COLOR_RESET%%COLOR_WHITE% : economie et autonomie prioritaires.%COLOR_RESET%
+    echo %COLOR_WHITE%  %EM%nergie active : %STYLE_BOLD%%EM%CO%COLOR_RESET%%COLOR_WHITE% : %EA%conomie et autonomie prioritaires.%COLOR_RESET%
 )
 if "!IS_GAMING_ECO!"=="1" (
-    echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Gaming et Eco combines : latence preservee.%COLOR_RESET%
-    echo %COLOR_WHITE%La stabilite mobile et l'autonomie restent prioritaires.%COLOR_RESET%
+    echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Gaming et %EM%co combines : latence pr%EA%serv%EA%e.%COLOR_RESET%
+    echo %COLOR_WHITE%La stabilit%EA% mobile et l'autonomie restent prioritaires.%COLOR_RESET%
     echo %COLOR_WHITE%     RSC/LSO, Nagle et DelACK restent sur les valeurs Windows.%COLOR_RESET%
 )
 echo.
 
 REM  5.1 - MMCSS reseau
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Reglage de la priorite reseau pour les applications multimedia...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%R%EA%glage de la priorit%EA% r%EA%seau pour les applications multim%EA%dia...%COLOR_RESET%
 if "!PROFIL_USAGE!"=="0" (
     reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile" /v SystemResponsiveness /t REG_DWORD /d 10 /f >nul 2>&1
 ) else (
     reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile" /v SystemResponsiveness /t REG_DWORD /d 20 /f >nul 2>&1
 )
 reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile" /v NetworkThrottlingIndex /t REG_DWORD /d 10 /f >nul 2>&1
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Priorite reseau configuree selon l'usage.%COLOR_RESET%
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Priorit%EA% r%EA%seau configur%EA%e selon l'usage.%COLOR_RESET%
 
 REM  5.2 - Pile TCP/IP Win11
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Reglage de la connexion pour reduire les delais...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%R%EA%glage de la connexion pour r%EA%duire les d%EA%lais...%COLOR_RESET%
 if "!AIO_TCP_ASYNC!"=="1" (call :PS_AWAIT TCP NETSH_TCP) else call :SET_TCP_PROFILE
 if errorlevel 1 (
     set "NETWORK_SECTION_ERROR=1"
-    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Reglages ou restauration TCP incomplets.%COLOR_RESET%
+    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%R%EA%glages ou restauration TCP incomplets.%COLOR_RESET%
 ) else (
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Reglages TCP appliques.%COLOR_RESET%
+    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%R%EA%glages TCP appliqu%EA%s.%COLOR_RESET%
 )
 
 REM  5.3 - Parametres TCP registre
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Parametres TCP registre...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Param%EG%tres TCP registre...%COLOR_RESET%
 reg delete "HKLM\SYSTEM\CurrentControlSet\Services\AFD\Parameters" /v FastSendDatagramThreshold /f >nul 2>&1
 if "!PROFIL_USAGE!"=="0" (
     netsh int ipv4 set global loopbacklargemtu=disabled >nul 2>&1
@@ -2287,32 +2312,32 @@ REM WINOPT_REG_END RBLK_24
 :REG_DONE_RBLK_24
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Registre TCP configure%COLOR_RESET%
 REM  5.4 - MSI Mode cartes reseau
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Reglage des interruptions reseau...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%R%EA%glage des interruptions r%EA%seau...%COLOR_RESET%
 call :SET_DEVICE_MSI_PROFILE Net !PROFIL_USAGE!
 if !errorlevel! NEQ 0 (
     set "NETWORK_SECTION_ERROR=1"
-    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Reglage MSI reseau applique partiellement.%COLOR_RESET%
+    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%R%EA%glage MSI r%EA%seau applique partiellement.%COLOR_RESET%
 ) else (
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Interruptions reseau reglees.%COLOR_RESET%
+    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Interruptions r%EA%seau r%EA%gl%EA%es.%COLOR_RESET%
 )
 
 
 REM  5.6 - Nagle/DelACK (ECO/Normal->defaut natif, Gaming+MaxPerf->agressif)
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Restauration des accuses de reception TCP de Windows...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Restauration des accus%EA%s de r%EA%ception TCP de Windows...%COLOR_RESET%
 call :RESET_NAGLE_PROFILE
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Accuses de reception TCP geres par Windows.%COLOR_RESET%
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Accus%EA%s de r%EA%ception TCP g%EA%r%EA%s par Windows.%COLOR_RESET%
 
 REM  5.7 - Optimisation cartes reseau
 if "!PROFIL_POWER!"=="0" (
     if "!PROFIL_USAGE!"=="0" (
-        echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Reglage de la connexion pour Gaming et Performance max...
-        echo %COLOR_WHITE%Latence reduite, economie d'energie limitee.%COLOR_RESET%
+        echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%R%EA%glage de la connexion pour Gaming et Performance max...
+        echo %COLOR_WHITE%Latence r%EA%duite, %EA%conomie d'%EA%nergie limit%EA%e.%COLOR_RESET%
     ) else (
-        echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Reglage de la connexion pour Normal et Performance max...
-        echo %COLOR_WHITE%Stabilite et performances privilegiees.%COLOR_RESET%
+        echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%R%EA%glage de la connexion pour Normal et Performance max...
+        echo %COLOR_WHITE%Stabilit%EA% et performances privil%EA%gi%EA%es.%COLOR_RESET%
     )
 ) else (
-    echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Reglage de la carte reseau pour le mode Eco...%COLOR_RESET%
+    echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%R%EA%glage de la carte r%EA%seau pour le mode %EM%co...%COLOR_RESET%
 )
 set "AIO_NIC_ASYNC=0"
 if "!AIO_BG_JOBS!"=="1" if defined WINOPT_PS_PIPE (
@@ -2328,31 +2353,31 @@ if "!AIO_BG_JOBS!"=="1" if defined WINOPT_PS_PIPE (
 call :SET_NIC_PROFILE !PROFIL_POWER! !PROFIL_USAGE!
 if !errorlevel! NEQ 0 (
     set "NETWORK_SECTION_ERROR=1"
-    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Certains reglages de la carte reseau non appliques.%COLOR_RESET%
+    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Certains r%EA%glages de la carte r%EA%seau non appliqu%EA%s.%COLOR_RESET%
 ) else if "!PROFIL_POWER!"=="0" (
     if "!PROFIL_USAGE!"=="0" (
-        echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Profil reseau Gaming + Performance max demande.%COLOR_RESET%
+        echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Profil r%EA%seau Gaming + Performance max demand%EA%.%COLOR_RESET%
     ) else (
-        echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Profil reseau Normal + Performance max demande.%COLOR_RESET%
+        echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Profil r%EA%seau Normal + Performance max demand%EA%.%COLOR_RESET%
     )
 ) else (
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Profil NIC Eco demande%COLOR_RESET%
+    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Profil NIC %EM%co demande%COLOR_RESET%
 )
 if "!NIC_CONVERGENCE!"=="1" (
     set "NETWORK_SECTION_ERROR=1"
-    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%La convergence des cartes reseau reste partielle.%COLOR_RESET%
+    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%La convergence des cartes r%EA%seau reste partielle.%COLOR_RESET%
 )
 :NIC_PROFILE_ASYNC_STARTED
 REM  5.8 - Gestion energie USB (impacte adaptateurs Wi-Fi USB, clavier, souris)
 set "USB_POWER_DEFERRED=0"
 if "!AIO_MODE!"=="1" set "USB_POWER_DEFERRED=1"
 if "!USB_POWER_DEFERRED!"=="1" (
-    echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Gestion USB differee a la section Energie pour eviter un double passage.%COLOR_RESET%
+    echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Gestion USB diff%EA%r%EA%e a la section %EM%nergie pour %EA%viter un double passage.%COLOR_RESET%
 ) else (
     if "!PROFIL_POWER!"=="1" (
-        echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Conservation de l'economie d'energie USB...%COLOR_RESET%
+        echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Conservation de l'%EA%conomie d'%EA%nergie USB...%COLOR_RESET%
     ) else (
-        echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Reduction de la gestion d'energie USB pour limiter la latence...%COLOR_RESET%
+        echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%R%EA%duction de la gestion d'%EA%nergie USB pour limiter la latence...%COLOR_RESET%
     )
     set "STEP_ERRORS=0"
     call :SET_USB_POWER !PROFIL_POWER!
@@ -2366,9 +2391,9 @@ if "!USB_POWER_DEFERRED!"=="1" (
 set "USB_POWER_DEFERRED="
 REM  5.9 - QoS Fortnite DSCP 46 (Gaming uniquement)
 if "!PROFIL_USAGE!"=="0" (
-    echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Priorite reseau pour Fortnite...%COLOR_RESET%
+    echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Priorit%EA% r%EA%seau pour Fortnite...%COLOR_RESET%
 ) else (
-    echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Suppression de la priorite Fortnite pour le profil Normal...%COLOR_RESET%
+    echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Suppression de la priorit%EA% Fortnite pour le profil Normal...%COLOR_RESET%
 )
 call :REG_BLOCK RBLK_25 && goto :REG_DONE_RBLK_25
 REM WINOPT_REG_START RBLK_25
@@ -2398,22 +2423,22 @@ if "!PROFIL_USAGE!"=="0" (
 REM WINOPT_REG_END RBLK_25
 :REG_DONE_RBLK_25
 if "!PROFIL_USAGE!"=="0" (
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Priorite Fortnite appliquee pour le profil Gaming.%COLOR_RESET%
+    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Priorit%EA% Fortnite appliqu%EA%e pour le profil Gaming.%COLOR_RESET%
 ) else (
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Priorite Fortnite supprimee%COLOR_RESET%
+    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Priorit%EA% Fortnite supprim%EA%e%COLOR_RESET%
 )
 
 REM  5.10 - Nettoyage des protocoles reseau
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Configuration des composants reseau...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Configuration des composants r%EA%seau...%COLOR_RESET%
 if "!AIO_NIC_ASYNC!"=="1" (
     rem NIC_BINDINGS runs in AIO_NIC_CHAIN after NICPS
 ) else (
     call :PS_CALL NIC_BINDINGS
 )
-if "!PROFIL_USAGE!"=="0" (echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%LLDP et Microsoft Network Adapter Multiplexor desactives.%COLOR_RESET%) else (echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Bindings reseau rendus au stock mesure.%COLOR_RESET%)
+if "!PROFIL_USAGE!"=="0" (echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%LLDP et Microsoft Network Adapter Multiplexor d%EA%sactiv%EA%s.%COLOR_RESET%) else (echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Bindings r%EA%seau rendus au stock mesure.%COLOR_RESET%)
 
 REM  5.11 - Desactivation NetBIOS over TCP/IP
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Desactivation de NetBIOS sur TCP/IP...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%D%EA%sactivation de NetBIOS sur TCP/IP...%COLOR_RESET%
 for /f "tokens=*" %%i in ('reg query "HKLM\SYSTEM\CurrentControlSet\Services\NetBT\Parameters\Interfaces" /s ^| findstr /i /r "\\Tcpip_.*$" 2^>nul') do (
   if "!PROFIL_USAGE!"=="0" (
     reg add "%%i" /v NetbiosOptions /t REG_DWORD /d 2 /f >nul 2>&1
@@ -2421,7 +2446,7 @@ for /f "tokens=*" %%i in ('reg query "HKLM\SYSTEM\CurrentControlSet\Services\Net
     reg add "%%i" /v NetbiosOptions /t REG_DWORD /d 0 /f >nul 2>&1
   )
 )
-if "!PROFIL_USAGE!"=="0" (echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%NetBIOS desactive%COLOR_RESET%) else (echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%NetBIOS rendu au stock Windows%COLOR_RESET%)
+if "!PROFIL_USAGE!"=="0" (echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%NetBIOS d%EA%sactive%COLOR_RESET%) else (echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%NetBIOS rendu au stock Windows%COLOR_RESET%)
 
 REM  5.12 - RssBaseCpu (interrupts NIC decales du core 0)
 
@@ -2431,45 +2456,31 @@ if not "!AIO_NIC_ASYNC!"=="1" (
     nbtstat -RR >nul 2>&1
     echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Caches de connexion purges.%COLOR_RESET%
 ) else (
-    echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Purge des caches de connexion planifiee apres le reglage reseau.%COLOR_RESET%
+    echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Purge des caches de connexion planifi%EA%e apr%EG%s le r%EA%glage r%EA%seau.%COLOR_RESET%
 )
 
-call :FINISH_ACTION "Reglages reseau"
 exit /b !NETWORK_SECTION_ERROR!
 
 :OPTIMISATIONS_PERIPHERIQUES
-cls
 call :INIT_PROFILS
 set "PERIPH_SECTION_ERROR=0"
-echo %COLOR_CYAN%===============================================================================%COLOR_RESET%
-echo %STYLE_BOLD%%COLOR_WHITE% SECTION 6 : OPTIMISATIONS CLAVIER ET SOURIS%COLOR_RESET%
-echo %COLOR_CYAN%===============================================================================%COLOR_RESET%
-echo.
+call :SCREEN_HEADER " SECTION 6 : OPTIMISATIONS CLAVIER ET SOURIS"
 echo %COLOR_WHITE%  Configure la souris, le clavier, l'affichage DPI et les interruptions USB.%COLOR_RESET%
-echo %COLOR_WHITE%  Desactive aussi certains raccourcis d'accessibilite selon le profil.%COLOR_RESET%
+echo %COLOR_WHITE%  D%EA%sactive aussi certains raccourcis d'accessibilit%EA% selon le profil.%COLOR_RESET%
 echo.
-echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
-
-if "!SKIP_PAUSE!"=="0" if "!DETECTE_PORTABLE!"=="1" if not "!IS_NORMAL_ECO_LAPTOP!"=="1" (
-    echo %COLOR_RED%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%PC portable detecte.%COLOR_RESET%
-    echo %COLOR_WHITE%Ces reglages peuvent modifier :%COLOR_RESET%
-    echo %COLOR_WHITE%  %COLOR_YELLOW%Trackpad%COLOR_RESET% : sans acceleration, le mouvement peut sembler moins naturel.%COLOR_RESET%
-    echo %COLOR_WHITE%  %COLOR_YELLOW%Affichage DPI%COLOR_RESET% : le mode Gaming peut modifier l'echelle sur un ecran dense.%COLOR_RESET%
-    echo.
-)
 
 if "!PROFIL_USAGE!"=="0" (
-    echo %COLOR_WHITE%  Profil actif : %STYLE_BOLD%JEU%COLOR_RESET%%COLOR_WHITE% : souris 1:1 sans acceleration.%COLOR_RESET%
+    echo %COLOR_WHITE%  Profil actif : %STYLE_BOLD%JEU%COLOR_RESET%%COLOR_WHITE% : souris 1:1 sans acc%EA%l%EA%ration.%COLOR_RESET%
 ) else if "!IS_NORMAL_ECO_LAPTOP!"=="1" (
-    echo %COLOR_WHITE%  Profil actif : %STYLE_BOLD%QUOTIDIEN + ECO%COLOR_RESET%%COLOR_WHITE% : comportement pointeur Windows conserve.%COLOR_RESET%
+    echo %COLOR_WHITE%  Profil actif : %STYLE_BOLD%QUOTIDIEN + %EM%CO%COLOR_RESET%%COLOR_WHITE% : comportement pointeur Windows conserv%EA%.%COLOR_RESET%
 ) else (
-    echo %COLOR_WHITE%  Profil actif : %STYLE_BOLD%QUOTIDIEN%COLOR_RESET%%COLOR_WHITE% : souris 1:1 sans acceleration.%COLOR_RESET%
+    echo %COLOR_WHITE%  Profil actif : %STYLE_BOLD%QUOTIDIEN%COLOR_RESET%%COLOR_WHITE% : souris 1:1 sans acc%EA%l%EA%ration.%COLOR_RESET%
 )
 echo.
 
 REM  6.1 - Souris optimisee
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Preparation de la reactivite souris...%COLOR_RESET%
-if "!PROFIL_USAGE!"=="0" echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Desactivation de l'acceleration de la souris...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Pr%EA%paration de la r%EA%activit%EA% souris...%COLOR_RESET%
+if "!PROFIL_USAGE!"=="0" echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%D%EA%sactivation de l'acc%EA%l%EA%ration de la souris...%COLOR_RESET%
 call :REG_BLOCK RBLK_26 && goto :REG_DONE_RBLK_26
 REM WINOPT_REG_START RBLK_26
 if "!IS_NORMAL_ECO_LAPTOP!"=="1" (
@@ -2497,24 +2508,24 @@ if "!PROFIL_USAGE!"=="0" (
 REM WINOPT_REG_END RBLK_26
 :REG_DONE_RBLK_26
 if "!PROFIL_USAGE!"=="0" (
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Acceleration souris desactivee - Mouvement 1:1 actif%COLOR_RESET%
+    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Acc%EA%l%EA%ration souris d%EA%sactiv%EA%e - Mouvement 1:1 actif%COLOR_RESET%
 ) else if "!IS_NORMAL_ECO_LAPTOP!"=="1" (
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Comportement pointeur Windows conserve pour Normal + Eco sur portable.%COLOR_RESET%
+    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Comportement pointeur Windows conserv%EA% pour Normal + %EM%co sur portable.%COLOR_RESET%
 ) else (
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Acceleration souris conservee desactivee pour ce profil Normal.%COLOR_RESET%
+    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Acc%EA%l%EA%ration souris conserv%EA%e d%EA%sactiv%EA%e pour ce profil Normal.%COLOR_RESET%
 )
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Files d'attente souris et clavier demandees aux valeurs Windows.%COLOR_RESET%
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Parametres souris et HID optimises%COLOR_RESET%
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Files d'attente souris et clavier demand%EA%es aux valeurs Windows.%COLOR_RESET%
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Param%EG%tres souris et HID optimis%EA%s%COLOR_RESET%
 
 REM  6.2 - Clavier optimise
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Optimisation de la reactivite clavier...%COLOR_RESET%
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%File clavier demandee a 100 entrees, valeur de Windows.%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Optimisation de la r%EA%activit%EA% clavier...%COLOR_RESET%
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%File clavier demand%EA%e a 100 entr%EA%es, valeur de Windows.%COLOR_RESET%
 
 REM  6.3 - Win8 Scaling (Profil GAMING uniquement)
-echo %COLOR_CYAN%[IGNORE]%COLOR_RESET% %COLOR_WHITE%Mise a l'echelle Windows conservee.%COLOR_RESET%
+echo %COLOR_CYAN%[IGNORE]%COLOR_RESET% %COLOR_WHITE%Mise %AG% l'%EA%chelle Windows conserv%EA%e.%COLOR_RESET%
 
 REM  6.4 - MSI Mode Universel (Latence Peripheriques)
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Reglage des interruptions USB...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%R%EA%glage des interruptions USB...%COLOR_RESET%
 set "STEP_ERRORS=0"
 call :SET_DEVICE_MSI_PROFILE USB !PROFIL_USAGE!
 if !errorlevel! NEQ 0 set /a "STEP_ERRORS+=1"
@@ -2524,7 +2535,7 @@ call :STEP_RESULT "Interruptions USB reglees" "" "Reglage MSI USB applique parti
 
 
 REM  6.5 - Raccourcis d'accessibilite selon le profil
-if "!PROFIL_USAGE!"=="0" (echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Desactivation des raccourcis d'accessibilite...%COLOR_RESET%) else (echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Restauration des raccourcis d'accessibilite...%COLOR_RESET%)
+if "!PROFIL_USAGE!"=="0" (echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%D%EA%sactivation des raccourcis d'accessibilit%EA%...%COLOR_RESET%) else (echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Restauration des raccourcis d'accessibilit%EA%...%COLOR_RESET%)
 call :REG_BLOCK RBLK_27 && goto :REG_DONE_RBLK_27
 REM WINOPT_REG_START RBLK_27
 if "!PROFIL_USAGE!"=="0" (
@@ -2538,51 +2549,11 @@ if "!PROFIL_USAGE!"=="0" (
 )
 REM WINOPT_REG_END RBLK_27
 :REG_DONE_RBLK_27
-if "!PROFIL_USAGE!"=="0" (echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Raccourcis d'accessibilite desactives%COLOR_RESET%) else (echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Raccourcis d'accessibilite rendus au stock Windows%COLOR_RESET%)
+if "!PROFIL_USAGE!"=="0" (echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Raccourcis d'accessibilit%EA% d%EA%sactiv%EA%s%COLOR_RESET%) else (echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Raccourcis d'accessibilit%EA% rendus au stock Windows%COLOR_RESET%)
 
 REM  6.6 - HID parse optimise
 
-call :FINISH_ACTION "Reglages peripheriques"
 exit /b !PERIPH_SECTION_ERROR!
-
-:TOGGLE_ECONOMIES_ENERGIE
-call :CONFIRMER_REGLAGES_AVANCES
-if !errorlevel! NEQ 0 goto :MENU_PRINCIPAL
-:MENU_ENERGIE
-set "SKIP_PAUSE=0"
-call :SCREEN_HEADER " GERER LE MODE ENERGIE"
-echo %COLOR_WHITE%  Choisissez entre performances et economies d'energie.%COLOR_RESET%
-echo.
-echo %COLOR_YELLOW%[1]%COLOR_RESET% %COLOR_GREEN%ECO%COLOR_RESET%
-echo %COLOR_WHITE%    Economies d'energie actives et autonomie preservee.%COLOR_RESET%
-echo.
-echo %COLOR_YELLOW%[2]%COLOR_RESET% %COLOR_RED%PERFORMANCE MAX%COLOR_RESET%
-echo %COLOR_WHITE%    Plus de performances, mais plus de chauffe et de consommation.%COLOR_RESET%
-echo.
-echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Performance max demandera ensuite l'usage Gaming ou Normal%COLOR_RESET%
-echo %COLOR_WHITE%pour adapter aussi la carte reseau.%COLOR_RESET%
-call :SUBMENU_CHOICE "principal" "Choisissez une option [1, 2, M] : " 12M
-if !errorlevel! EQU 3 goto :MENU_PRINCIPAL
-if !errorlevel! EQU 2 goto :DO_DESACTIVER_ECONOMIES
-if !errorlevel! EQU 1 goto :DO_RESTAURER_ECONOMIES
-goto :MENU_ENERGIE
-
-:DO_RESTAURER_ECONOMIES
-set "PROFIL_USAGE_TMP=!PROFIL_USAGE!"
-set "PROFIL_USAGE=1"
-call :RESTAURER_ECONOMIES_ENERGIE
-set "PROFIL_USAGE=!PROFIL_USAGE_TMP!"
-set "PROFIL_USAGE_TMP="
-call :SUIVI_PROFIL suivi
-goto :MENU_ENERGIE
-
-:DO_DESACTIVER_ECONOMIES
-set "PROFIL_POWER=0"
-call :CHOISIR_PROFILS "CONFIGURATION PROFILS - ENERGIE" "USAGE"
-if !errorlevel! NEQ 0 goto :MENU_ENERGIE
-call :DESACTIVER_ECONOMIES_ENERGIE
-call :SUIVI_PROFIL suivi
-goto :MENU_ENERGIE
 
 :DESACTIVER_ECONOMIES_ENERGIE
 set "PROFIL_POWER=0"
@@ -2590,31 +2561,30 @@ call :INIT_PROFILS
 call :PREPARE_TIMER
 call :SCREEN_HEADER " APPLICATION DU MODE PERFORMANCE MAX"
 echo %COLOR_WHITE%  Performance max garde le processeur et le GPU disponibles.%COLOR_RESET%
-echo %COLOR_WHITE%  Le stockage, l'USB, le PCIe et le reseau restent plus reactifs.%COLOR_RESET%
-echo %COLOR_RED%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Consommation, temperature et bruit peuvent augmenter.%COLOR_RESET%
-echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Le mode Eco limite la consommation et l'action reste reversible.%COLOR_RESET%
+echo %COLOR_WHITE%  Le stockage, l'USB, le PCIe et le r%EA%seau restent plus r%EA%actifs.%COLOR_RESET%
+echo %COLOR_RED%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Consommation, temp%EA%rature et bruit peuvent augmenter.%COLOR_RESET%
+echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Le mode %EM%co limite la consommation et l'action reste r%EA%versible.%COLOR_RESET%
 echo.
-echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
 
 REM  7.1 - Activation du plan Ultimate Performance
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Activation du plan Ultimate Performance...%COLOR_RESET%
 set "POWER_PLAN_ALREADY_ACTIVE=0"
 if "!AIO_MODE!"=="1" if "!AIO_POWER_PRESELECTED!"=="1" set "POWER_PLAN_ALREADY_ACTIVE=1"
 if "!POWER_PLAN_ALREADY_ACTIVE!"=="1" (
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Plan Ultimate Performance deja actif pour Tout optimiser%COLOR_RESET%
+    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Plan Ultimate Performance d%EA%j%AG% actif pour Tout optimiser%COLOR_RESET%
 ) else (
     call :SELECT_TARGET_POWER_SCHEME 0
     if !errorlevel! NEQ 0 (
-        echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Impossible de creer ou d'activer le plan Ultimate Performance.%COLOR_RESET%
+        echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Impossible de cr%EA%er ou d'activer le plan Ultimate Performance.%COLOR_RESET%
         set "POWER_PLAN_ALREADY_ACTIVE="
         exit /b 1
     )
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Plan Ultimate Performance active et verifie.%COLOR_RESET%
+    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Plan Ultimate Performance activ%EA% et v%EA%rifi%EA%.%COLOR_RESET%
 )
 set "POWER_PLAN_ALREADY_ACTIVE="
 
 REM  7.2 - GPU Power Management (ULPS & PowerMizer)
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Reglage de la gestion d'energie du GPU AMD et NVIDIA...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%R%EA%glage de la gestion d'%EA%nergie du GPU AMD et NVIDIA...%COLOR_RESET%
 for /f "tokens=*" %%K in ('%WINOPT_QUERY_GPU_CLASS%') do (
   reg query "%%K" /v ProviderName 2>nul | findstr /i /c:"Advanced Micro Devices" /c:"ATI Technologies" >nul 2>&1
   if !errorlevel! EQU 0 (
@@ -2627,10 +2597,10 @@ for /f "tokens=*" %%K in ('%WINOPT_QUERY_GPU_CLASS%') do (
     reg delete "%%K" /v RmDisableRegistryCaching /f >nul 2>&1
   )
 )
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Gestion d'energie du GPU reglee pour les performances.%COLOR_RESET%
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Gestion d'%EA%nergie du GPU r%EA%gl%EA%e pour les performances.%COLOR_RESET%
 
 REM  7.3 - Parametres avances du plan d'alimentation (user standard)
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Configuration avancee du plan d'alimentation...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Configuration avanc%EA%e du plan d'alimentation...%COLOR_RESET%
 set "STEP_ERRORS=0"
 
 call :SET_POWERCFG_ACDC "0012ee47-9041-4b5d-9b77-535fba8b1442 6738e2c4-e8a5-4a42-b16a-e040e769756e 0" "0d7dbae2-4294-402a-ba8e-26777e8488cd 309dce9b-bef4-4119-9921-a851fb12f0f4 1" "19cbb8fa-5279-450e-9fac-8a3d5fedd0c1 12bbebe6-58d6-4636-95bb-3217ef867c1a 0" "238c9fa8-0aad-41ed-83f4-97be242c8f20 94ac6d29-73ce-41a6-809f-6363ba21b47e 0" "238c9fa8-0aad-41ed-83f4-97be242c8f20 9d7815a6-7ee4-497e-8888-515a05f02364 0" "2a737441-1930-4402-8d77-b2bebba308a3 0853a681-27c8-4100-a2fd-82013e970683 0" "54533251-82be-4824-96c1-47b60b740d00 893dee8e-2bef-41e0-89c6-b55d0929964c 100"
@@ -2648,14 +2618,14 @@ set "STEP_ERRORS_BEFORE="
 call :STEP_RESULT "Parametres avances du plan d'alimentation appliques" "" "Parametres avances du plan d'alimentation partiellement appliques" "" "Windows a refuse certains reglages de ce materiel ; les autres restent actifs."
 
 REM  7.4 - Optimisations CPU (Intel Hybrid + AMD Core Parking)
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Le processeur reste pret a repondre rapidement...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Le processeur reste pr%EX%t a r%EA%pondre rapidement...%COLOR_RESET%
 set "STEP_ERRORS=0"
 
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Les coeurs du processeur restent disponibles.%COLOR_RESET%
 call :SET_POWERCFG_ACDC "54533251-82be-4824-96c1-47b60b740d00 0cc5b647-c1df-4637-891a-dec35c318583 100" "54533251-82be-4824-96c1-47b60b740d00 4d2b0152-7d5c-498b-88e2-34345392a2c5 5000"
 call :STEP_RESULT "Coeurs de processeur maintenus disponibles" "" "Reglages de repartition des coeurs partiellement appliques"
 
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Le processeur evite la mise en veille automatique des coeurs.%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Le processeur %EA%vite la mise en veille automatique des coeurs.%COLOR_RESET%
 call :SET_POWERCFG_ACDC "54533251-82be-4824-96c1-47b60b740d00 0cc5b647-c1df-4637-891a-dec35c318584 100"
 call :STEP_RESULT "Reglage des coeurs demande" "" "Reglage des coeurs partiellement applique"
 
@@ -2664,7 +2634,7 @@ call :SET_POWERCFG_ACDC "54533251-82be-4824-96c1-47b60b740d00 36687f9e-e3a5-4dbf
 call :STEP_RESULT "Boost CPU, EPP et C-States verrouilles pour Performance max" "" "Reglages boost CPU / EPP partiellement appliques"
 
 REM  7.5 - Desactivation economies d'energie USB et peripheriques HID/USB
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Reduction de la mise en veille des peripheriques...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%R%EA%duction de la mise en veille des p%EA%riph%EA%riques...%COLOR_RESET%
 set "STEP_ERRORS=0"
 call :SET_USB_POWER 0 1
 if !errorlevel! NEQ 0 set /a "STEP_ERRORS+=1"
@@ -2672,13 +2642,13 @@ call :STEP_RESULT "Mise en veille des peripheriques HID et USB reduite" "" "Mise
 
 
 REM  7.8 - Configuration generale du systeme d'alimentation
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Configuration du systeme d'alimentation...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Configuration du syst%EG%me d'alimentation...%COLOR_RESET%
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\WcmSvc\GroupPolicy" /v fDisablePowerManagement /t REG_DWORD /d 1 /f >nul 2>&1
 reg delete "HKLM\SYSTEM\CurrentControlSet\Control\Power" /v SleepStudyDisabled /f >nul 2>&1
 reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Power" /v SleepStudyDisabled /t REG_DWORD /d 1 /f >nul 2>&1
 
 REM  7.9 - Desactivation des Timer Coalescing et DPC
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Les interruptions du processeur sont reduites.%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Les interruptions du processeur sont r%EA%duites.%COLOR_RESET%
 set "WINOPT_GTR_WAS_ON=0"
 reg query "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Kernel" /v GlobalTimerResolutionRequests 2>nul | findstr /i "0x1" >nul 2>&1 && set "WINOPT_GTR_WAS_ON=1"
 call :REG_BLOCK RBLK_17 && goto :REG_DONE_RBLK_17
@@ -2705,17 +2675,17 @@ set "WINOPT_DTICK_WAS_ON=0"
 call :PS_CALL BCD_DTICK
 set "WINOPT_DTICK_RC=!errorlevel!"
 if "!WINOPT_DTICK_RC!"=="0" set "WINOPT_DTICK_WAS_ON=1"
-if "!WINOPT_DTICK_RC!"=="2" echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Etat precedent de Dynamic Tick inconnu.%COLOR_RESET%
+if "!WINOPT_DTICK_RC!"=="2" echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%%EM%tat pr%EA%c%EA%dent de Dynamic Tick inconnu.%COLOR_RESET%
 set "WINOPT_DTICK_RC="
 call :RESET_BCD_TIMER_OVERRIDES
 set "WINOPT_DTICK_SET=0"
 bcdedit /set disabledynamictick yes >nul 2>&1
 if errorlevel 1 (
     set "STR_TIMER_ERROR=1"
-    echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Echec de la configuration de Dynamic Tick dans le BCD.%COLOR_RESET%
+    echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%%EM%chec de la configuration de Dynamic Tick dans le BCD.%COLOR_RESET%
 ) else (
     set "WINOPT_DTICK_SET=1"
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Desactivation de Dynamic Tick inscrite dans le BCD. Redemarrez pour appliquer un changement.%COLOR_RESET%
+    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%D%EA%sactivation de Dynamic Tick inscrite dans le BCD. Red%EA%marrez pour appliquer un changement.%COLOR_RESET%
 )
 
 REM  7.10 - Installation SetTimerResolution
@@ -2732,7 +2702,7 @@ if not exist "%STR_EXE%" if exist "%STR_OLD_DIR%\SetTimerResolution.exe" move /Y
 if exist "%STR_OLD_DIR%" rmdir "%STR_OLD_DIR%" >nul 2>&1
 if exist "%STR_EXE%" for %%A in ("%STR_EXE%") do if %%~zA LSS 10000 del /f /q "%STR_EXE%" >nul 2>&1
 if exist "%STR_EXE%" (
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%SetTimerResolution deja installe dans %STR_DIR%%COLOR_RESET%
+    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%SetTimerResolution d%EA%j%AG% installe dans %STR_DIR%%COLOR_RESET%
 ) else (
     call :INSTALL_STR_BINARY
     if !errorlevel! EQU 0 (
@@ -2753,31 +2723,31 @@ if exist "%STR_EXE%" (
     set "STR_BCD_CHANGED=0"
     if "!WINOPT_DTICK_SET!"=="1" if not "!WINOPT_DTICK_WAS_ON!"=="1" set "STR_BCD_CHANGED=1"
     if "!WINOPT_GTR_SET!"=="1" if not "!WINOPT_GTR_WAS_ON!"=="1" set "STR_BCD_CHANGED=1"
-    echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Mesure automatique de la resolution timer...%COLOR_RESET%
+    echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Mesure automatique de la r%EA%solution timer...%COLOR_RESET%
     call :CALIBRATE_TIMER_RESOLUTION
     if "!STR_BCD_CHANGED!"=="1" set "STR_DEFER_TIMER=1"
     if "!AIO_BG_JOBS!"=="1" set "STR_DEFER_TIMER=1"
     if "!STR_CAL_DELTA!"=="LOCKED" (
         set "STR_DEFER_TIMER=1"
-        echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Timer contraint par un autre programme. Mesure limitee aux valeurs disponibles.%COLOR_RESET%
+        echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Timer contraint par un autre programme. Mesure limit%EA%e aux valeurs disponibles.%COLOR_RESET%
     )
     if "!STR_CAL_DELTA!"=="RETRY" (
         set "STR_DEFER_TIMER=1"
-        echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Mesure bruitee. Resolution mesuree provisoire activee apres le test.%COLOR_RESET%
+        echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Mesure bruit%EA%e. R%EA%solution mesur%EA%e provisoire activ%EA%e apr%EG%s le test.%COLOR_RESET%
     )
     if "!STR_CAL_DELTA!"=="ERROR" set "STR_DEFER_TIMER=1"
     if "!STR_DEFER_TIMER!"=="1" (
         call :RUN_STR_TIMER_PS install
         if errorlevel 1 (
             set "STR_TIMER_ERROR=1"
-            echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Calibrage differe non programme. Relancez Energie.%COLOR_RESET%
+            echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Calibrage diff%EA%r%EA% non programme. Relancez %EM%nergie.%COLOR_RESET%
         ) else if "!STR_BCD_CHANGED!"=="1" (
-            echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Calibrage automatique programme au prochain demarrage ^(apres redemarrage^).%COLOR_RESET%
+            echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Calibrage automatique programme au prochain d%EA%marrage ^(apr%EG%s red%EA%marrage^).%COLOR_RESET%
         ) else (
-            echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Calibrage automatique programme au prochain demarrage.%COLOR_RESET%
+            echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Calibrage automatique programme au prochain d%EA%marrage.%COLOR_RESET%
         )
     ) else (
-        echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Resolution timer calibree pour ce PC : !STR_RES! ^(ecart moyen !STR_CAL_DELTA! ms, ecart type !STR_CAL_STDEV! ms^).%COLOR_RESET%
+        echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%R%EA%solution timer calibr%EA%e pour ce PC : !STR_RES! ^(ecart moyen !STR_CAL_DELTA! ms, ecart type !STR_CAL_STDEV! ms^).%COLOR_RESET%
     )
     set "STR_BCD_CHANGED="
     set "WINOPT_TIMER_MODE=apply"
@@ -2799,22 +2769,22 @@ set "WINOPT_GTR_SET="
 REM  7.11 - Desactivation du PDC et Power Throttling
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Le processeur ne sera plus limite automatiquement.%COLOR_RESET%
 reg add "HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerThrottling" /v PowerThrottlingOff /t REG_DWORD /d 1 /f >nul 2>&1
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Reglage de la limitation automatique demande.%COLOR_RESET%
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%R%EA%glage de la limitation automatique demand%EA%.%COLOR_RESET%
 
 REM  7.12 - Desactivation ASPM
 reg delete "HKLM\SYSTEM\CurrentControlSet\Services\pci\Parameters" /v ASPMOptOut /f >nul 2>&1
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Lien PCI Express gere par le plan d'alimentation.%COLOR_RESET%
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Lien PCI Express g%EA%r%EA% par le plan d'alimentation.%COLOR_RESET%
 
 REM  7.13 - Optimisations stockage et disques
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Reglage de la gestion d'energie du stockage...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%R%EA%glage de la gestion d'%EA%nergie du stockage...%COLOR_RESET%
 reg add "HKLM\SYSTEM\CurrentControlSet\Control\Storage" /v StorageD3InModernStandby /t REG_DWORD /d 0 /f >nul 2>&1
 call :SET_POWERCFG_ACDC "0012ee47-9041-4b5d-9b77-535fba8b1442 fc95af4d-40e7-4b6d-835a-56d131dbc80e 0" "0012ee47-9041-4b5d-9b77-535fba8b1442 dbc9e238-6de9-49e3-92cd-8c2b4946b472 0"
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Gestion d'energie du stockage reglee pour les performances.%COLOR_RESET%
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Gestion d'%EA%nergie du stockage r%EA%gl%EA%e pour les performances.%COLOR_RESET%
 
 REM  7.15 - GPU PreferMaxPerf
 
 REM  7.17 - Energie PCIe
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Desactivation gestion d'energie PCIe...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%D%EA%sactivation gestion d'%EA%nergie PCIe...%COLOR_RESET%
 set "STEP_ERRORS=0"
 call :SET_POWERCFG_ACDC "501a4d13-42af-4429-9fd1-a8218c268e20 ee12f906-d277-404b-b6da-e5fa1a576df5 0"
 reg add "HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerSettings\501a4d13-42af-4429-9fd1-a8218c268e20\ee12f906-d277-404b-b6da-e5fa1a576df5" /v Attributes /t REG_DWORD /d 0 /f >nul 2>&1
@@ -2824,7 +2794,7 @@ call :STEP_RESULT "Gestion d'energie PCIe desactivee" "" "Gestion d'energie PCIe
 REM  7.18 - Convergence reseau du profil Energie (parcours manuel uniquement)
 set "NIC_PROFILE_ERROR=0"
 if not "!AIO_MODE!"=="1" (
-    echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Synchronisation du profil reseau avec Performance max...%COLOR_RESET%
+    echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Synchronisation du profil r%EA%seau avec Performance max...%COLOR_RESET%
     if "!PROFIL_USAGE!"=="0" (
         netsh int tcp set global rsc=disabled >nul 2>&1
     ) else (
@@ -2835,13 +2805,13 @@ if not "!AIO_MODE!"=="1" (
     call :SET_NIC_PROFILE 0 !PROFIL_USAGE!
     if !errorlevel! NEQ 0 (
         set "NIC_PROFILE_ERROR=1"
-        echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Synchronisation reseau appliquee partiellement.%COLOR_RESET%
+        echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Synchronisation r%EA%seau appliqu%EA%e partiellement.%COLOR_RESET%
     ) else (
-        echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Synchronisation avec Performance max demandee.%COLOR_RESET%
+        echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Synchronisation avec Performance max demand%EA%e.%COLOR_RESET%
     )
     if "!NIC_CONVERGENCE!"=="1" (
         set "NIC_PROFILE_ERROR=1"
-        echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%La convergence des cartes reseau reste partielle.%COLOR_RESET%
+        echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%La convergence des cartes r%EA%seau reste partielle.%COLOR_RESET%
     )
 )
 
@@ -2871,49 +2841,47 @@ if "!PROFIL_USAGE!!DETECTE_PORTABLE!"=="10" (
     call :SET_BROWSER_POLICIES eco
 )
 if !errorlevel! NEQ 0 set "ENERGY_SECTION_RC=1"
-call :FINISH_ACTION "Reglages d'energie Performance max"
 exit /b !ENERGY_SECTION_RC!
 
 :RESTAURER_ECONOMIES_ENERGIE
 set "PROFIL_POWER=1"
 call :INIT_PROFILS
-call :SCREEN_HEADER " APPLICATION DU MODE ECO"
-echo %COLOR_WHITE%  Applique le plan Equilibre et les economies d'energie Windows.%COLOR_RESET%
-echo %COLOR_WHITE%  Les surcharges du mode Performance max sont supprimees.%COLOR_RESET%
+call :SCREEN_HEADER " APPLICATION DU MODE %EM%CO"
+echo %COLOR_WHITE%  Applique le plan %EM%quilibr%EA% et les %EA%conomies d'%EA%nergie Windows.%COLOR_RESET%
+echo %COLOR_WHITE%  Les surcharges du mode Performance max sont supprim%EA%es.%COLOR_RESET%
 echo.
-echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
 
 REM  7.0 - Activer Equilibre sans effacer les plans OEM/personnalises.
-echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Les plans personnalises sont conserves.%COLOR_RESET%
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Activation du plan Equilibre Windows...%COLOR_RESET%
+echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Les plans personnalis%EA%s sont conserv%EA%s.%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Activation du plan %EM%quilibr%EA% Windows...%COLOR_RESET%
 set "POWER_PLAN_ALREADY_ACTIVE=0"
 if "!AIO_MODE!"=="1" if "!AIO_POWER_PRESELECTED!"=="1" set "POWER_PLAN_ALREADY_ACTIVE=1"
 if "!POWER_PLAN_ALREADY_ACTIVE!"=="1" (
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Plan Equilibre deja actif pour Tout optimiser.%COLOR_RESET%
+    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Plan %EM%quilibre d%EA%j%AG% actif pour Tout optimiser.%COLOR_RESET%
 ) else (
     call :SELECT_TARGET_POWER_SCHEME 1
     if !errorlevel! NEQ 0 (
-        echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Impossible d'activer le plan Equilibre.%COLOR_RESET%
+        echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Impossible d'activer le plan %EM%quilibr%EA%.%COLOR_RESET%
         set "POWER_PLAN_ALREADY_ACTIVE="
         exit /b 1
     )
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Plan Equilibre active et verifie.%COLOR_RESET%
+    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Plan %EM%quilibre activ%EA% et v%EA%rifi%EA%.%COLOR_RESET%
 )
 set "POWER_PLAN_ALREADY_ACTIVE="
 set "POWER_MODE_ERROR=0"
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Retour au mode d'alimentation Equilibre...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Retour au mode d'alimentation %EM%quilibr%EA%...%COLOR_RESET%
 call :PS_CALL ECO_POWER_OVERLAY
 set "WINOPT_OVR_RC=!errorlevel!"
 if not "!WINOPT_OVR_RC!"=="0" (
     set "POWER_MODE_ERROR=1"
-    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Mode d'alimentation Equilibre non confirme.%COLOR_RESET%
+    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Mode d'alimentation %EM%quilibr%EA% non confirm%EA%.%COLOR_RESET%
 ) else (
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Mode d'alimentation Equilibre demande.%COLOR_RESET%
+    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Mode d'alimentation %EM%quilibr%EA% demand%EA%.%COLOR_RESET%
 )
 
 
 REM  7.3 - USB Selective Suspend
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Reactivation de la mise en veille selective USB...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%R%EA%activation de la mise en veille s%EA%lective USB...%COLOR_RESET%
 set "STEP_ERRORS=0"
 call :SET_USB_POWER 1
 if !errorlevel! NEQ 0 set /a "STEP_ERRORS+=1"
@@ -2958,28 +2926,28 @@ if exist "%STR_STARTUP_LNK%" del /f /q "%STR_STARTUP_LNK%" >nul 2>&1
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Autolancement SetTimerResolution supprime.%COLOR_RESET%
 
 REM  7.6 - Restaurer Intel Thread Director (visibilite panneau)
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Windows peut a nouveau regler la repartition des taches.%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Windows peut a nouveau r%EA%gler la r%EA%partition des t%AX%ches.%COLOR_RESET%
 reg add "HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerSettings\54533251-82be-4824-96c1-47b60b740d00\93b8b6dc-0698-4d1c-9ee4-0644e900c85d" /v Attributes /t REG_DWORD /d 1 /f >nul 2>&1
 if not "!PROFIL_USAGE!"=="0" (
     powercfg /setacvalueindex SCHEME_CURRENT 54533251-82be-4824-96c1-47b60b740d00 93b8b6dc-0698-4d1c-9ee4-0644e900c85d 5 >nul 2>&1
     powercfg /setdcvalueindex SCHEME_CURRENT 54533251-82be-4824-96c1-47b60b740d00 93b8b6dc-0698-4d1c-9ee4-0644e900c85d 5 >nul 2>&1
 )
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Reglage de la repartition des taches demande.%COLOR_RESET%
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%R%EA%glage de la r%EA%partition des t%AX%ches demand%EA%.%COLOR_RESET%
 
 REM  7.7 - Restaurer Core Parking (powercfg + visibilite panneau)
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Les coeurs peuvent de nouveau se mettre en veille.%COLOR_RESET%
 reg add "HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerSettings\54533251-82be-4824-96c1-47b60b740d00\0cc5b647-c1df-4637-891a-dec35c318584" /v Attributes /t REG_DWORD /d 1 /f >nul 2>&1
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Mise en veille des coeurs rendue au plan Equilibre.%COLOR_RESET%
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Mise en veille des coeurs rendue au plan %EM%quilibr%EA%.%COLOR_RESET%
 
 REM  7.8 - Power Throttling
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Windows peut de nouveau limiter le processeur si necessaire.%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Windows peut de nouveau limiter le processeur si n%EA%cessaire.%COLOR_RESET%
 reg delete "HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerThrottling" /v PowerThrottlingOff /f >nul 2>&1
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Limitation automatique rendue a Windows.%COLOR_RESET%
 
 REM  7.9 - Seuils d'economie d'energie (20 %% dans le plan Equilibre, pas de restauration necessaire)
 
 REM  7.10 - ULPS (AMD) et PowerMizer (Auto)
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Restauration de la gestion d'energie des GPU AMD et NVIDIA...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Restauration de la gestion d'%EA%nergie des GPU AMD et NVIDIA...%COLOR_RESET%
 for /f "tokens=*" %%K in ('%WINOPT_QUERY_GPU_CLASS%') do (
   reg delete "%%K" /v EnableUlps /f >nul 2>&1
   reg delete "%%K" /v EnableUlps_NA /f >nul 2>&1
@@ -2988,7 +2956,7 @@ for /f "tokens=*" %%K in ('%WINOPT_QUERY_GPU_CLASS%') do (
 )
 
 REM  7.11 - Economies d'energie reseau (NIC)
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Restauration des economies d'energie de la carte reseau...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Restauration des %EA%conomies d'%EA%nergie de la carte r%EA%seau...%COLOR_RESET%
 set "NIC_ECO_PROFILE_ERROR=0"
 powercfg /setacvalueindex SCHEME_CURRENT 19cbb8fa-5279-450e-9fac-8a3d5fedd0c1 12bbebe6-58d6-4636-95bb-3217ef867c1a 0 >nul 2>&1
 if errorlevel 1 set "NIC_ECO_PROFILE_ERROR=1"
@@ -3007,54 +2975,54 @@ if not "!AIO_MODE!"=="1" (
     if "!NIC_CONVERGENCE!"=="1" set "NIC_ECO_PROFILE_ERROR=1"
 )
 if "!NIC_ECO_PROFILE_ERROR!"=="1" (
-    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Restauration reseau appliquee partiellement.%COLOR_RESET%
+    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Restauration r%EA%seau appliqu%EA%e partiellement.%COLOR_RESET%
 ) else (
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Reglages d'economie de la carte reseau demandes%COLOR_RESET%
+    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%R%EA%glages d'%EA%conomie de la carte r%EA%seau demandes%COLOR_RESET%
 )
 
 REM  7.12 - Visibilite des parametres processeur dans le panneau
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Restauration de la visibilite des parametres processeur...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Restauration de la visibilit%EA% des param%EG%tres processeur...%COLOR_RESET%
 reg add "HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerSettings\54533251-82be-4824-96c1-47b60b740d00\0cc5b647-c1df-4637-891a-dec35c318583" /v Attributes /t REG_DWORD /d 1 /f >nul 2>&1
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Visibilite des parametres restauree%COLOR_RESET%
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Visibilit%EA% des param%EG%tres restaur%EA%e%COLOR_RESET%
 
 REM  7.13 - ASPM (PCI Express)
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Restauration de la gestion d'energie PCI Express...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Restauration de la gestion d'%EA%nergie PCI Express...%COLOR_RESET%
 reg delete "HKLM\SYSTEM\CurrentControlSet\Services\pci\Parameters" /v ASPMOptOut /f >nul 2>&1
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Gestion PCI Express rendue a Windows et au pilote.%COLOR_RESET%
 
 REM  7.14 - Mise en veille des disques et stockage
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Restauration des parametres de stockage...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Restauration des param%EG%tres de stockage...%COLOR_RESET%
 reg delete "HKLM\SYSTEM\CurrentControlSet\Control\Storage" /v StorageD3InModernStandby /f >nul 2>&1
 call :FOR_STORAGE_CLASS
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Parametres de stockage restaures%COLOR_RESET%
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Param%EG%tres de stockage restaures%COLOR_RESET%
 
 REM  7.15 - Limites de latence I/O : IoLatencyCap, retire ci-dessus
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Limites de latence I/O restaurees%COLOR_RESET%
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Limites de latence I/O restaur%EA%es%COLOR_RESET%
 
 REM  7.16 - Gestion d'energie GPU
 
 REM  7.17 - Gestion d'energie PCI
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Suppression des surcharges d'energie PCI...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Suppression des surcharges d'%EA%nergie PCI...%COLOR_RESET%
 for /f "tokens=*" %%K in ('%WINOPT_QUERY_PCIE_CLASS%') do (
   reg delete "%%K" /v D3ColdSupported /f >nul 2>&1
 )
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Gestion d'energie PCI rendue aux pilotes.%COLOR_RESET%
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Gestion d'%EA%nergie PCI rendue aux pilotes.%COLOR_RESET%
 
 REM  7.18 - Systeme d'alimentation
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Restauration du systeme d'alimentation...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Restauration du syst%EG%me d'alimentation...%COLOR_RESET%
 reg delete "HKLM\SOFTWARE\Policies\Microsoft\Windows\WcmSvc\GroupPolicy" /v fDisablePowerManagement /f >nul 2>&1
 reg delete "HKLM\SYSTEM\CurrentControlSet\Control\Power" /v SleepStudyDisabled /f >nul 2>&1
 reg delete "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Power" /v SleepStudyDisabled /f >nul 2>&1
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Systeme d'alimentation restaure%COLOR_RESET%
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Syst%EG%me d'alimentation restaure%COLOR_RESET%
 
 REM  7.19 - Peripheriques ACPI/HID/PCI/USB
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Restauration de l'economie des peripheriques...%COLOR_RESET%
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Parametres d'economie des peripheriques restaures%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Restauration de l'%EA%conomie des p%EA%riph%EA%riques...%COLOR_RESET%
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Param%EG%tres d'%EA%conomie des p%EA%riph%EA%riques restaures%COLOR_RESET%
 
 REM  7.20 - Gestion d'energie PCIe (visibilite panneau)
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Restauration de la visibilite PCIe...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Restauration de la visibilit%EA% PCIe...%COLOR_RESET%
 reg add "HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerSettings\501a4d13-42af-4429-9fd1-a8218c268e20\ee12f906-d277-404b-b6da-e5fa1a576df5" /v Attributes /t REG_DWORD /d 2 /f >nul 2>&1
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Visibilite PCIe restauree%COLOR_RESET%
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Visibilit%EA% PCIe restaur%EA%e%COLOR_RESET%
 
 REM  7.21 - Energie PCIe GPU (ASPM restaure en 7.13, valeurs powercfg via 7.0)
 
@@ -3076,7 +3044,6 @@ if not "!AIO_MODE!"=="1" (
 )
 call :SET_BROWSER_POLICIES eco
 if !errorlevel! NEQ 0 set "ENERGY_SECTION_RC=1"
-call :FINISH_ACTION "Reglages d'energie Eco"
 exit /b !ENERGY_SECTION_RC!
 
 :RESET_BCD_TIMER_OVERRIDES
@@ -3101,29 +3068,7 @@ exit /b 0
 
 :APPLIQUER_PROFIL_SECURITE
 call :INIT_PROFILS
-set "SECURITY_TARGET_NAME=DEFAUT WINDOWS"
-if "!PROFIL_USAGE!"=="0" set "SECURITY_TARGET_NAME=GAMING"
-if "!SECURITY_FORCE_PERF_MAX!"=="1" set "SECURITY_TARGET_NAME=PERFORMANCE MAX"
-if not "!SKIP_PAUSE!"=="0" goto :APPLIQUER_PROFIL_SECURITE_RUN
-call :SCREEN_HEADER " SECTION 8 : APPLICATION DU MODE DE SECURITE"
-echo %COLOR_RED%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Gaming et Performance max reduisent des protections.%COLOR_RESET%
-echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Defaut Windows restaure le snapshot ou applique la base stock mesuree.%COLOR_RESET%
-echo %COLOR_WHITE%Il ne remet pas tout le PC dans son etat d'usine.%COLOR_RESET%
-echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%VBS fournit l'isolation ; HVCI correspond a l'integrite de la memoire.%COLOR_RESET%
-echo %COLOR_WHITE%Mode determine par votre parcours : !SECURITY_TARGET_NAME!%COLOR_RESET%
-echo.
-call :ASK_IF_INTERACTIVE "%STYLE_BOLD%%COLOR_YELLOW%Appliquer !SECURITY_TARGET_NAME! ? [O=Appliquer / N=Annuler] : %COLOR_RESET%"
-if !errorlevel! NEQ 0 exit /b
-:APPLIQUER_PROFIL_SECURITE_RUN
-if "!SECURITY_FORCE_PERF_MAX!"=="1" (
-    call :APPLIQUER_SECURITE_PERF_MAX
-    exit /b !errorlevel!
-)
-if "!PROFIL_USAGE!"=="0" (
-    call :APPLIQUER_SECURITE_GAMING
-    exit /b !errorlevel!
-)
-call :RESTAURER_PROTECTIONS_SECURITE
+call :APPLIQUER_SECURITE_GAMING
 exit /b !errorlevel!
 
 :INIT_PROFILS
@@ -3144,10 +3089,10 @@ if "!DETECTE_PORTABLE!"=="1" if "!PROFIL_USAGE!"=="1" if "!PROFIL_POWER!"=="1" s
 exit /b 0
 
 :APPLIQUER_SECURITE_GAMING
-call :SCREEN_HEADER " APPLICATION DU MODE DE SECURITE GAMING"
+call :SCREEN_HEADER " APPLICATION DU MODE DE S%EM%CURIT%EM% GAMING"
 call :CAPTURE_SECURITY_BASELINE
 if !errorlevel! NEQ 0 (
-    echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Base de securite non sauvegardee ; aucune modification appliquee.%COLOR_RESET%
+    echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Base de s%EA%curit%EA% non sauvegard%EA%e ; aucune modification appliqu%EA%e.%COLOR_RESET%
     exit /b 1
 )
 
@@ -3157,11 +3102,11 @@ for %%V in (MoveImages EnableGdsMitigation PerformMmioMitigation RestrictIndirec
 for %%V in (KernelSEHOPEnabled DisableExceptionChainValidation) do reg delete "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Kernel" /v "%%V" /f >nul 2>&1
 REM WINOPT_REG_END RBLK_28
 :REG_DONE_RBLK_28
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Reglage des protections du processeur...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%R%EA%glage des protections du processeur...%COLOR_RESET%
 reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management" /v FeatureSettings /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management" /v FeatureSettingsOverride /t REG_DWORD /d 33554435 /f >nul 2>&1
 reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management" /v FeatureSettingsOverrideMask /t REG_DWORD /d 3 /f >nul 2>&1
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Protections CPU reglees pour la performance.%COLOR_RESET%
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Protections CPU r%EA%gl%EA%es pour la performance.%COLOR_RESET%
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Application de VBS/HVCI et des protections Gaming...%COLOR_RESET%
 call :REG_BLOCK RBLK_29 && goto :REG_DONE_RBLK_29
 REM WINOPT_REG_START RBLK_29
@@ -3183,15 +3128,15 @@ REM WINOPT_REG_END RBLK_29
 bcdedit /deletevalue hypervisorlaunchtype >nul 2>&1
 reg add "HKLM\SYSTEM\CurrentControlSet\Control\CI\Config" /v VulnerableDriverBlocklistEnable /t REG_DWORD /d 0 /f >nul 2>&1
 call :SET_CFG_SEHOP_NOTSET
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Mode de securite Gaming demande.%COLOR_RESET%
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Mode de s%EA%curit%EA% Gaming demand%EA%.%COLOR_RESET%
 exit /b 0
 
 :APPLIQUER_SECURITE_PERF_MAX
-call :SCREEN_HEADER " APPLICATION DU MODE DE SECURITE PERFORMANCE MAX"
-echo %COLOR_RED%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Protections memoire et processeur reduites.%COLOR_RESET%
+call :SCREEN_HEADER " APPLICATION DU MODE DE S%EM%CURIT%EM% PERFORMANCE MAX"
+echo %COLOR_RED%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Protections m%EA%moire et processeur r%EA%duites.%COLOR_RESET%
 call :CAPTURE_SECURITY_BASELINE
 if !errorlevel! NEQ 0 (
-    echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Base de securite non sauvegardee ; aucune modification appliquee.%COLOR_RESET%
+    echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Base de s%EA%curit%EA% non sauvegard%EA%e ; aucune modification appliqu%EA%e.%COLOR_RESET%
     exit /b 1
 )
 
@@ -3221,27 +3166,27 @@ REM WINOPT_REG_END RBLK_30
 bcdedit /deletevalue hypervisorlaunchtype >nul 2>&1
 reg add "HKLM\SYSTEM\CurrentControlSet\Control\CI\Config" /v VulnerableDriverBlocklistEnable /t REG_DWORD /d 0 /f >nul 2>&1
 call :SET_CFG_SEHOP_NOTSET
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Mode de securite Performance max demande.%COLOR_RESET%
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Mode de s%EA%curit%EA% Performance max demand%EA%.%COLOR_RESET%
 exit /b 0
 
 :RESTAURER_PROTECTIONS_SECURITE
-call :SCREEN_HEADER " APPLICATION DU MODE DEFAUT WINDOWS"
+call :SCREEN_HEADER " APPLICATION DU MODE D%EM%FAUT WINDOWS"
 set "RUNAS_RESTORE_RC=0"
 if not "!AIO_MODE!"=="1" (
     call :RESTORE_RUNAS_VERB
     set "RUNAS_RESTORE_RC=!errorlevel!"
 )
-if "!RUNAS_RESTORE_RC!"=="1" echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Verbe runas : restauration incomplete, capture conservee.%COLOR_RESET%
+if "!RUNAS_RESTORE_RC!"=="1" echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Verbe runas : restauration incompl%EG%te, capture conserv%EA%e.%COLOR_RESET%
 set "RUNAS_RESTORE_RC="
 call :RESTORE_SECURITY_BASELINE
 set "SECURITY_RESTORE_RC=!errorlevel!"
 if "!SECURITY_RESTORE_RC!"=="0" (
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Etat de securite precedent restaure sans ecraser les autres reglages.%COLOR_RESET%
+    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%%EM%tat de s%EA%curit%EA% pr%EA%c%EA%dent restaur%EA% sans %EA%craser les autres r%EA%glages.%COLOR_RESET%
     set "SECURITY_RESTORE_RC="
     exit /b 0
 )
 if "!SECURITY_RESTORE_RC!"=="1" (
-    echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Restauration securite en echec ; capture conservee, etat a verifier.%COLOR_RESET%
+    echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Restauration s%EA%curit%EA% en %EA%chec ; capture conserv%EA%e, %EA%tat %AG% v%EA%rifier.%COLOR_RESET%
     set "SECURITY_RESTORE_RC="
     exit /b 1
 )
@@ -3262,7 +3207,7 @@ reg delete "HKLM\SYSTEM\CurrentControlSet\Control\CI\Policy" /v WHQLSettings /f 
 reg add "HKLM\SYSTEM\CurrentControlSet\Control\CI\Config" /v VulnerableDriverBlocklistEnable /t REG_DWORD /d 1 /f >nul 2>&1
 REM WINOPT_REG_END RBLK_31
 :REG_DONE_RBLK_31
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Base de securite stock Windows 25H2 appliquee.%COLOR_RESET%
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Base de s%EA%curit%EA% stock Windows 25H2 appliqu%EA%e.%COLOR_RESET%
 set "SECURITY_RESTORE_RC="
 exit /b 0
 
@@ -3271,110 +3216,72 @@ call :PS_CALL MITIGATION_RESET
 exit /b %errorlevel%
 
 :TOGGLE_PROTECTIONS_NOYAU
-set "SKIP_PAUSE=0"
-call :SCREEN_HEADER " GERER LES PROTECTIONS WINDOWS"
-echo %COLOR_YELLOW%[1]%COLOR_RESET% %COLOR_GREEN%DEFAUT WINDOWS%COLOR_RESET%
-echo %COLOR_WHITE%    Restaure le snapshot ou applique la base stock 25H2 mesuree.%COLOR_RESET%
+call :SCREEN_HEADER " PROTECTIONS DU PROCESSEUR"
+echo   %COLOR_WHITE%Windows se prot%EG%ge des failles du processeur, au prix d'un peu de vitesse.%COLOR_RESET%
 echo.
-echo %COLOR_YELLOW%[2]%COLOR_RESET% %COLOR_CYAN%JEU%COLOR_RESET%  %COLOR_RED%AVANCE - PROTECTION REDUITE%COLOR_RESET%
-echo %COLOR_WHITE%    Reduit des mitigations CPU et la protection contre certains pilotes.%COLOR_RESET%
-echo %COLOR_WHITE%    Conserve les protections utiles aux anti-cheats modernes.%COLOR_RESET%
+echo   %STYLE_TOUCHE%[A]%COLOR_RESET% %STYLE_BOLD%%COLOR_WHITE%Normales%COLOR_RESET%   %COLOR_GREEN%^<-- conseill%EA%%COLOR_RESET%
+echo       %STYLE_GRIS%Remet l'%EA%tat d'avant, ou celui d'un Windows neuf.%COLOR_RESET%
 echo.
-echo %COLOR_YELLOW%[3]%COLOR_RESET% %COLOR_RED%PERFORMANCE MAX%COLOR_RESET%  %COLOR_RED%DECONSEILLE%COLOR_RESET%
-echo %COLOR_WHITE%    Reduit davantage la securite et peut bloquer des anti-cheats.%COLOR_RESET%
-call :SUBMENU_CHOICE "principal" "Choisissez une option [1-3, M] : " 123M
-if !errorlevel! EQU 4 goto :PROTECTIONS_RETURN
-if !errorlevel! EQU 3 goto :PROTECTIONS_PERF_MAX
-if !errorlevel! EQU 2 goto :PROTECTIONS_GAMING
-if !errorlevel! EQU 1 goto :PROTECTIONS_WINDOWS_DEFAULT
-goto :TOGGLE_PROTECTIONS_NOYAU
-
-:PROTECTIONS_WINDOWS_DEFAULT
-call :SCREEN_HEADER " MODE DEFAUT WINDOWS"
-echo %COLOR_WHITE%Ce mode restaure le snapshot ou applique la base stock 25H2 mesuree.%COLOR_RESET%
-echo %COLOR_WHITE%Windows, les pilotes et les strategies determinent alors l'etat effectif.%COLOR_RESET%
-echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Il revient aux valeurs precedentes quand un snapshot existe.%COLOR_RESET%
+echo   %STYLE_TOUCHE%[B]%COLOR_RESET% %STYLE_BOLD%%COLOR_WHITE%R%EA%duites pour jouer%COLOR_RESET%
+echo       %STYLE_GRIS%Garde ce que demandent les anti-triche r%EA%cents.%COLOR_RESET%
 echo.
-call :ASK_CONFIRM "%STYLE_BOLD%%COLOR_YELLOW%Appliquer le mode Defaut Windows ? [O=Appliquer / N=Annuler] : %COLOR_RESET%"
+echo   %STYLE_TOUCHE%[C]%COLOR_RESET% %STYLE_BOLD%%COLOR_RED%Presque toutes coup%EA%es%COLOR_RESET%
+echo       %STYLE_GRIS%PC bien moins prot%EA%g%EA%. Des jeux en ligne peuvent refuser de d%EA%marrer.%COLOR_RESET%
+call :SUBMENU_CHOICE "Protections [A/B/C/M] : " ABCM
+set "PROTECTION=!errorlevel!"
+if !PROTECTION! GEQ 4 goto :MENU_REGLAGES
+if !PROTECTION! EQU 1 (
+    call :OUTIL_DEBUT "PROTECTIONS DU PROCESSEUR" "Protections normales"
+    set "OUTIL_RC=0"
+    call :RESTAURER_PROTECTIONS_SECURITE >"!AIO_LOG!" 2>&1 || set "OUTIL_RC=1"
+    call :RESTORE_DEFENDER_PERF_SECTION >"!AIO_LOG!.defender" 2>&1 || set "OUTIL_RC=1"
+    call :OUTIL_FIN !OUTIL_RC! "Complet apr%EG%s un red%EA%marrage." "Windows a refus%EA% une partie du changement."
+    goto :TOGGLE_PROTECTIONS_NOYAU
+)
+echo.
+call :ASK_CONFIRM "R%EA%duire la protection de ce PC ? [O/N] : "
 if !errorlevel! NEQ 0 goto :TOGGLE_PROTECTIONS_NOYAU
-call :RESTAURER_PROTECTIONS_SECURITE
-call :RESTORE_DEFENDER_PERF_SECTION
-call :FINISH_ACTION "Mode Defaut Windows"
-goto :TOGGLE_PROTECTIONS_NOYAU
-
-:PROTECTIONS_GAMING
-call :SCREEN_HEADER " MODE GAMING"
-echo %COLOR_WHITE%Ce mode conserve l'isolation et l'integrite de la memoire.%COLOR_RESET%
-echo %COLOR_WHITE%Il reduit certaines protections du processeur pour les performances.%COLOR_RESET%
-echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Compatibilite anti-cheat dependante du jeu, du firmware et de Windows.%COLOR_RESET%
-echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Un redemarrage est recommande pour finaliser les changements.%COLOR_RESET%
-echo.
-call :ASK_CONFIRM "%STYLE_BOLD%%COLOR_YELLOW%Appliquer le mode Gaming ? [O=Appliquer / N=Annuler] : %COLOR_RESET%"
-if !errorlevel! NEQ 0 goto :TOGGLE_PROTECTIONS_NOYAU
-set "SKIP_PAUSE_TMP=!SKIP_PAUSE!"
-set "SKIP_PAUSE=1"
-set "PROFIL_USAGE_TMP=!PROFIL_USAGE!"
-set "PROFIL_USAGE=0"
+call :OUTIL_DEBUT "PROTECTIONS DU PROCESSEUR" "Protections r%EA%duites"
+if !PROTECTION! EQU 2 (
+    set "PROFIL_USAGE_TMP=!PROFIL_USAGE!"
+    set "PROFIL_USAGE=0"
+    call :APPLIQUER_PROFIL_SECURITE >"!AIO_LOG!" 2>&1
+    set "OUTIL_RC=!errorlevel!"
+    set "PROFIL_USAGE=!PROFIL_USAGE_TMP!"
+    set "PROFIL_USAGE_TMP="
+) else (
+    call :APPLIQUER_SECURITE_PERF_MAX >"!AIO_LOG!" 2>&1
+    set "OUTIL_RC=!errorlevel!"
+)
 call :INIT_PROFILS
-call :APPLIQUER_PROFIL_SECURITE
-set "PROFIL_USAGE=!PROFIL_USAGE_TMP!"
-set "PROFIL_USAGE_TMP="
-set "SKIP_PAUSE=!SKIP_PAUSE_TMP!"
-set "SKIP_PAUSE_TMP="
-call :FINISH_ACTION "Mode Gaming"
+call :OUTIL_FIN !OUTIL_RC! "Complet apr%EG%s un red%EA%marrage. [A] les remet." "Windows a refus%EA% une partie du changement."
 goto :TOGGLE_PROTECTIONS_NOYAU
 
 :DESACTIVER_DEFENDER_SECTION
-if not "!SKIP_PAUSE!"=="0" goto :DESACTIVER_DEFENDER_RUN
-cls
-echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
-echo %COLOR_WHITE%Voulez-vous vraiment desactiver Windows Defender ?%COLOR_RESET%
-echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
+call :SCREEN_HEADER " D%EM%SACTIVATION DE WINDOWS DEFENDER"
+echo %COLOR_WHITE%  D%EA%sactive Windows Defender, SmartScreen et les t%AX%ches planifi%EA%es associ%EA%es.%COLOR_RESET%
 echo.
-echo %COLOR_RED%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%La desactivation retire l'antivirus et l'analyse en temps reel.%COLOR_RESET%
-echo %COLOR_RED%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Plusieurs protections associees seront aussi reduites.%COLOR_RESET%
-echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Le gain de ressources varie selon le PC.%COLOR_RESET%
-echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Defender pourra etre reactive depuis ce menu.%COLOR_RESET%
-echo %COLOR_WHITE%  Utilisez cette option seulement si un autre antivirus protege deja le PC.%COLOR_RESET%
-echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Si Windows bloque l'action, desactivez d'abord%COLOR_RESET%
-echo %COLOR_WHITE%la protection contre les modifications dans Securite Windows.%COLOR_RESET%
-echo.
-call :ASK_IF_INTERACTIVE "%STYLE_BOLD%%COLOR_YELLOW%Desactiver Windows Defender ? [O=Desactiver / N=Annuler] : %COLOR_RESET%"
-if !errorlevel! NEQ 0 exit /b
-:DESACTIVER_DEFENDER_RUN
-call :SCREEN_HEADER " DESACTIVATION DE WINDOWS DEFENDER"
-echo %COLOR_WHITE%  Desactive Windows Defender, SmartScreen et les taches planifiees associees.%COLOR_RESET%
-echo.
-echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Verification de la protection contre les modifications...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%V%EA%rification de la protection contre les modifications...%COLOR_RESET%
 call :PS_CALL DEFENDER_TAMPER
 if !errorlevel! NEQ 0 (
-    echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%La protection contre les modifications est encore activee.%COLOR_RESET%
-    if "!SKIP_PAUSE!"=="1" (
-        echo %COLOR_WHITE%Defender est conserve.%COLOR_RESET%
-        echo %COLOR_WHITE%Modifiez l'option dans Securite Windows, puis recommencez.%COLOR_RESET%
-        goto :DEFENDER_SECTION_END
-    )
-    echo %COLOR_WHITE%La desactivation est arretee avant de laisser Defender dans un etat partiel.%COLOR_RESET%
-    echo %COLOR_WHITE%Desactivez-la manuellement dans Securite Windows, puis relancez cette action.%COLOR_RESET%
-    pause
-    exit /b 1
+    echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%La protection contre les modifications est encore activ%EA%e.%COLOR_RESET%
+    exit /b 2
 )
 
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Desactivation des preferences Defender...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%D%EA%sactivation des pr%EA%f%EA%rences Defender...%COLOR_RESET%
 call :PS_CALL DEFENDER_OFF
 if !errorlevel! NEQ 0 (
-    echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Preferences Defender non confirmees ; services laisses actifs.%COLOR_RESET%
-    echo %COLOR_WHITE%Defender se met peut-etre a jour : relancez cette option dans quelques minutes.%COLOR_RESET%
+    echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Pr%EA%f%EA%rences Defender non confirm%EA%es ; services laisses actifs.%COLOR_RESET%
+    echo %COLOR_WHITE%Defender se met peut-%EX%tre %AG% jour : relancez cette option dans quelques minutes.%COLOR_RESET%
     exit /b 1
 )
 
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Desactivation des services Windows Defender...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%D%EA%sactivation des services Windows Defender...%COLOR_RESET%
 for %%S in (WinDefend WdNisSvc Sense SecurityHealthService) do sc stop %%S >nul 2>&1
 for %%S in (WinDefend WdNisSvc Sense WdBoot WdFilter WdNisDrv SecurityHealthService) do sc config %%S start= disabled >nul 2>&1
 for %%S in (Sense WdBoot WdFilter WdNisDrv WdNisSvc WinDefend SecurityHealthService) do reg query "HKLM\SYSTEM\CurrentControlSet\Services\%%S" >nul 2>&1 && reg add "HKLM\SYSTEM\CurrentControlSet\Services\%%S" /v "Start" /t REG_DWORD /d 4 /f >nul 2>&1
 
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Desactivation de la protection en temps reel...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%D%EA%sactivation de la protection en temps r%EA%el...%COLOR_RESET%
 call :REG_BLOCK RBLK_35 && goto :REG_DONE_RBLK_35
 REM WINOPT_REG_START RBLK_35
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows Defender\Real-Time Protection" /v "DisableRealtimeMonitoring" /t REG_DWORD /d 1 /f >nul 2>&1
@@ -3386,7 +3293,7 @@ reg add "HKLM\SOFTWARE\Microsoft\Windows Defender\Real-Time Protection" /v "Disa
 REM WINOPT_REG_END RBLK_35
 :REG_DONE_RBLK_35
 
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Desactivation des politiques Windows Defender...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%D%EA%sactivation des politiques Windows Defender...%COLOR_RESET%
 call :REG_BLOCK RBLK_36 && goto :REG_DONE_RBLK_36
 REM WINOPT_REG_START RBLK_36
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows Defender" /v "DisableAntiSpyware" /t REG_DWORD /d 1 /f >nul 2>&1
@@ -3398,65 +3305,25 @@ reg add "HKLM\SOFTWARE\Microsoft\Windows Defender" /v "SmartLockerMode" /t REG_D
 REM WINOPT_REG_END RBLK_36
 :REG_DONE_RBLK_36
 
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Desactivation des taches planifiees de Defender et ExploitGuard...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%D%EA%sactivation des t%AX%ches planifi%EA%es de Defender et ExploitGuard...%COLOR_RESET%
 call :SET_TASK_ENABLED "Microsoft\Windows\Windows Defender\Windows Defender Cleanup;Microsoft\Windows\Windows Defender\Windows Defender Scheduled Scan;Microsoft\Windows\Windows Defender\Windows Defender Update;Microsoft\Windows\Windows Defender\Windows Defender Cache Maintenance;Microsoft\Windows\Windows Defender\Windows Defender Verification;Microsoft\Windows\ExploitGuard\ExploitGuard MDM policy Refresh" false >nul
 
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Desactivation de SmartScreen...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%D%EA%sactivation de SmartScreen...%COLOR_RESET%
 call :APPLY_SMARTSCREEN_DISABLE_EXTRA
 call :PS_CALL DEFENDER_STATE
 if !errorlevel! EQU 3 (
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Preferences Defender et SmartScreen desactives.%COLOR_RESET%
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Desactivation de Defender demandee. Protection reduite selon Windows.%COLOR_RESET%
-    call :FINISH_ACTION "Reglages Windows Defender"
+    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Pr%EA%f%EA%rences Defender et SmartScreen d%EA%sactiv%EA%s.%COLOR_RESET%
+    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%D%EA%sactivation de Defender demand%EA%e. Protection r%EA%duite selon Windows.%COLOR_RESET%
     exit /b 0
 )
-echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Defender toujours actif : Windows refuse la desactivation.%COLOR_RESET%
-echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Une strategie de groupe, la protection contre les falsifications ou un%COLOR_RESET%
-echo %COLOR_WHITE%        autre antivirus peut la bloquer. Verifiez l'etat dans Securite Windows.%COLOR_RESET%
-call :FINISH_ACTION "Reglages Windows Defender"
+echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Defender toujours actif : Windows refuse la d%EA%sactivation.%COLOR_RESET%
+echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Une strat%EA%gie de groupe, la protection contre les falsifications ou un%COLOR_RESET%
+echo %COLOR_WHITE%        autre antivirus peut la bloquer. V%EA%rifiez l'%EA%tat dans S%EA%curit%EA% Windows.%COLOR_RESET%
 exit /b 1
 
-:PROTECTIONS_PERF_MAX
-call :SCREEN_HEADER " MODE PERFORMANCE MAX"
-echo %COLOR_RED%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Protection de la memoire et du processeur reduite.%COLOR_RESET%
-echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Le gain varie selon le processeur et les pilotes.%COLOR_RESET%
-echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Certains anti-cheats peuvent refuser le jeu.%COLOR_RESET%
-echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%La surcharge BCD de l'hyperviseur sera supprimee.%COLOR_RESET%
-echo %COLOR_WHITE%Windows reprendra son comportement par defaut.%COLOR_RESET%
-echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Defaut Windows permet de restaurer la base de securite.%COLOR_RESET%
-echo %COLOR_WHITE%Certaines protections, dont CFG et LSA, restent conservees.%COLOR_RESET%
-echo.
-echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
-echo.
-echo %STYLE_BOLD%%COLOR_YELLOW%Appliquer malgre la protection reduite ?%COLOR_RESET%
-call :AZCHOICE ON "%STYLE_BOLD%%COLOR_YELLOW%Votre choix [O=Appliquer / N=Annuler] : %COLOR_RESET%"
-if !errorlevel! NEQ 1 goto :TOGGLE_PROTECTIONS_NOYAU
-
-set "SKIP_PAUSE_TMP=!SKIP_PAUSE!"
-set "PROFIL_USAGE_TMP=!PROFIL_USAGE!"
-set "PROFIL_USAGE=1"
-set "SKIP_PAUSE=1"
-call :INIT_PROFILS
-set "SECURITY_FORCE_PERF_MAX=1"
-call :APPLIQUER_PROFIL_SECURITE
-set "SECURITY_APPLY_RC=!errorlevel!"
-set "SECURITY_FORCE_PERF_MAX="
-set "PROFIL_USAGE=!PROFIL_USAGE_TMP!"
-set "PROFIL_USAGE_TMP="
-set "SKIP_PAUSE=!SKIP_PAUSE_TMP!"
-set "SKIP_PAUSE_TMP="
-if "!SECURITY_APPLY_RC!"=="0" echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Reglages Performance max demandes : protections reduites.%COLOR_RESET%
-set "SECURITY_APPLY_RC="
-
-call :FINISH_ACTION "Mode Performance max"
-goto :TOGGLE_PROTECTIONS_NOYAU
-
-:PROTECTIONS_RETURN
-goto :MENU_PRINCIPAL
-
 :APPLY_SMARTSCREEN_DISABLE_EXTRA
-echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%La protection peut etre restauree depuis le profil Defender.%COLOR_RESET%
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Desactivation de SmartScreen sur Windows, AppHost et Edge...%COLOR_RESET%
+echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%La protection peut %EX%tre restaur%EA%e depuis le profil Defender.%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%D%EA%sactivation de SmartScreen sur Windows, AppHost et Edge...%COLOR_RESET%
 call :REG_BLOCK RBLK_32 && goto :REG_DONE_RBLK_32
 REM WINOPT_REG_START RBLK_32
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\System" /v "EnableSmartScreen" /t REG_DWORD /d 0 /f >nul 2>&1
@@ -3471,11 +3338,11 @@ reg add "HKCU\Software\Policies\Microsoft\Edge" /v "SmartScreenEnabled" /t REG_D
 reg add "HKCU\Software\Policies\Microsoft\Edge" /v "SmartScreenPuaEnabled" /t REG_DWORD /d 0 /f >nul 2>&1
 REM WINOPT_REG_END RBLK_32
 :REG_DONE_RBLK_32
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%SmartScreen desactive sur les principales surfaces Windows.%COLOR_RESET%
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%SmartScreen d%EA%sactiv%EA% sur les principales surfaces Windows.%COLOR_RESET%
 exit /b
 
 :RESTORE_SMARTSCREEN_DEFAULT_EXTRA
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Restauration SmartScreen par defaut...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Restauration SmartScreen par d%EA%faut...%COLOR_RESET%
 call :REG_BLOCK RBLK_33 && goto :REG_DONE_RBLK_33
 REM WINOPT_REG_START RBLK_33
 reg delete "HKLM\SOFTWARE\Policies\Microsoft\Windows\System" /v "EnableSmartScreen" /f >nul 2>&1
@@ -3493,32 +3360,58 @@ REM WINOPT_REG_END RBLK_33
 exit /b
 
 :TOGGLE_DEFENDER
-set "SKIP_PAUSE=0"
-call :SCREEN_HEADER " GERER WINDOWS DEFENDER"
-echo %COLOR_WHITE%  Windows Defender analyse les fichiers et programmes en temps reel.%COLOR_RESET%
-echo %COLOR_WHITE%  Windows peut proteger Defender contre les modifications.%COLOR_RESET%
-echo %COLOR_WHITE%  Dans ce cas, certaines actions du script seront bloquees.%COLOR_RESET%
+call :SCREEN_HEADER " ANTIVIRUS DEFENDER"
+echo   %COLOR_WHITE%Defender surveille vos fichiers et vos programmes. %EM%tat : !ETAT_DEFENDER!
 echo.
-echo %COLOR_YELLOW%[1]%COLOR_RESET% %COLOR_GREEN%REACTIVER DEFENDER%COLOR_RESET% : Antivirus et SmartScreen
-echo %COLOR_YELLOW%[2]%COLOR_RESET% %COLOR_RED%DESACTIVER DEFENDER%COLOR_RESET% : Protection fortement reduite
-call :SUBMENU_CHOICE "Gestion Windows" "Choisissez une option [1, 2, M] : " 12M
-if !errorlevel! EQU 3 goto :MENU_GESTION_WINDOWS
-if !errorlevel! EQU 2 (
-  call :DESACTIVER_DEFENDER_SECTION
-  goto :TOGGLE_DEFENDER
+echo   %STYLE_TOUCHE%[A]%COLOR_RESET% %STYLE_BOLD%%COLOR_WHITE%Protection compl%EG%te%COLOR_RESET%   %COLOR_GREEN%^<-- conseill%EA%%COLOR_RESET%
+echo       %STYLE_GRIS%Remet Defender, SmartScreen et les analyses normales.%COLOR_RESET%
+echo.
+echo   %STYLE_TOUCHE%[B]%COLOR_RESET% %STYLE_BOLD%%COLOR_WHITE%Alleger les analyses%COLOR_RESET%
+echo       %STYLE_GRIS%Reste prot%EA%g%EA%. L'analyse planifi%EA%e ralentit moins le PC.%COLOR_RESET%
+echo.
+echo   %STYLE_TOUCHE%[C]%COLOR_RESET% %STYLE_BOLD%%COLOR_RED%Couper Defender%COLOR_RESET%
+echo       %STYLE_GRIS%Seulement si un autre antivirus prot%EG%ge d%EA%j%AG% ce PC.%COLOR_RESET%
+call :SUBMENU_CHOICE "Defender [A/B/C/M] : " ABCM
+set "DEFENDER_CHOIX=!errorlevel!"
+if !DEFENDER_CHOIX! GEQ 4 goto :MENU_REGLAGES
+if !DEFENDER_CHOIX! EQU 1 (
+    call :OUTIL_DEBUT "ANTIVIRUS DEFENDER" "Protection compl%EG%te"
+    call :ACTIVER_DEFENDER_SECTION >"!AIO_LOG!" 2>&1
+    call :OUTIL_FIN !errorlevel! "Complet apr%EG%s un red%EA%marrage." "Windows a refus%EA% une partie du changement."
 )
-if !errorlevel! EQU 1 (
-  call :ACTIVER_DEFENDER_SECTION
-  goto :TOGGLE_DEFENDER
+if !DEFENDER_CHOIX! EQU 2 (
+    call :OUTIL_DEBUT "ANTIVIRUS DEFENDER" "Analyses all%EA%g%EA%es"
+    call :ALLEGER_DEFENDER_SECTION >"!AIO_LOG!" 2>&1
+    call :OUTIL_FIN !errorlevel! "Defender reste actif." "Windows a refus%EA% une partie du changement."
 )
+if !DEFENDER_CHOIX! EQU 3 call :COUPER_DEFENDER
+call :LIRE_ETATS
 goto :TOGGLE_DEFENDER
+
+:COUPER_DEFENDER
+call :SCREEN_HEADER " COUPER DEFENDER"
+echo   %COLOR_YELLOW%Ce PC n'aura plus d'antivirus, sauf si un autre est d%EA%j%AG% install%EA%.%COLOR_RESET%
+echo   %COLOR_WHITE%Vous pourrez le remettre ici, avec [A].%COLOR_RESET%
+echo.
+call :ASK_CONFIRM "Couper Defender ? [O/N] : "
+if !errorlevel! NEQ 0 exit /b 0
+call :OUTIL_DEBUT "ANTIVIRUS DEFENDER" "Defender coup%EA%"
+call :DESACTIVER_DEFENDER_SECTION >"!AIO_LOG!" 2>&1
+set "OUTIL_RC=!errorlevel!"
+if "!OUTIL_RC!"=="2" (
+    call :OUTIL_FIN 1 "" "Rien n'a chang%EA% : Windows prot%EG%ge Defender. Une touche ouvre la bonne page." "Coupez-y la protection contre les falsifications, puis recommencez ici."
+    start "" windowsdefender://threatsettings
+    exit /b 0
+)
+call :OUTIL_FIN !OUTIL_RC! "Complet apr%EG%s un red%EA%marrage." "Defender reste actif : Windows ou un autre antivirus refuse."
+exit /b 0
 
 :ACTIVER_DEFENDER_SECTION
 call :SCREEN_HEADER " ACTIVATION DE WINDOWS DEFENDER"
-echo %COLOR_WHITE%  Reactive Defender sans ecraser les regles ASR ni CFA.%COLOR_RESET%
+echo %COLOR_WHITE%  R%EA%active Defender sans %EA%craser les r%EG%gles ASR ni CFA.%COLOR_RESET%
 echo.
 set "DEFENDER_ACTION_ERROR=0"
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Reactivation des services Windows Defender...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%R%EA%activation des services Windows Defender...%COLOR_RESET%
 sc query WinDefend >nul 2>&1
 if !errorlevel! EQU 0 sc config WinDefend start= auto >nul 2>&1
 for %%S in (WdNisSvc Sense SecurityHealthService WdNisDrv) do (
@@ -3542,7 +3435,7 @@ for %%S in (WdBoot WdFilter) do (
     if !errorlevel! NEQ 0 set "DEFENDER_ACTION_ERROR=1"
 )
 
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Suppression des politiques de desactivation ajoutees par l'outil...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Suppression des politiques de d%EA%sactivation ajout%EA%es par l'outil...%COLOR_RESET%
 call :REG_BLOCK RBLK_34 && goto :REG_DONE_RBLK_34
 REM WINOPT_REG_START RBLK_34
 for %%V in (DisableRealtimeMonitoring DisableIOAVProtection DisableScriptScanning DisableBehaviorMonitoring DisableOnAccessProtection DisableArchiveScanning DisableEmailScanning DisableRemovableDriveScanning DisableScanningMappedNetworkDrivesForFullScan DisableScanningNetworkFiles) do reg delete "HKLM\SOFTWARE\Policies\Microsoft\Windows Defender\Real-Time Protection" /v "%%V" /f >nul 2>&1
@@ -3554,7 +3447,7 @@ REM WINOPT_REG_END RBLK_34
 :REG_DONE_RBLK_34
 call :RESTORE_SMARTSCREEN_DEFAULT_EXTRA
 
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Reactivation des protections principales...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%R%EA%activation des protections principales...%COLOR_RESET%
 call :RESTORE_DEFENDER_PERF_SECTION
 if !errorlevel! NEQ 0 set "DEFENDER_ACTION_ERROR=1"
 call :PS_CALL DEFENDER_ON
@@ -3564,11 +3457,10 @@ for %%T in ("Microsoft\Windows\Windows Defender\Windows Defender Cleanup" "Micro
 call :PS_CALL DEFENDER_STATE
 if !errorlevel! NEQ 0 set "DEFENDER_ACTION_ERROR=1"
 if "!DEFENDER_ACTION_ERROR!"=="0" (
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Defender reactive ; ASR et CFA existants conserves.%COLOR_RESET%
+    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Defender r%EA%activ%EA% ; ASR et CFA existants conserv%EA%s.%COLOR_RESET%
 ) else (
-    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Defender reste partiel ou gere par une politique externe.%COLOR_RESET%
+    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Defender reste partiel ou g%EA%r%EA% par une politique externe.%COLOR_RESET%
 )
-call :FINISH_ACTION "Reglages Windows Defender"
 exit /b !DEFENDER_ACTION_ERROR!
 
 :SET_TASK_ENABLED
@@ -3579,117 +3471,58 @@ call :PS_CALL TASKS SHOW
 set "WINOPT_TASK_RC=!errorlevel!"
 endlocal & set "WINOPT_PS_PIPE=%WINOPT_PS_PIPE%" & exit /b %WINOPT_TASK_RC%
 
-:DEFENDER_SECTION_END
-exit /b 1
-
 :ALLEGER_DEFENDER_SECTION
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Defender reste actif : allegement de ses analyses...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Defender reste actif : all%EA%gement de ses analyses...%COLOR_RESET%
 call :PS_CALL DEFENDER_LIGHT
 if !errorlevel! NEQ 0 (
-    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Allegement Defender partiel ou refuse par Windows.%COLOR_RESET%
+    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%All%EA%gement Defender partiel ou refus%EA% par Windows.%COLOR_RESET%
     exit /b 1
 )
 reg delete "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\MsMpEng.exe\PerfOptions" /v CpuPriorityClass /f >nul 2>&1
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Analyses Defender allegees et relues.%COLOR_RESET%
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Analyses Defender all%EA%g%EA%es et relues.%COLOR_RESET%
 exit /b 0
 
 :RESTORE_DEFENDER_PERF_SECTION
 call :PS_CALL DEFENDER_UNLIGHT
 if !errorlevel! EQU 2 exit /b 0
 if !errorlevel! NEQ 0 (
-    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Restauration Defender incomplete ou refusee. Capture conservee.%COLOR_RESET%
+    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Restauration Defender incompl%EG%te ou refus%EA%e. Capture conserv%EA%e.%COLOR_RESET%
     exit /b 1
 )
 reg delete "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\MsMpEng.exe\PerfOptions" /v CpuPriorityClass /f >nul 2>&1
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Valeurs Defender precedentes restaurees et relues.%COLOR_RESET%
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Valeurs Defender pr%EA%c%EA%dentes restaur%EA%es et relues.%COLOR_RESET%
 exit /b 0
-
-:TOGGLE_UAC
-set "SKIP_PAUSE=0"
-call :SCREEN_HEADER " GERER UAC : CONTROLE DE COMPTE UTILISATEUR"
-echo %COLOR_WHITE%  L'UAC affiche une invite de confirmation avant toute action admin.%COLOR_RESET%
-echo %COLOR_WHITE%  Le desactiver supprime ces confirmations pour toutes les applications.%COLOR_RESET%
-echo.
-echo %COLOR_YELLOW%[1]%COLOR_RESET% %COLOR_GREEN%Activer UAC : confirmations administrateur%COLOR_RESET%
-echo %COLOR_YELLOW%[2]%COLOR_RESET% %COLOR_RED%Desactiver UAC : moins de confirmations%COLOR_RESET%
-call :SUBMENU_CHOICE "Gestion Windows" "Choisissez une option [1, 2, M] : " 12M
-if !errorlevel! EQU 3 goto :MENU_GESTION_WINDOWS
-if !errorlevel! EQU 2 (
-  call :DESACTIVER_UAC_SECTION
-  goto :TOGGLE_UAC
-)
-if !errorlevel! EQU 1 (
-  call :ACTIVER_UAC_SECTION
-  goto :TOGGLE_UAC
-)
-goto :TOGGLE_UAC
 
 :ACTIVER_UAC_SECTION
 call :SCREEN_HEADER " ACTIVATION DE L'UAC"
-echo %COLOR_WHITE%  Reactive le Controle de compte utilisateur.%COLOR_RESET%
-echo %COLOR_WHITE%  Les confirmations administrateur seront de nouveau affichees.%COLOR_RESET%
+echo %COLOR_WHITE%  R%EA%active le Contr%OX%le de compte utilisateur.%COLOR_RESET%
+echo %COLOR_WHITE%  Les confirmations administrateur seront de nouveau affich%EA%es.%COLOR_RESET%
 echo.
-echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
 echo.
-echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Les demandes de confirmation administrateur seront de nouveau affichees.%COLOR_RESET%
+echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Les demandes de confirmation administrateur seront de nouveau affich%EA%es.%COLOR_RESET%
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Activation de l'UAC...%COLOR_RESET%
-reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System" /v EnableLUA /t REG_DWORD /d 1 /f >nul 2>&1
+reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System" /v EnableLUA /t REG_DWORD /d 1 /f >nul 2>&1 || exit /b 1
 reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System" /v ConsentPromptBehaviorAdmin /t REG_DWORD /d 5 /f >nul 2>&1
 reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System" /v PromptOnSecureDesktop /t REG_DWORD /d 1 /f >nul 2>&1
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Activation de l'UAC demandee.%COLOR_RESET%
-call :FINISH_ACTION "Reglage UAC"
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Activation de l'UAC demand%EA%e.%COLOR_RESET%
 exit /b 0
 
 :DESACTIVER_UAC_SECTION
-if not "!SKIP_PAUSE!"=="0" goto :DESACTIVER_UAC_RUN
-call :SCREEN_HEADER " CONFIRMATION : DESACTIVER L'UAC"
-echo %COLOR_RED%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Les confirmations administrateur seront supprimees.%COLOR_RESET%
-echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Les applications pourront obtenir des droits eleves sans invite.%COLOR_RESET%
-echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Windows Defender et SmartScreen ne changent pas.%COLOR_RESET%
-echo %COLOR_WHITE%  Le reglage est reversible depuis le menu UAC.%COLOR_RESET%
-echo.
-call :ASK_IF_INTERACTIVE "%STYLE_BOLD%%COLOR_YELLOW%Desactiver l'UAC ? [O=Desactiver / N=Annuler] : %COLOR_RESET%"
-if !errorlevel! NEQ 0 exit /b
-:DESACTIVER_UAC_RUN
-call :SCREEN_HEADER " DESACTIVATION DE L'UAC"
-echo %COLOR_WHITE%  Desactive uniquement le Controle de compte utilisateur.%COLOR_RESET%
-echo %COLOR_RED%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Les applications pourront obtenir des droits eleves%COLOR_RESET%
+call :SCREEN_HEADER " D%EM%SACTIVATION DE L'UAC"
+echo %COLOR_WHITE%  D%EA%sactive uniquement le Contr%OX%le de compte utilisateur.%COLOR_RESET%
+echo %COLOR_RED%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Les applications pourront obtenir des droits %EA%lev%EA%s%COLOR_RESET%
 echo %COLOR_WHITE%sans demander de confirmation.%COLOR_RESET%
-echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Effectif apres redemarrage et reversible depuis ce menu.%COLOR_RESET%
+echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Effectif apr%EG%s red%EA%marrage et r%EA%versible depuis ce menu.%COLOR_RESET%
 echo.
-echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Desactivation de l'UAC...%COLOR_RESET%
-reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System" /v EnableLUA /t REG_DWORD /d 0 /f >nul 2>&1
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Desactivation de l'UAC demandee.%COLOR_RESET%
-call :FINISH_ACTION "Reglage UAC"
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%D%EA%sactivation de l'UAC...%COLOR_RESET%
+reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System" /v EnableLUA /t REG_DWORD /d 0 /f >nul 2>&1 || exit /b 1
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%D%EA%sactivation de l'UAC demand%EA%e.%COLOR_RESET%
 exit /b 0
-
-:TOGGLE_ANIMATIONS
-set "SKIP_PAUSE=0"
-call :SCREEN_HEADER " GERER LES ANIMATIONS WINDOWS"
-echo %COLOR_WHITE%  Les animations utilisent un peu de processeur et de carte graphique.%COLOR_RESET%
-echo %COLOR_WHITE%  Les desactiver peut rendre l'interface plus reactive,%COLOR_RESET%
-echo %COLOR_WHITE%  mais moins fluide visuellement.%COLOR_RESET%
-echo.
-echo %COLOR_YELLOW%[1]%COLOR_RESET% %COLOR_GREEN%Activer les animations Windows : interface standard%COLOR_RESET%
-echo %COLOR_YELLOW%[2]%COLOR_RESET% %COLOR_RED%Desactiver les animations Windows : interface plus rapide%COLOR_RESET%
-call :SUBMENU_CHOICE "Gestion Windows" "Choisissez une option [1, 2, M] : " 12M
-if !errorlevel! EQU 3 goto :MENU_GESTION_WINDOWS
-if !errorlevel! EQU 2 (
-  call :DESACTIVER_ANIMATIONS_SECTION
-  goto :TOGGLE_ANIMATIONS
-)
-if !errorlevel! EQU 1 (
-  call :ACTIVER_ANIMATIONS_SECTION
-  goto :TOGGLE_ANIMATIONS
-)
-goto :TOGGLE_ANIMATIONS
 
 :ACTIVER_ANIMATIONS_SECTION
 call :SCREEN_HEADER " ACTIVATION DES ANIMATIONS WINDOWS"
-echo %COLOR_WHITE%  Reactive les animations, la transparence et les effets visuels Windows.%COLOR_RESET%
+echo %COLOR_WHITE%  R%EA%active les animations, la transparence et les effets visuels Windows.%COLOR_RESET%
 echo.
-echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
 echo.
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Activation des animations et effets visuels...%COLOR_RESET%
 
@@ -3721,32 +3554,19 @@ REM WINOPT_REG_END RBLK_38
 :REG_DONE_RBLK_38
 
 if "!UI_ANIMATIONS_RC!"=="0" (
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Animations activees.%COLOR_RESET%
+    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Animations activ%EA%es.%COLOR_RESET%
 ) else (
-    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Animations non modifiees ; autres reglages appliques.%COLOR_RESET%
+    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Animations non modifi%EA%es ; autres r%EA%glages appliqu%EA%s.%COLOR_RESET%
 )
-set "UI_ANIMATIONS_RC="
-call :FINISH_ACTION "Reglages animations"
-exit /b 0
+exit /b !UI_ANIMATIONS_RC!
 
 :DESACTIVER_ANIMATIONS_SECTION
-if not "!SKIP_PAUSE!"=="0" goto :DESACTIVER_ANIMATIONS_RUN
-call :SCREEN_HEADER " CONFIRMATION : DESACTIVER LES ANIMATIONS WINDOWS"
-echo %COLOR_RED%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Animations et transparence seront desactivees.%COLOR_RESET%
-echo %COLOR_WHITE%L'interface paraitra moins fluide.%COLOR_RESET%
-echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Reglage reversible depuis ce menu.%COLOR_RESET%
-echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Une reconnexion peut etre necessaire.%COLOR_RESET%
+call :SCREEN_HEADER " D%EM%SACTIVATION DES ANIMATIONS WINDOWS"
+echo %COLOR_WHITE%  D%EA%sactive les animations et effets visuels pour r%EA%duire la charge graphique.%COLOR_RESET%
+echo %COLOR_RED%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Interface moins anim%EA%e et transparence d%EA%sactiv%EA%e.%COLOR_RESET%
+echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%R%EA%versible depuis ce menu ; reconnexion parfois n%EA%cessaire.%COLOR_RESET%
 echo.
-call :ASK_IF_INTERACTIVE "%STYLE_BOLD%%COLOR_YELLOW%Desactiver les animations ? [O=Desactiver / N=Annuler] : %COLOR_RESET%"
-if !errorlevel! NEQ 0 exit /b
-:DESACTIVER_ANIMATIONS_RUN
-call :SCREEN_HEADER " DESACTIVATION DES ANIMATIONS WINDOWS"
-echo %COLOR_WHITE%  Desactive les animations et effets visuels pour reduire la charge graphique.%COLOR_RESET%
-echo %COLOR_RED%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Interface moins animee et transparence desactivee.%COLOR_RESET%
-echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Reversible depuis ce menu ; reconnexion parfois necessaire.%COLOR_RESET%
-echo.
-echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Desactivation des animations et effets visuels...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%D%EA%sactivation des animations et effets visuels...%COLOR_RESET%
 
 reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\VisualEffects" /v VisualFXSetting /t REG_DWORD /d 3 /f >nul 2>&1
 reg add "HKCU\Control Panel\Desktop\WindowMetrics" /v MinAnimate /t REG_SZ /d "0" /f >nul 2>&1
@@ -3768,253 +3588,83 @@ REM WINOPT_REG_END RBLK_39
 :REG_DONE_RBLK_39
 
 if "!UI_ANIMATIONS_RC!"=="0" (
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Animations desactivees.%COLOR_RESET%
+    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Animations d%EA%sactiv%EA%es.%COLOR_RESET%
 ) else (
-    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Animations non modifiees ; autres reglages appliques.%COLOR_RESET%
+    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Animations non modifi%EA%es ; autres r%EA%glages appliqu%EA%s.%COLOR_RESET%
 )
-set "UI_ANIMATIONS_RC="
-call :FINISH_ACTION "Reglages animations"
-exit /b 0
+exit /b !UI_ANIMATIONS_RC!
 
 :SCREEN_HEADER
 cls
-echo %COLOR_CYAN%===============================================================================%COLOR_RESET%
-echo %STYLE_BOLD%%COLOR_WHITE%%~1%COLOR_RESET%
-echo %COLOR_CYAN%===============================================================================%COLOR_RESET%
+setlocal
+set "SH_TITRE=%~1                                                                               "
 echo.
+echo  %STYLE_TITRE% !SH_TITRE:~0,75! %COLOR_RESET%
+echo.
+endlocal
 exit /b 0
 
-:MENU_IA_WIDGETS_RECALL
-set "SKIP_PAUSE=0"
-call :SCREEN_HEADER " GERER COPILOT, WIDGETS ET RECALL WINDOWS 11"
-echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Ces fonctions concernent Windows 11.%COLOR_RESET%
-echo %COLOR_WHITE%Les reglages sont ignores lorsqu'une fonction est absente.%COLOR_RESET%
-echo.
-echo %STYLE_BOLD%%COLOR_BLUE%--- COPILOT ---%COLOR_RESET%
-echo %COLOR_YELLOW%[1]%COLOR_RESET% %COLOR_GREEN%Activer : Copilot%COLOR_RESET%
-echo %COLOR_YELLOW%[2]%COLOR_RESET% %COLOR_RED%Desactiver : Copilot%COLOR_RESET%
-echo.
-echo %STYLE_BOLD%%COLOR_BLUE%--- WIDGETS ---%COLOR_RESET%
-echo %COLOR_YELLOW%[3]%COLOR_RESET% %COLOR_GREEN%Activer : Widgets%COLOR_RESET%
-echo %COLOR_YELLOW%[4]%COLOR_RESET% %COLOR_RED%Desactiver : Widgets%COLOR_RESET%
-echo.
-echo %STYLE_BOLD%%COLOR_BLUE%--- RECALL WINDOWS 11 24H2 ---%COLOR_RESET%
-echo %COLOR_YELLOW%[5]%COLOR_RESET% %COLOR_GREEN%Activer : Recall%COLOR_RESET%
-echo %COLOR_YELLOW%[6]%COLOR_RESET% %COLOR_RED%Desactiver : Recall%COLOR_RESET%
-echo.
-echo %STYLE_BOLD%%COLOR_BLUE%--- IA D'EDGE ET DE CHROME ---%COLOR_RESET%
-echo %COLOR_YELLOW%[7]%COLOR_RESET% %COLOR_GREEN%Activer : IA des navigateurs%COLOR_RESET%
-echo %COLOR_YELLOW%[8]%COLOR_RESET% %COLOR_RED%Desactiver : IA des navigateurs%COLOR_RESET%
-echo.
-echo %COLOR_YELLOW%[D]%COLOR_RESET% %COLOR_RED%Desactiver Copilot, Widgets et Recall%COLOR_RESET%
-call :SUBMENU_CHOICE "Gestion Windows" "Choisissez une option [1-8, D, M] : " 12345678DM
-if !errorlevel! EQU 10 goto :MENU_GESTION_WINDOWS
-if !errorlevel! EQU 9 goto :MENU_IA_OPTION_8_GATE
-if !errorlevel! EQU 8 goto :MENU_IA_NAV_OFF
-if !errorlevel! EQU 7 goto :MENU_IA_NAV_ON
-if !errorlevel! EQU 6 goto :MENU_IA_OPTION_6_GATE
-if !errorlevel! EQU 5 goto :MENU_IA_OPTION_5
-if !errorlevel! EQU 4 goto :MENU_IA_OPTION_4_GATE
-if !errorlevel! EQU 3 goto :MENU_IA_OPTION_3
-if !errorlevel! EQU 2 goto :MENU_IA_OPTION_2_GATE
-if !errorlevel! EQU 1 goto :MENU_IA_OPTION_1
-goto :MENU_IA_WIDGETS_RECALL
-
-:MENU_IA_NAV_ON
-call :SCREEN_HEADER " ACTIVATION DE L'IA D'EDGE ET DE CHROME"
-call :CORE_ACTIVER_IA_NAVIGATEURS
-if !errorlevel! EQU 0 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%IA des navigateurs rendue a leurs reglages. Redemarrez-les.%COLOR_RESET%
-if !errorlevel! NEQ 0 echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Retrait des strategies IA non confirme.%COLOR_RESET%
-call :FINISH_ACTION "IA des navigateurs"
-goto :MENU_IA_WIDGETS_RECALL
-
-:MENU_IA_NAV_OFF
-call :SCREEN_HEADER " DESACTIVATION DE L'IA D'EDGE ET DE CHROME"
-echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Gemini, mode IA, aide a l'ecriture et themes IA, pour tous les comptes.%COLOR_RESET%
-echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Modeles IA locaux non telecharges ; Chrome efface le sien.%COLOR_RESET%
-echo.
-call :CORE_DESACTIVER_IA_NAVIGATEURS
-if !errorlevel! EQU 0 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%IA d'Edge et de Chrome coupee. Redemarrez les navigateurs.%COLOR_RESET%
-if !errorlevel! NEQ 0 echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Strategies IA des navigateurs non confirmees.%COLOR_RESET%
-call :FINISH_ACTION "IA des navigateurs"
-goto :MENU_IA_WIDGETS_RECALL
-
-:MENU_IA_OPTION_8_GATE
-if not "!SKIP_PAUSE!"=="0" goto :MENU_IA_OPTION_8
-cls
-echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
-echo %COLOR_WHITE%Confirmer la desactivation de Copilot, Widgets et Recall ?%COLOR_RESET%
-echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
-echo.
-echo %COLOR_RED%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Les instantanes Recall deja enregistres seront SUPPRIMES du PC.%COLOR_RESET%
-echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Copilot inclut l'IA du Bloc-notes, pour tous les comptes.%COLOR_RESET%
-echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Un redemarrage peut etre necessaire.%COLOR_RESET%
-echo.
-call :ASK_IF_INTERACTIVE "%STYLE_BOLD%%COLOR_YELLOW%Desactiver les trois fonctions ? [O=Desactiver / N=Annuler] : %COLOR_RESET%"
-if !errorlevel! NEQ 0 goto :MENU_IA_WIDGETS_RECALL
-:MENU_IA_OPTION_8
-call :DESACTIVER_IA_SECTION
-if !errorlevel! NEQ 0 (
-    call :PROMPT_MANUAL_REBOOT
-    goto :MENU_IA_WIDGETS_RECALL
-)
-call :FINISH_ACTION "Toutes les fonctions IA/Widgets"
-goto :MENU_IA_WIDGETS_RECALL
-
-:DESACTIVER_IA_SECTION
-setlocal EnableDelayedExpansion
-call :SCREEN_HEADER " DESACTIVATION DE COPILOT / WIDGETS / RECALL"
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Application des restrictions Copilot, Widgets et Recall.%COLOR_RESET%
-echo.
-echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
-set "STEP_ERRORS=0"
-call :CORE_DESACTIVER_COPILOT
-if !errorlevel! NEQ 0 set /a "STEP_ERRORS+=1"
-call :CORE_DESACTIVER_WIDGETS
-if !errorlevel! NEQ 0 set /a "STEP_ERRORS+=1"
-call :CORE_DESACTIVER_RECALL
-if !errorlevel! NEQ 0 set /a "STEP_ERRORS+=1"
-set "AI_SECTION_RC=!STEP_ERRORS!"
-call :STEP_RESULT "Restrictions Copilot, Widgets et Recall appliquees" "" "Restrictions Copilot, Widgets et Recall partiellement appliquees" "" "Une strategie ou un composant indisponible peut avoir refuse une partie des reglages."
-endlocal & exit /b %AI_SECTION_RC%
-
-:MENU_IA_OPTION_6_GATE
-if not "!SKIP_PAUSE!"=="0" goto :MENU_IA_OPTION_6
-cls
-echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
-echo %COLOR_WHITE%Voulez-vous vraiment desactiver Recall ?%COLOR_RESET%
-echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
-echo.
-echo %COLOR_WHITE%Recall peut enregistrer des instantanes de votre activite.%COLOR_RESET%
-echo %COLOR_RED%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Les instantanes deja enregistres seront SUPPRIMES du PC.%COLOR_RESET%
-echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Recall pourra etre reactive depuis ce menu.%COLOR_RESET%
-echo.
-call :ASK_IF_INTERACTIVE "%STYLE_BOLD%%COLOR_YELLOW%Votre choix [O=Desactiver / N=Annuler] : %COLOR_RESET%"
-if !errorlevel! NEQ 0 goto :MENU_IA_WIDGETS_RECALL
-:MENU_IA_OPTION_6
-call :SCREEN_HEADER " DESACTIVATION DE RECALL"
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Desactivation de Recall...%COLOR_RESET%
-echo %COLOR_RED%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Suppression des instantanes existants en cours.%COLOR_RESET%
-echo.
-echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
-echo.
-call :CORE_DESACTIVER_RECALL
-if !errorlevel! EQU 0 (
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Restrictions Recall appliquees.%COLOR_RESET%
+:BASCULE_IA_NAV
+if "!ETAT_IANAV:COUP%EM%=!"=="!ETAT_IANAV!" (
+    call :OUTIL_DEBUT "IA D'EDGE ET DE CHROME" "IA d'Edge et de Chrome coup%EA%e"
+    call :CORE_DESACTIVER_IA_NAVIGATEURS >"!AIO_LOG!" 2>&1
 ) else (
-    echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Restrictions Recall non confirmees par relecture.%COLOR_RESET%
+    call :OUTIL_DEBUT "IA D'EDGE ET DE CHROME" "IA d'Edge et de Chrome remise"
+    call :CORE_ACTIVER_IA_NAVIGATEURS >"!AIO_LOG!" 2>&1
 )
-call :FINISH_ACTION "Reglages Recall"
-goto :MENU_IA_WIDGETS_RECALL
+call :OUTIL_FIN !errorlevel! "Fermez puis rouvrez vos navigateurs. La m%EX%me touche fait l'inverse." "Windows a refus%EA% une partie du changement."
+goto :MENU_REGLAGES
 
-:MENU_IA_OPTION_5
-call :SCREEN_HEADER " ACTIVATION DE RECALL"
-echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Recall pourra de nouveau enregistrer des instantanes.%COLOR_RESET%
-echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Un redemarrage peut etre necessaire.%COLOR_RESET%
-echo.
-echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
-echo.
-call :CORE_ACTIVER_RECALL
-set "AI_ACTION_RC=!errorlevel!"
-if "!AI_ACTION_RC!"=="2" (
-    set "AI_ACTION_RC="
-    echo %COLOR_CYAN%[IGNORE]%COLOR_RESET% %COLOR_WHITE%Recall n'est pas disponible sur cette version ou ce materiel.%COLOR_RESET%
-    pause
-    goto :MENU_IA_WIDGETS_RECALL
-)
-if not "!AI_ACTION_RC!"=="0" (
-    set "AI_ACTION_RC="
-    echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Recall n'a pas pu etre reactive completement.%COLOR_RESET%
-    call :PROMPT_MANUAL_REBOOT
-    goto :MENU_IA_WIDGETS_RECALL
-)
-set "AI_ACTION_RC="
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Activation de Recall terminee.%COLOR_RESET%
-call :FINISH_ACTION "Reglages Recall"
-goto :MENU_IA_WIDGETS_RECALL
-
-:MENU_IA_OPTION_4_GATE
-if not "!SKIP_PAUSE!"=="0" goto :MENU_IA_OPTION_4
-cls
-echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
-echo %COLOR_WHITE%Voulez-vous vraiment desactiver les Widgets ?%COLOR_RESET%
-echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
-echo.
-echo %COLOR_RED%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Desactiver les Widgets retire actualites et meteo.%COLOR_RESET%
-echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Reactivable depuis ce menu ; redemarrage parfois necessaire.%COLOR_RESET%
-echo.
-call :ASK_IF_INTERACTIVE "%STYLE_BOLD%%COLOR_YELLOW%Desactiver les Widgets ? [O=Desactiver / N=Annuler] : %COLOR_RESET%"
-if !errorlevel! NEQ 0 goto :MENU_IA_WIDGETS_RECALL
-:MENU_IA_OPTION_4
-call :SCREEN_HEADER " DESACTIVATION DES WIDGETS"
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Desactivation des Widgets dans la barre des taches.%COLOR_RESET%
-echo.
-echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
-echo.
-call :CORE_DESACTIVER_WIDGETS
-if !errorlevel! EQU 0 (
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Restrictions Widgets appliquees.%COLOR_RESET%
+:BASCULE_WIDGETS
+if "!ETAT_WIDGETS:COUP%EM%=!"=="!ETAT_WIDGETS!" (
+    call :OUTIL_DEBUT "WIDGETS" "Widgets coupes"
+    call :CORE_DESACTIVER_WIDGETS >"!AIO_LOG!" 2>&1
 ) else (
-    echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Strategie Widgets non confirmee par relecture.%COLOR_RESET%
+    call :OUTIL_DEBUT "WIDGETS" "Widgets remis"
+    call :CORE_ACTIVER_WIDGETS >"!AIO_LOG!" 2>&1
 )
-call :FINISH_ACTION "Reglages Widgets"
-goto :MENU_IA_WIDGETS_RECALL
+call :OUTIL_FIN !errorlevel! "Visible apr%EG%s un red%EA%marrage. La m%EX%me touche fait l'inverse." "Windows a refus%EA% une partie du changement."
+goto :MENU_REGLAGES
 
-:MENU_IA_OPTION_3
-call :SCREEN_HEADER " ACTIVATION DES WIDGETS"
-echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Les actualites et la meteo reviendront dans la barre des taches.%COLOR_RESET%
-echo.
-echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
-echo.
-call :CORE_ACTIVER_WIDGETS
-if !errorlevel! EQU 0 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% Activation Widgets demandee.
-if !errorlevel! NEQ 0 echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% Activation Widgets non confirmee.
-call :FINISH_ACTION "Reglages Widgets"
-goto :MENU_IA_WIDGETS_RECALL
-
-:MENU_IA_OPTION_2_GATE
-if not "!SKIP_PAUSE!"=="0" goto :MENU_IA_OPTION_2
-cls
-echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
-echo %COLOR_WHITE%Voulez-vous vraiment desactiver Copilot ?%COLOR_RESET%
-echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
-echo.
-echo %COLOR_RED%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Desactiver Copilot retire ses suggestions et integrations Edge.%COLOR_RESET%
-echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Desactive aussi l'IA du Bloc-notes, pour tous les comptes.%COLOR_RESET%
-echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Reactivable depuis ce menu ; redemarrage parfois necessaire.%COLOR_RESET%
-echo.
-call :ASK_IF_INTERACTIVE "%STYLE_BOLD%%COLOR_YELLOW%Desactiver Copilot ? [O=Desactiver / N=Annuler] : %COLOR_RESET%"
-if !errorlevel! NEQ 0 goto :MENU_IA_WIDGETS_RECALL
-:MENU_IA_OPTION_2
-call :SCREEN_HEADER " DESACTIVATION DE COPILOT"
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Desactivation de Copilot et de ses integrations Edge.%COLOR_RESET%
-echo.
-echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
-echo.
-call :CORE_DESACTIVER_COPILOT
-if !errorlevel! EQU 0 (
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Restrictions Copilot appliquees.%COLOR_RESET%
+:BASCULE_COPILOT
+if "!ETAT_COPILOT:COUP%EM%=!"=="!ETAT_COPILOT!" (
+    call :OUTIL_DEBUT "COPILOT" "Copilot coup%EA%, appli retir%EA%e"
+    set "WINOPT_PS_ARG1=B"
+    call :PS_CALL RETIRER_APPLIS SHOW >"!AIO_LOG!.appli" 2>&1
+    call :CORE_DESACTIVER_COPILOT >"!AIO_LOG!" 2>&1
 ) else (
-    echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Strategie Copilot non confirmee par relecture.%COLOR_RESET%
+    call :OUTIL_DEBUT "COPILOT" "Copilot remis"
+    call :CORE_ACTIVER_COPILOT >"!AIO_LOG!" 2>&1
 )
-call :FINISH_ACTION "Reglages Copilot"
-goto :MENU_IA_WIDGETS_RECALL
+call :OUTIL_FIN !errorlevel! "Visible apr%EG%s un red%EA%marrage. L'appli se reprend dans le Microsoft Store." "Windows a refus%EA% une partie du changement."
+goto :MENU_REGLAGES
 
-:MENU_IA_OPTION_1
-call :SCREEN_HEADER " ACTIVATION DE COPILOT"
-echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Reactiver Copilot restaure son bouton et ses suggestions IA.%COLOR_RESET%
-echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Reactive aussi l'IA du Bloc-notes, pour tous les comptes.%COLOR_RESET%
+:BASCULE_RECALL
+if not "!ETAT_RECALL:COUP%EM%=!"=="!ETAT_RECALL!" goto :RECALL_ACTIVER
+call :SCREEN_HEADER " RECALL"
+echo   %COLOR_WHITE%Recall prend r%EA%guli%EG%rement des captures de votre %EA%cran.%COLOR_RESET%
+echo   %COLOR_YELLOW%Les captures d%EA%j%AG% prises seront effac%EA%es, sans retour possible.%COLOR_RESET%
 echo.
-echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
-echo.
-call :CORE_ACTIVER_COPILOT
-if !errorlevel! EQU 0 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% Activation Copilot legacy demandee. L application moderne est distincte.
-if !errorlevel! NEQ 0 echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% Activation Copilot non confirmee.
-call :FINISH_ACTION "Reglages Copilot"
-goto :MENU_IA_WIDGETS_RECALL
+call :ASK_CONFIRM "Couper Recall ? [O/N] : "
+if !errorlevel! NEQ 0 goto :MENU_REGLAGES
+call :OUTIL_DEBUT "RECALL" "Recall coup%EA%"
+call :CORE_DESACTIVER_RECALL >"!AIO_LOG!" 2>&1
+call :OUTIL_FIN !errorlevel! "Recall ne prend plus de captures." "Windows a refus%EA% une partie du changement."
+goto :MENU_REGLAGES
+
+:RECALL_ACTIVER
+call :OUTIL_DEBUT "RECALL" "Recall remis"
+call :CORE_ACTIVER_RECALL >"!AIO_LOG!" 2>&1
+set "OUTIL_RC=!errorlevel!"
+if "!OUTIL_RC!"=="2" (
+    call :OUTIL_FIN 0 "Recall n'existe pas sur ce PC : rien %AG% remettre."
+) else (
+    call :OUTIL_FIN !OUTIL_RC! "Red%EA%marrez, puis activez Recall dans les Param%EG%tres." "Windows a refus%EA% une partie du changement."
+)
+goto :MENU_REGLAGES
 
 :CORE_ACTIVER_COPILOT
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Activation de Copilot, integrations Edge et IA du Bloc-notes...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Activation de Copilot, int%EA%grations Edge et IA du Bloc-notes...%COLOR_RESET%
 call :DELETE_REG_VALUE_IF_PRESENT "HKCU\Software\Policies\Microsoft\Windows\WindowsCopilot" "TurnOffWindowsCopilot"
 call :DELETE_REG_VALUE_IF_PRESENT "HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsCopilot" "TurnOffWindowsCopilot"
 reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v ShowCopilotButton /t REG_DWORD /d 1 /f >nul 2>&1
@@ -4056,7 +3706,7 @@ if !errorlevel! NEQ 0 exit /b 1
 set "WINOPT_PS_ARG1=Microsoft.Copilot"
 call :PS_CALL APP_PRESENT
 if !errorlevel! EQU 2 (
-    echo [AVERTISSEMENT] Application Copilot moderne presente. Retrait explicite : Gestion Windows, Applications, Copilot.
+    echo [AVERTISSEMENT] Application Copilot moderne pr%EA%sente. Retrait explicite : Gestion Windows, Applications, Copilot.
     exit /b 1
 )
 if !errorlevel! NEQ 0 exit /b 1
@@ -4100,12 +3750,12 @@ call :DELETE_REG_VALUE_IF_PRESENT "HKLM\SOFTWARE\Policies\Microsoft\Windows\Wind
 reg query "HKLM\SOFTWARE\Policies\Microsoft\Windows\Windows Feeds" /v EnableFeeds >nul 2>&1
 if !errorlevel! EQU 0 set "WIDGETS_ENABLE_RC=1"
 reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v TaskbarDa /t REG_DWORD /d 1 /f >nul 2>&1
-reg query "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v TaskbarDa 2>nul | findstr /R /C:"REG_DWORD[ ]*0x1[ ]*$" >nul
-if !errorlevel! NEQ 0 (
-    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% Bouton Widgets non confirme ; verifiez-le dans les Parametres.
+reg query "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v TaskbarDa 2>nul | findstr /R /C:"REG_DWORD[ ]*0x0[ ]*$" >nul
+if !errorlevel! EQU 0 (
+    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% Bouton Widgets masqu%EA% : Param%EG%tres, Personnalisation, Barre des t%AX%ches.
     set "WIDGETS_ENABLE_RC=1"
 )
-if "!WIDGETS_ENABLE_RC!"=="1" echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% Widgets actives en partie : strategie ou bouton non confirme.
+if "!WIDGETS_ENABLE_RC!"=="1" echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% Widgets activ%EA%s en partie : strat%EA%gie ou bouton non confirm%EA%.
 exit /b !WIDGETS_ENABLE_RC!
 
 :CORE_DESACTIVER_WIDGETS
@@ -4115,7 +3765,7 @@ echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Application des restrict
 for /f "tokens=3" %%B in ('reg query "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion" /v CurrentBuildNumber 2^>nul ^| findstr /i "CurrentBuildNumber"') do set "WIDGETS_BUILD=%%B"
 echo !WIDGETS_BUILD!| findstr /R /X "[0-9][0-9]*" >nul
 if errorlevel 1 (
-    echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Version de Windows illisible ; restrictions Widgets non appliquees.%COLOR_RESET%
+    echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Version de Windows illisible ; restrictions Widgets non appliqu%EA%es.%COLOR_RESET%
     endlocal & exit /b 1
 )
 set "WIDGETS_POLICY=HKLM\SOFTWARE\Policies\Microsoft\Windows\Windows Feeds"
@@ -4127,13 +3777,13 @@ if !WIDGETS_BUILD! GEQ 22000 (
 reg add "!WIDGETS_POLICY!" /v !WIDGETS_VALUE! /t REG_DWORD /d 0 /f >nul
 reg query "!WIDGETS_POLICY!" /v !WIDGETS_VALUE! 2>nul | findstr /R /C:"REG_DWORD[ ]*0x0[ ]*$" >nul
 if errorlevel 1 (
-    echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Strategie Widgets non confirmee : !WIDGETS_POLICY! / !WIDGETS_VALUE! doit etre REG_DWORD 0.%COLOR_RESET%
+    echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Strat%EA%gie Widgets non confirm%EA%e : !WIDGETS_POLICY! / !WIDGETS_VALUE! doit %EX%tre REG_DWORD 0.%COLOR_RESET%
     endlocal & exit /b 1
 )
 if !WIDGETS_BUILD! GEQ 22000 (
     reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v TaskbarDa /t REG_DWORD /d 0 /f >nul 2>&1
     reg query "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v TaskbarDa 2>nul | findstr /R /C:"REG_DWORD[ ]*0x0[ ]*$" >nul
-    if errorlevel 1 echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Strategie Widgets enregistree ; bouton a verifier dans les Parametres.%COLOR_RESET%
+    if errorlevel 1 echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Strat%EA%gie Widgets enregistr%EA%e ; bouton a v%EA%rifier dans les Param%EG%tres.%COLOR_RESET%
 )
 endlocal & exit /b 0
 
@@ -4159,7 +3809,7 @@ REM WINOPT_REG_END RBLK_42
 exit /b 0
 
 :CORE_ACTIVER_RECALL
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Activation de Recall et de ses fonctions associees...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Activation de Recall et de ses fonctions associ%EA%es...%COLOR_RESET%
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsAI" /v "DisableAIDataAnalysis" /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKCU\Software\Policies\Microsoft\Windows\WindowsAI" /v "DisableAIDataAnalysis" /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsAI" /v "AllowRecallEnablement" /t REG_DWORD /d 1 /f >nul 2>&1
@@ -4170,7 +3820,7 @@ for %%V in (DisableImageCreator DisableCocreator DisableGenerativeFill) do (
     call :DELETE_REG_VALUE_IF_PRESENT "HKLM\Software\Microsoft\Windows\CurrentVersion\Policies\Paint" "%%V"
 )
 call :CORE_REGLAGES_RECALL_COMMUNS
-echo %COLOR_WHITE%Windows retelecharge le composant : comptez 15 minutes ou plus. Laissez la fenetre ouverte.%COLOR_RESET%
+echo %COLOR_WHITE%Windows ret%EA%l%EA%charge le composant : comptez 15 minutes ou plus. Laissez la fen%EX%tre ouverte.%COLOR_RESET%
 powershell -NoProfile -Command "$ProgressPreference='SilentlyContinue'; $f=Get-WindowsOptionalFeature -Online -FeatureName 'Recall' -ErrorAction SilentlyContinue; if($null -eq $f){exit 2}; try { Enable-WindowsOptionalFeature -Online -FeatureName 'Recall' -NoRestart -ErrorAction Stop *>$null; exit 0 } catch { exit 1 }" >nul 2>&1
 set "AI_FEATURE_RC=!errorlevel!"
 if "!AI_FEATURE_RC!"=="2" (
@@ -4202,36 +3852,37 @@ REM WINOPT_REG_END RBLK_43
 :REG_DONE_RBLK_43
 call :CORE_REGLAGES_RECALL_COMMUNS
 if "!AIO_RECALL_ASYNC!"=="1" (call :PS_AWAIT RECALL RECALL_OFF) else call :PS_CALL RECALL_OFF
-if !errorlevel! NEQ 0 echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Strategies actives ; composant Recall conserve.%COLOR_RESET%
+if !errorlevel! NEQ 0 echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Strat%EA%gies actives ; composant Recall conserve.%COLOR_RESET%
 reg query "HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsAI" /v "DisableAIDataAnalysis" 2>nul | findstr /R /C:"0x1[ ]*$" >nul
 if !errorlevel! NEQ 0 exit /b 1
 exit /b 0
 
 :DESINSTALLER_ONEDRIVE
-call :SCREEN_HEADER " DESINSTALLATION COMPLETE DE ONEDRIVE"
-echo %COLOR_RED%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%OneDrive et son dossier utilisateur seront supprimes.%COLOR_RESET%
-echo %COLOR_RED%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Les fichiers locaux non synchronises peuvent etre perdus.%COLOR_RESET%
-echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Sauvegardez vos fichiers importants avant de continuer.%COLOR_RESET%
+call :SCREEN_HEADER " D%EM%SINSTALLER ONEDRIVE"
+echo   %COLOR_WHITE%Vos fichiers en ligne restent sur onedrive.com.%COLOR_RESET%
+echo   %COLOR_YELLOW%Le dossier OneDrive de ce PC est supprim%EA%. Un fichier pas encore%COLOR_RESET%
+echo   %COLOR_YELLOW%envoy%EA% en ligne serait perdu.%COLOR_RESET%
+echo   %STYLE_GRIS%Garde si Bureau, Documents ou Images y sont ranges.%COLOR_RESET%
 echo.
-call :AZCHOICE ON "%STYLE_BOLD%%COLOR_YELLOW%Desinstaller completement OneDrive ? [O=Desinstaller / N=Annuler] : %COLOR_RESET%"
-if !errorlevel! NEQ 1 goto :MENU_GESTION_WINDOWS
+call :ASK_CONFIRM "D%EA%sinstaller OneDrive ? [O/N] : "
+if !errorlevel! NEQ 0 goto :MENU_OUTILS
+call :OUTIL_DEBUT "D%EM%SINSTALLER ONEDRIVE" "OneDrive d%EA%sinstall%EA%"
+call :RETIRER_ONEDRIVE >"!AIO_LOG!" 2>&1
+call :OUTIL_FIN !errorlevel! "Complet apr%EG%s un red%EA%marrage." "Il en reste une partie : red%EA%marrez le PC, puis recommencez."
+goto :MENU_OUTILS
 
-call :SCREEN_HEADER " EXECUTION DESINSTALLATION COMPLETE DE ONEDRIVE"
-echo %COLOR_WHITE%Progression : arret, deconnexion, desinstallation, nettoyage registre,%COLOR_RESET%
-echo %COLOR_WHITE%taches planifiees, dossiers restants et raccourcis.%COLOR_RESET%
-echo.
-
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Etape 1 sur 7 : arret des processus OneDrive et sync Office...%COLOR_RESET%
+:RETIRER_ONEDRIVE
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%%EM%tape 1 sur 7 : arr%EX%t des processus OneDrive et sync Office...%COLOR_RESET%
 set "WINOPT_PS_ARG1=OneDrive;OneDriveSetup;FileCoAuth;FileSyncHelper;OneDriveStandaloneUpdater;explorer"
 call :PS_CALL STOP_PROCESS
-start "" explorer.exe >nul 2>&1
+call :RELANCER_EXPLORATEUR
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Processus OneDrive arretes.%COLOR_RESET%
 
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Etape 2 sur 7 : deconnexion des comptes OneDrive...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%%EM%tape 2 sur 7 : d%EA%connexion des comptes OneDrive...%COLOR_RESET%
 reg delete "HKCU\SOFTWARE\Microsoft\OneDrive\Accounts" /f >nul 2>&1
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Comptes OneDrive deconnectes.%COLOR_RESET%
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Comptes OneDrive d%EA%connect%EA%s.%COLOR_RESET%
 
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Etape 3 sur 7 : execution du desinstalleur OneDrive...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%%EM%tape 3 sur 7 : ex%EA%cution du d%EA%sinstalleur OneDrive...%COLOR_RESET%
 set "ONEDRIVE_UNINSTALLER="
 if exist "%SYSTEMROOT%\SysWOW64\OneDriveSetup.exe" (
     set "ONEDRIVE_UNINSTALLER=%SYSTEMROOT%\SysWOW64\OneDriveSetup.exe"
@@ -4241,16 +3892,16 @@ if exist "%SYSTEMROOT%\SysWOW64\OneDriveSetup.exe" (
 if defined ONEDRIVE_UNINSTALLER (
     "!ONEDRIVE_UNINSTALLER!" /uninstall >nul 2>&1
     if !errorlevel! EQU 0 (
-        echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Desinstalleur OneDrive execute.%COLOR_RESET%
+        echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%D%EA%sinstalleur OneDrive ex%EA%cut%EA%.%COLOR_RESET%
     ) else (
-        echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Le desinstalleur OneDrive a retourne une erreur ; le nettoyage continue.%COLOR_RESET%
+        echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Le d%EA%sinstalleur OneDrive a retourne une erreur ; le nettoyage continue.%COLOR_RESET%
     )
 ) else (
-    echo %COLOR_CYAN%[IGNORE]%COLOR_RESET% %COLOR_WHITE%Desinstalleur OneDrive absent ; le nettoyage continue.%COLOR_RESET%
+    echo %COLOR_CYAN%[IGNORE]%COLOR_RESET% %COLOR_WHITE%D%EA%sinstalleur OneDrive absent ; le nettoyage continue.%COLOR_RESET%
 )
 set "ONEDRIVE_UNINSTALLER="
 
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Etape 4 sur 7 : nettoyage des reglages OneDrive...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%%EM%tape 4 sur 7 : nettoyage des r%EA%glages OneDrive...%COLOR_RESET%
 call :REG_BLOCK RBLK_44 && goto :REG_DONE_RBLK_44
 REM WINOPT_REG_START RBLK_44
 reg delete "HKEY_CLASSES_ROOT\CLSID\{018D5C66-4533-4307-9B53-224DE2ED1FE6}" /f >nul 2>&1
@@ -4269,13 +3920,13 @@ reg delete "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Run" /v "OneDrive" /f
 reg delete "HKLM\SOFTWARE\Wow6432Node\Microsoft\Windows\CurrentVersion\Run" /v "OneDrive" /f >nul 2>&1
 REM WINOPT_REG_END RBLK_44
 :REG_DONE_RBLK_44
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Cles OneDrive nettoyees.%COLOR_RESET%
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Cl%EA%s OneDrive nettoy%EA%es.%COLOR_RESET%
 
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Etape 5 sur 7 : suppression des taches planifiees OneDrive...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%%EM%tape 5 sur 7 : suppression des t%AX%ches planifi%EA%es OneDrive...%COLOR_RESET%
 call :PS_CALL ONEDRIVE_TASKS
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Taches planifiees OneDrive supprimees.%COLOR_RESET%
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%T%AX%ches planifi%EA%es OneDrive supprim%EA%es.%COLOR_RESET%
 
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Etape 6 sur 7 : nettoyage des dossiers OneDrive restants...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%%EM%tape 6 sur 7 : nettoyage des dossiers OneDrive restants...%COLOR_RESET%
 if exist "%AppData%\Microsoft\OneDrive" rd "%AppData%\Microsoft\OneDrive" /q /s >nul 2>&1
 if exist "%SystemDrive%\OneDriveTemp" rd "%SystemDrive%\OneDriveTemp" /q /s >nul 2>&1
 for /d %%C in ("%Temp%\OneDrive*") do rd "%%C" /q /s >nul 2>&1
@@ -4283,9 +3934,9 @@ set "ONEDRIVE_KFM_PROTECTED=0"
 reg query "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders" 2>nul | findstr /i "OneDrive" >nul 2>&1 && set "ONEDRIVE_KFM_PROTECTED=1"
 if "%ONEDRIVE_KFM_PROTECTED%"=="1" (
     echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Un dossier utilisateur ^(Bureau, Documents, Images...^) est DANS le dossier OneDrive.%COLOR_RESET%
-    echo %COLOR_WHITE%   Ce dossier n'est donc PAS supprime : vos fichiers y sont encore.%COLOR_RESET%
-    echo %COLOR_WHITE%   Desactivez d'abord 'Sauvegarde des dossiers Bureau, Documents et Images'%COLOR_RESET%
-    echo %COLOR_WHITE%   Parametres ^> Comptes ^> Sauvegarde et synchronisation, puis relancez.%COLOR_RESET%
+    echo %COLOR_WHITE%   Ce dossier n'est donc PAS supprim%EA% : vos fichiers y sont encore.%COLOR_RESET%
+    echo %COLOR_WHITE%   D%EA%sactivez d'abord 'Sauvegarde des dossiers Bureau, Documents et Images'%COLOR_RESET%
+    echo %COLOR_WHITE%   Param%EG%tres ^> Comptes ^> Sauvegarde et synchronisation, puis relancez.%COLOR_RESET%
 ) else if exist "%USERPROFILE%\OneDrive" (
     call :TAKEOWN_RECURSIF "%USERPROFILE%\OneDrive"
     rd "%USERPROFILE%\OneDrive" /s /q >nul 2>&1
@@ -4303,15 +3954,15 @@ if exist "%SystemDrive%\OneDriveTemp" (
     call :TAKEOWN_RECURSIF "%SystemDrive%\OneDriveTemp"
     rd "%SystemDrive%\OneDriveTemp" /s /q >nul 2>&1
 )
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Dossiers OneDrive restants nettoyes.%COLOR_RESET%
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Dossiers OneDrive restants nettoy%EA%s.%COLOR_RESET%
 
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Etape 7 sur 7 : suppression des raccourcis OneDrive...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%%EM%tape 7 sur 7 : suppression des raccourcis OneDrive...%COLOR_RESET%
 del "%APPDATA%\Microsoft\Windows\Start Menu\Programs\Microsoft OneDrive.lnk" /f /q >nul 2>&1
 del "%APPDATA%\Microsoft\Windows\Start Menu\Programs\OneDrive.lnk" /f /q >nul 2>&1
 del "%UserProfile%\Links\OneDrive.lnk" /f /q >nul 2>&1
 del "%UserProfile%\Desktop\OneDrive.lnk" /f /q >nul 2>&1
 del "%ALLUSERSPROFILE%\Microsoft\Windows\Start Menu\Programs\OneDrive.lnk" /f /q >nul 2>&1
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Raccourcis OneDrive supprimes.%COLOR_RESET%
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Raccourcis OneDrive supprim%EA%s.%COLOR_RESET%
 
 set "ONEDRIVE_REMOVE_OK=1"
 if exist "%LOCALAPPDATA%\Microsoft\OneDrive\OneDrive.exe" set "ONEDRIVE_REMOVE_OK=0"
@@ -4319,240 +3970,179 @@ if exist "%ProgramFiles%\Microsoft OneDrive\OneDrive.exe" set "ONEDRIVE_REMOVE_O
 if defined ProgramFiles(x86) if exist "%ProgramFiles(x86)%\Microsoft OneDrive\OneDrive.exe" set "ONEDRIVE_REMOVE_OK=0"
 if exist "%USERPROFILE%\OneDrive" set "ONEDRIVE_REMOVE_OK=0"
 if "!ONEDRIVE_REMOVE_OK!"=="1" (
-    echo %COLOR_GREEN%[OK]%COLOR_RESET% %COLOR_WHITE%Verification : OneDrive et son dossier utilisateur ne sont plus presents.%COLOR_RESET%
-    call :FINISH_ACTION "OneDrive"
-) else (
-    echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Verification : OneDrive est encore partiellement present.%COLOR_RESET%
-    if not "!SKIP_PAUSE!"=="1" echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Un redemarrage peut liberer les fichiers encore verrouilles.%COLOR_RESET%
-    call :PROMPT_MANUAL_REBOOT
+    echo [OK] OneDrive et son dossier utilisateur ne sont plus pr%EA%sents.
+    exit /b 0
 )
-set "ONEDRIVE_REMOVE_OK="
-goto :MENU_GESTION_WINDOWS
+echo [ERREUR] OneDrive est encore partiellement pr%EA%sent.
+exit /b 1
 
 :DESINSTALLER_EDGE
-call :SCREEN_HEADER " DESINSTALLATION COMPLETE DE MICROSOFT EDGE"
+call :SCREEN_HEADER " D%EM%SINSTALLER EDGE"
+echo   %COLOR_WHITE%Installez d'abord un autre navigateur. Certaines fonctions de Windows%COLOR_RESET%
+echo   %COLOR_WHITE%utilisent Edge, et une mise %AG% jour peut le remettre.%COLOR_RESET%
+echo.
+call :ASK_CONFIRM "D%EA%sinstaller Edge ? [O/N] : "
+if !errorlevel! NEQ 0 goto :MENU_OUTILS
+echo.
+echo   %COLOR_WHITE%Effacer aussi vos favoris, mots de passe et historique d'Edge ?%COLOR_RESET%
+echo   %COLOR_YELLOW%Oui : ils sont perdus.%COLOR_RESET% %STYLE_GRIS%Non : ils reviennent si vous remettez Edge.%COLOR_RESET%
+echo.
+set "SUPPR_DATA=0"
+call :ASK_CONFIRM "Effacer ces donn%EA%es ? [O/N] : "
+if !errorlevel! EQU 0 set "SUPPR_DATA=1"
+call :OUTIL_DEBUT "D%EM%SINSTALLER EDGE" "Edge d%EA%sinstall%EA%"
+call :RETIRER_EDGE >"!AIO_LOG!" 2>&1
+call :OUTIL_FIN !errorlevel! "Complet apr%EG%s un red%EA%marrage." "Il en reste une partie : red%EA%marrez le PC, puis recommencez."
+goto :MENU_OUTILS
 
-echo %COLOR_RED%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Recherche, Widgets, Meteo et certaines applis web%COLOR_RESET%
-echo %COLOR_WHITE%peuvent avoir besoin de Microsoft Edge.%COLOR_RESET%
-echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Windows Update peut reinstaller Edge.%COLOR_RESET%
-echo.
-call :AZCHOICE ON "%STYLE_BOLD%%COLOR_YELLOW%Desinstaller completement Microsoft Edge ? [O=Desinstaller / N=Annuler] : %COLOR_RESET%"
-if !errorlevel! NEQ 1 goto :MENU_GESTION_WINDOWS
-echo.
-echo %COLOR_CYAN%===============================================================================%COLOR_RESET%
-echo %STYLE_BOLD%%COLOR_WHITE% SUPPRESSION DES DONNEES UTILISATEUR%COLOR_RESET%
-echo %COLOR_CYAN%===============================================================================%COLOR_RESET%
-echo.
-
-echo %COLOR_RED%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%La suppression efface toutes les donnees locales du profil.%COLOR_RESET%
-echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%En les conservant, elles resteront disponibles apres reinstallation.%COLOR_RESET%
-echo %COLOR_RED%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Historique, cookies, favoris et mots de passe seront perdus.%COLOR_RESET%
-echo %COLOR_RED%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Les extensions et leurs reglages seront aussi supprimes.%COLOR_RESET%
-echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Exportez les favoris et mots de passe avant de continuer.%COLOR_RESET%
-echo.
-echo %COLOR_WHITE%Confirmer la suppression des donnees utilisateur Edge ?%COLOR_RESET%
-echo %COLOR_WHITE%- Historique de navigation%COLOR_RESET%
-echo %COLOR_WHITE%- Cookies et donnees de sites%COLOR_RESET%
-echo %COLOR_WHITE%- Favoris/Signets%COLOR_RESET%
-echo %COLOR_WHITE%- Mots de passe sauvegardes%COLOR_RESET%
-echo %COLOR_WHITE%- Extensions et themes%COLOR_RESET%
-echo %COLOR_WHITE%- Parametres et preferences%COLOR_RESET%
-echo.
-call :AZCHOICE ON "%STYLE_BOLD%%COLOR_YELLOW%[O] OUI : Supprimer les donnees Edge   [N] NON : Conserver les donnees : %COLOR_RESET%"
-if !errorlevel! NEQ 1 (
-    set "SUPPR_DATA=0"
-    echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Donnees Edge conservees pour une reinstallation.%COLOR_RESET%
-) else (
-    set "SUPPR_DATA=1"
-    echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Donnees Edge supprimees sans restauration automatique.%COLOR_RESET%
-)
-
-call :SCREEN_HEADER " EXECUTION DESINSTALLATION COMPLETE DE MICROSOFT EDGE"
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Arret, desinstallation et nettoyage de Microsoft Edge...%COLOR_RESET%
-echo.
-
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Etape 1 sur 12 : arret des processus Edge...%COLOR_RESET%
+:RETIRER_EDGE
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%%EM%tape 1 sur 12 : arr%EX%t des processus Edge...%COLOR_RESET%
 taskkill /f /im msedge.exe >nul 2>&1
 taskkill /f /im MicrosoftEdgeUpdate.exe >nul 2>&1
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Processus Edge arretes.%COLOR_RESET%
 
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Etape 2 sur 12 : suppression de l'icone Edge...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%%EM%tape 2 sur 12 : suppression de l'ic%OX%ne Edge...%COLOR_RESET%
 del "%APPDATA%\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar\Microsoft Edge.lnk" /f /q >nul 2>&1
 if not exist "%APPDATA%\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar" goto :EDGE_SKIP_TASKBAR_LINKS
 call :REMOVE_EDGE_TASKBAR_LINKS
 :EDGE_SKIP_TASKBAR_LINKS
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Raccourci Edge de la barre des taches supprime.%COLOR_RESET%
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Raccourci Edge de la barre des t%AX%ches supprime.%COLOR_RESET%
 
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Etape 3 sur 12 : execution du desinstalleur Edge...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%%EM%tape 3 sur 12 : ex%EA%cution du d%EA%sinstalleur Edge...%COLOR_RESET%
 set "EDGE_UNINSTALLER_FOUND=0"
 if exist "%ProgramFiles%\Microsoft\Edge\Application" call :RUN_EDGE_UNINSTALLER "%ProgramFiles%\Microsoft\Edge\Application"
 if defined ProgramFiles(x86) if exist "%ProgramFiles(x86)%\Microsoft\Edge\Application" call :RUN_EDGE_UNINSTALLER "%ProgramFiles(x86)%\Microsoft\Edge\Application"
 if "!EDGE_UNINSTALLER_FOUND!"=="1" (
-    echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Desinstalleur Edge officiel lance ; suppression en cours.%COLOR_RESET%
+    echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%D%EA%sinstalleur Edge officiel lance ; suppression en cours.%COLOR_RESET%
 ) else (
-    echo %COLOR_CYAN%[IGNORE]%COLOR_RESET% %COLOR_WHITE%Pas de desinstalleur Edge officiel ; nettoyage force.%COLOR_RESET%
+    echo %COLOR_CYAN%[IGNORE]%COLOR_RESET% %COLOR_WHITE%Pas de d%EA%sinstalleur Edge officiel ; nettoyage forc%EA%.%COLOR_RESET%
 )
 set "EDGE_UNINSTALLER_FOUND="
 
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Etape 4 sur 12 : nettoyage des dossiers programme Edge...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%%EM%tape 4 sur 12 : nettoyage des dossiers programme Edge...%COLOR_RESET%
 rd "%ProgramFiles%\Microsoft\Edge" /s /q >nul 2>&1
 if defined ProgramFiles(x86) rd "%ProgramFiles(x86)%\Microsoft\Edge" /s /q >nul 2>&1
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Dossiers programme Edge supprimes.%COLOR_RESET%
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Dossiers programme Edge supprim%EA%s.%COLOR_RESET%
 
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Etape 5 sur 12 : nettoyage des reglages Edge...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%%EM%tape 5 sur 12 : nettoyage des r%EA%glages Edge...%COLOR_RESET%
 reg delete "HKLM\SOFTWARE\Microsoft\Edge" /f >nul 2>&1
 reg delete "HKLM\SOFTWARE\Wow6432Node\Microsoft\Edge" /f >nul 2>&1
 reg delete "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Microsoft Edge" /f >nul 2>&1
 reg delete "HKLM\SOFTWARE\Wow6432Node\Microsoft\Windows\CurrentVersion\Uninstall\Microsoft Edge" /f >nul 2>&1
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Cles de registre Edge nettoyees.%COLOR_RESET%
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Cl%EA%s de registre Edge nettoy%EA%es.%COLOR_RESET%
 
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Etape 6 sur 12 : traitement des donnees utilisateur...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%%EM%tape 6 sur 12 : traitement des donn%EA%es utilisateur...%COLOR_RESET%
 if "%SUPPR_DATA%"=="1" (
     if exist "%LOCALAPPDATA%\Microsoft\Edge" rd "%LOCALAPPDATA%\Microsoft\Edge" /s /q >nul 2>&1
     if exist "%APPDATA%\Microsoft\Edge" rd "%APPDATA%\Microsoft\Edge" /s /q >nul 2>&1
     reg delete "HKEY_CURRENT_USER\Software\Microsoft\Edge" /f >nul 2>&1
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Donnees utilisateur Edge supprimees.%COLOR_RESET%
+    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Donn%EA%es utilisateur Edge supprim%EA%es.%COLOR_RESET%
 ) else (
     reg delete "HKEY_CURRENT_USER\Software\Microsoft\Edge\BrowserSwitcher" /f >nul 2>&1
     reg delete "HKEY_CURRENT_USER\Software\Microsoft\Edge\PreferenceMACs" /f >nul 2>&1
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Donnees utilisateur Edge conservees.%COLOR_RESET%
+    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Donn%EA%es utilisateur Edge conserv%EA%es.%COLOR_RESET%
 )
 
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Etape 7 sur 12 : nettoyage des donnees systeme partagees...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%%EM%tape 7 sur 12 : nettoyage des donn%EA%es syst%EG%me partag%EA%es...%COLOR_RESET%
 rd "%PROGRAMDATA%\Microsoft\Edge" /s /q >nul 2>&1
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Donnees systeme communes nettoyees%COLOR_RESET%
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Donn%EA%es syst%EG%me communes nettoy%EA%es%COLOR_RESET%
 
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Etape 8 sur 12 : suppression des raccourcis Edge...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%%EM%tape 8 sur 12 : suppression des raccourcis Edge...%COLOR_RESET%
 del "%USERPROFILE%\Desktop\Microsoft Edge.lnk" /f /q >nul 2>&1
 del "%ALLUSERSPROFILE%\Desktop\Microsoft Edge.lnk" /f /q >nul 2>&1
 del "%PUBLIC%\Desktop\Microsoft Edge.lnk" /f /q >nul 2>&1
 del "%APPDATA%\Microsoft\Windows\Start Menu\Programs\Microsoft Edge.lnk" /f /q >nul 2>&1
 del "%ALLUSERSPROFILE%\Microsoft\Windows\Start Menu\Programs\Microsoft Edge.lnk" /f /q >nul 2>&1
 del "%ProgramData%\Microsoft\Windows\Start Menu\Programs\Microsoft Edge.lnk" /f /q >nul 2>&1
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Raccourcis Edge supprimes.%COLOR_RESET%
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Raccourcis Edge supprim%EA%s.%COLOR_RESET%
 
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Etape 9 sur 12 : suppression des associations Edge...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%%EM%tape 9 sur 12 : suppression des associations Edge...%COLOR_RESET%
 reg delete "HKLM\SOFTWARE\Classes\MSEdgeHTM" /f >nul 2>&1
 reg delete "HKLM\SOFTWARE\Classes\MSEdgePDF" /f >nul 2>&1
 reg delete "HKLM\SOFTWARE\Classes\Applications\msedge.exe" /f >nul 2>&1
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Associations de fichiers Edge supprimees.%COLOR_RESET%
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Associations de fichiers Edge supprim%EA%es.%COLOR_RESET%
 
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Etape 10 sur 12 : nettoyage de l'index de recherche...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%%EM%tape 10 sur 12 : nettoyage de l'index de recherche...%COLOR_RESET%
 reg delete "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\msedge.exe" /f >nul 2>&1
 reg delete "HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\ApplicationAssociationToasts" /v "MSEdgeHTM_http" /f >nul 2>&1
 reg delete "HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\ApplicationAssociationToasts" /v "MSEdgeHTM_https" /f >nul 2>&1
 rd "%APPDATA%\Microsoft\Windows\Start Menu\Programs\Microsoft Edge" /s /q >nul 2>&1
 rd "%ProgramData%\Microsoft\Windows\Start Menu\Programs\Microsoft Edge" /s /q >nul 2>&1
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Index de recherche et menu demarrer nettoyes.%COLOR_RESET%
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Index de recherche et menu d%EA%marrer nettoy%EA%s.%COLOR_RESET%
 
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Etape 11 sur 12 : nettoyage des caches Edge...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%%EM%tape 11 sur 12 : nettoyage des caches Edge...%COLOR_RESET%
 set "WINOPT_PS_ARG1=explorer"
 call :PS_CALL STOP_PROCESS
 del "%LOCALAPPDATA%\IconCache.db" /f /q >nul 2>&1
 del "%LOCALAPPDATA%\Microsoft\Windows\Explorer\iconcache*.db" /f /q >nul 2>&1
 if defined ProgramFiles(x86) reg delete "HKCU\Software\Classes\Local Settings\Software\Microsoft\Windows\Shell\MuiCache" /v "%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe.FriendlyAppName" /f >nul 2>&1
 reg delete "HKCU\Software\Classes\Local Settings\Software\Microsoft\Windows\Shell\MuiCache" /v "%ProgramFiles%\Microsoft\Edge\Application\msedge.exe.FriendlyAppName" /f >nul 2>&1
-start "" explorer.exe >nul 2>&1
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Caches d'icones nettoyes, Explorer relance.%COLOR_RESET%
+call :RELANCER_EXPLORATEUR
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Caches d'ic%OX%nes nettoy%EA%s, Explorer relance.%COLOR_RESET%
 
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Etape 12 sur 12 : blocage des reinstallations automatiques...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%%EM%tape 12 sur 12 : blocage des r%EA%installations automatiques...%COLOR_RESET%
 reg add "HKLM\SOFTWARE\Policies\Microsoft\EdgeUpdate" /v "InstallDefault" /t REG_DWORD /d 2 /f >nul 2>&1
 reg add "HKLM\SOFTWARE\Policies\Microsoft\EdgeUpdate" /v "Install{56EB18F8-B008-4CBD-B6D2-8C97FE7E9062}" /t REG_DWORD /d 0 /f >nul 2>&1
 reg delete "HKLM\SOFTWARE\Microsoft\EdgeUpdate" /v "DoNotUpdateToEdgeWithChromium" /f >nul 2>&1
 reg delete "HKLM\SOFTWARE\Policies\Microsoft\MicrosoftEdge\Main" /v "PreventFirstRunPage" /f >nul 2>&1
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Strategie anti-reinstallation Edge appliquee si prise en charge.%COLOR_RESET%
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Strat%EA%gie anti-r%EA%installation Edge appliqu%EA%e si prise en charge.%COLOR_RESET%
 call :PS_CALL EDGE_PACKAGE
 if !errorlevel! EQU 0 (
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Paquet systeme Edge retire.%COLOR_RESET%
+    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Paquet syst%EG%me Edge retire.%COLOR_RESET%
 ) else (
-    echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Windows garde le paquet systeme Edge ; il pourra ramener Edge.%COLOR_RESET%
+    echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Windows garde le paquet syst%EG%me Edge ; il pourra ramener Edge.%COLOR_RESET%
 )
 
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Verification finale de la desinstallation...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%V%EA%rification finale de la d%EA%sinstallation...%COLOR_RESET%
 set "EDGE_REMOVE_OK=1"
 if exist "%ProgramFiles%\Microsoft\Edge\Application\msedge.exe" set "EDGE_REMOVE_OK=0"
 if defined ProgramFiles(x86) if exist "%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe" set "EDGE_REMOVE_OK=0"
 
 echo.
-echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
-if "!EDGE_REMOVE_OK!"=="1" (
-    echo  %COLOR_GREEN%[OK]%COLOR_RESET% %COLOR_WHITE%Verification : Microsoft Edge n'est plus installe.%COLOR_RESET%
-) else (
-    echo  %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Verification : desinstallation Edge incomplete.%COLOR_RESET%
-)
-if "%SUPPR_DATA%"=="0" (
-    echo  %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Favoris, mots de passe et historique Edge ont ete preserves.%COLOR_RESET%
-)
-echo  %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%L'icone Edge a ete retiree de la barre des taches.%COLOR_RESET%
 set "SUPPR_DATA="
 if "!EDGE_REMOVE_OK!"=="1" (
-    call :FINISH_ACTION "Microsoft Edge"
-) else (
-    if not "!SKIP_PAUSE!"=="1" echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Un redemarrage peut liberer les fichiers encore verrouilles.%COLOR_RESET%
-    call :PROMPT_MANUAL_REBOOT
+    echo [OK] Microsoft Edge n'est plus install%EA%.
+    exit /b 0
 )
-set "EDGE_REMOVE_OK="
-goto :MENU_GESTION_WINDOWS
+echo [ERREUR] D%EA%sinstallation d'Edge incompl%EG%te.
+exit /b 1
 
 :OUTIL_ACTIVATION
-call :SCREEN_HEADER " OUTIL D'ACTIVATION WINDOWS ET OFFICE MAS"
-
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Outil d'activation lance ; suivez les instructions.%COLOR_RESET%
+call :SCREEN_HEADER " ACTIVER WINDOWS OU OFFICE  -  MAS"
+echo   %COLOR_WHITE%Programme externe, t%EA%l%EA%charg%EA% maintenant. Suivez sa propre fen%EX%tre.%COLOR_RESET%
+echo.
 call :RUN_REMOTE_PS "https://get.activated.win"
-if !errorlevel! EQU 0 (
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Outil d'activation termine.%COLOR_RESET%
-) else (
-    echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Impossible de telecharger ou d'executer l'outil d'activation.%COLOR_RESET%
-)
-pause
-goto :MENU_PRINCIPAL
+if !errorlevel! NEQ 0 echo   %COLOR_YELLOW%MAS n'a pas pu %EX%tre lanc%EA%. V%EA%rifiez Internet.%COLOR_RESET%
+echo.
+call :ATTENDRE
+goto :MENU_OUTILS
 
 :OUTIL_CHRIS_TITUS
-call :SCREEN_HEADER " OUTIL CHRIS TITUS TECH WINUTIL"
-
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Lancement de l'outil Chris Titus Tech...%COLOR_RESET%
-echo %COLOR_WHITE%Suivez les instructions affichees dans sa fenetre.%COLOR_RESET%
+call :SCREEN_HEADER " WINUTIL DE CHRIS TITUS"
+echo   %COLOR_WHITE%Programme externe, t%EA%l%EA%charg%EA% maintenant. Suivez sa propre fen%EX%tre.%COLOR_RESET%
+echo.
 call :RUN_REMOTE_PS "https://github.com/ChrisTitusTech/winutil/releases/latest/download/winutil.ps1"
-if !errorlevel! EQU 0 (
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Outil Chris Titus Tech termine.%COLOR_RESET%
-) else (
-    echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Impossible de telecharger ou d'executer WinUtil.%COLOR_RESET%
-)
-pause
-goto :MENU_PRINCIPAL
+if !errorlevel! NEQ 0 echo   %COLOR_YELLOW%WinUtil n'a pas pu %EX%tre lanc%EA%. V%EA%rifiez Internet.%COLOR_RESET%
+echo.
+call :ATTENDRE
+goto :MENU_OUTILS
 
 :CREER_POINT_RESTAURATION
-call :SCREEN_HEADER " CREATION D'UN POINT DE RESTAURATION"
-
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Activation de la restauration systeme si necessaire...%COLOR_RESET%
-call :PS_CALL RESTORE_ENABLE
-if !errorlevel! EQU 0 (
-    echo %COLOR_GREEN%[OK]%COLOR_RESET% %COLOR_WHITE%Verification : restauration systeme disponible sur %SystemDrive%.%COLOR_RESET%
-) else (
-    echo %COLOR_RED%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Restauration systeme non confirmee ; point tente quand meme.%COLOR_RESET%
-)
+call :SCREEN_HEADER " CR%EM%ER UN POINT DE RESTAURATION"
+echo   %COLOR_WHITE%Windows enregistre son %EA%tat actuel. Une minute au plus.%COLOR_RESET%
 echo.
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Creation d'un point de restauration en cours...%COLOR_RESET%
-echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%La creation peut prendre jusqu'a 60 secondes.%COLOR_RESET%
-echo.
-
-set "RP_TIMESTAMP="
 call :PS_CALL RESTORE_POINT
-if !errorlevel! EQU 0 set /p RP_TIMESTAMP=<"%WINOPT_PS_DIR%\out.txt"
-if defined RP_TIMESTAMP (
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Point de restauration cree avec succes.%COLOR_RESET%
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Nom : Optimizations_%RP_TIMESTAMP%%COLOR_RESET%
+if !errorlevel! EQU 0 (
+    echo   %COLOR_GREEN%C'est fait.%COLOR_RESET% %COLOR_WHITE%Pour y revenir : menu principal, [V] puis [A].%COLOR_RESET%
 ) else (
-    echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Echec de la creation du point de restauration.%COLOR_RESET%
-    echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Verifiez la restauration systeme, l'espace disque%COLOR_RESET%
-    echo %COLOR_WHITE%et les strategies de groupe.%COLOR_RESET%
+    echo   %COLOR_YELLOW%Windows a refus%EA%. V%EA%rifiez la place libre et la Protection du syst%EG%me.%COLOR_RESET%
 )
-set "RP_TIMESTAMP="
-pause
-goto :MENU_PRINCIPAL
+echo.
+call :ATTENDRE
+goto :MENU_OUTILS
 
 :NETTOYAGE_AVANCE_WINDOWS
-call :SCREEN_HEADER " NETTOYAGE AVANCE WINDOWS"
+call :SCREEN_HEADER " NETTOYER EN PROFONDEUR"
 
 set "SPACE_BEFORE_MB="
 set "WINOPT_PS_ARG1="
@@ -4565,15 +4155,23 @@ if defined SPACE_BEFORE_MB (
     set "SPACE_BEFORE_MB=0"
 )
 
-echo %COLOR_RED%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Fichiers temporaires, caches et corbeille seront supprimes.%COLOR_RESET%
-echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Documents, Images, Videos et donnees de recuperation sont conserves.%COLOR_RESET%
-echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Windows.old fera l'objet d'une confirmation separee.%COLOR_RESET%
+echo   %COLOR_WHITE%Efface les fichiers temporaires, les caches et la corbeille.%COLOR_RESET%
+echo   %COLOR_WHITE%Vos documents, photos et vid%EA%os ne changent pas.%COLOR_RESET%
+echo   %STYLE_GRIS%Plusieurs minutes.%COLOR_RESET%
 echo.
-call :AZCHOICE ON "%COLOR_YELLOW%Lancer ce nettoyage maintenant ? [O=Lancer / N=Annuler] : %COLOR_RESET%"
-if !errorlevel! NEQ 1 goto :MENU_PRINCIPAL
+call :ASK_CONFIRM "Lancer le nettoyage ? [O/N] : "
+if !errorlevel! NEQ 0 goto :MENU_OUTILS
+set "CLEAN_OLD=0"
+if exist "%SystemDrive%\Windows.old" (
+    echo.
+    echo   %COLOR_WHITE%L'ancienne version de Windows occupe beaucoup de place.%COLOR_RESET%
+    echo   %COLOR_YELLOW%Sans elle, impossible de revenir %AG% cette ancienne version.%COLOR_RESET%
+    echo.
+    call :ASK_CONFIRM "L'effacer aussi ? [O/N] : "
+    if !errorlevel! EQU 0 set "CLEAN_OLD=1"
+)
 
-call :SCREEN_HEADER " NETTOYAGE AVANCE WINDOWS"
-
+call :SCREEN_HEADER " NETTOYER EN PROFONDEUR"
 set /a "CLEAN_TOTAL=26"
 set /a "CLEAN_STEP=0"
 set /a "CLEAN_WARNINGS=0"
@@ -4587,7 +4185,7 @@ call :CLEAN_PROGRESS "Fichiers temporaires Windows"
 if /i not "%TEMP%"=="%SystemRoot%\Temp" call :CLEAN_TEMP "%SystemRoot%\Temp"
 if exist "%SystemRoot%\Servicing\LC\*.tmp" del /s /q /f "%SystemRoot%\Servicing\LC\*.tmp" >nul 2>&1
 
-call :CLEAN_PROGRESS "Logs systeme"
+call :CLEAN_PROGRESS "Logs syst%EG%me"
 del /s /q /f "%SystemRoot%\Logs\*.log" >nul 2>&1
 del /s /q /f "%SystemRoot%\System32\LogFiles\*.log" >nul 2>&1
 del /s /q /f "%SystemRoot%\Panther\*.log" >nul 2>&1
@@ -4599,7 +4197,7 @@ del /s /q /f "%SystemRoot%\LiveKernelReports\*.dmp" >nul 2>&1
 del /s /q /f "%SystemRoot%\System32\Sysdata\*.dmp" >nul 2>&1
 del /s /q /f "%LOCALAPPDATA%\CrashDumps\*.*" >nul 2>&1
 
-call :CLEAN_PROGRESS "Rapports d'erreurs et Telemetrie"
+call :CLEAN_PROGRESS "Rapports d'erreurs et T%EA%l%EA%m%EA%trie"
 for %%D in (ReportArchive ReportQueue Temp) do if exist "%ProgramData%\Microsoft\Windows\WER\%%D" rd /s /q "%ProgramData%\Microsoft\Windows\WER\%%D" >nul 2>&1
 for %%D in (ReportArchive ReportQueue Temp) do if exist "%LOCALAPPDATA%\Microsoft\Windows\WER\%%D" rd /s /q "%LOCALAPPDATA%\Microsoft\Windows\WER\%%D" >nul 2>&1
 
@@ -4622,16 +4220,11 @@ if exist "%ProgramData%\Microsoft\Search\Data\Applications\Windows\*.log" del /s
 call :PS_ASYNC SERVICES CLEAN_START
 
 call :CLEAN_PROGRESS "Anciennes installations Windows"
-if exist "%SystemDrive%\Windows.old" (
-    echo %COLOR_RED%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Supprimer Windows.old efface l'ancienne installation.%COLOR_RESET%
-    call :ASK_IF_INTERACTIVE "[O] OUI : Supprimer Windows.old   [N] NON : Conserver Windows.old : "
-    if !errorlevel! EQU 0 (
-        call :TAKEOWN_RECURSIF "%SystemDrive%\Windows.old"
-        rd /s /q "%SystemDrive%\Windows.old" >nul 2>&1
-    ) else (
-        echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Windows.old est conserve et peut servir a la recuperation.%COLOR_RESET%
-    )
+if "!CLEAN_OLD!"=="1" (
+    call :TAKEOWN_RECURSIF "%SystemDrive%\Windows.old"
+    rd /s /q "%SystemDrive%\Windows.old" >nul 2>&1
 )
+set "CLEAN_OLD="
 
 call :PS_ASYNC CLEANMGR CLEAN_MANAGER
 
@@ -4653,10 +4246,10 @@ ipconfig /flushdns >nul 2>&1
 call :CLEAN_PROGRESS "Journaux Event Viewer archives"
 del /q /f "%SystemRoot%\System32\winevt\Logs\Archive-*.evtx" >nul 2>&1
 
-call :CLEAN_PROGRESS "TRIM du disque systeme"
+call :CLEAN_PROGRESS "TRIM du disque syst%EG%me"
 defrag %SystemDrive% /L /H >nul 2>&1
 
-call :CLEAN_PROGRESS "Profil systeme et caches Internet"
+call :CLEAN_PROGRESS "Profil syst%EG%me et caches Internet"
 del /s /q /f "%SystemRoot%\System32\config\systemprofile\AppData\Local\*.tmp" >nul 2>&1
 del /s /q /f "%SystemRoot%\System32\config\systemprofile\AppData\Local\Microsoft\Windows\INetCache\*.*" >nul 2>&1
 del /s /q /f "%SystemRoot%\System32\config\systemprofile\AppData\LocalLow\*.tmp" >nul 2>&1
@@ -4692,7 +4285,7 @@ if exist "%ProgramData%\Microsoft\Windows Defender\Support\*.cab" del /s /q /f "
 if exist "%ProgramData%\Microsoft\Windows Defender\Support\*.tmp" del /s /q /f "%ProgramData%\Microsoft\Windows Defender\Support\*.tmp" >nul 2>&1
 if exist "%ProgramData%\Microsoft\Windows Defender\Scans\*.tmp" del /s /q /f "%ProgramData%\Microsoft\Windows Defender\Scans\*.tmp" >nul 2>&1
 
-call :CLEAN_PROGRESS "Cache Bureau a distance RDP"
+call :CLEAN_PROGRESS "Cache Bureau %AG% distance RDP"
 if exist "%LOCALAPPDATA%\Microsoft\TerminalServerClient\Cache" rd /s /q "%LOCALAPPDATA%\Microsoft\TerminalServerClient\Cache" >nul 2>&1
 if exist "%LOCALAPPDATA%\Microsoft\Remote Desktop Connection Manager\*.tmp" del /s /q /f "%LOCALAPPDATA%\Microsoft\Remote Desktop Connection Manager\*.tmp" >nul 2>&1
 
@@ -4706,16 +4299,10 @@ call :PS_CALL CLEAN_NPM
 call :CLEAN_PROGRESS "Nettoyage Windows"
 call :PS_AWAIT CLEANMGR CLEAN_MANAGER
 set "CLEANMGR_RC=!errorlevel!"
-if "!CLEANMGR_RC!"=="3" (
-    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Pas d'identifiant cleanmgr libre ; etape ignoree, sans ecraser.%COLOR_RESET%
-) else if not "!CLEANMGR_RC!"=="0" (
-    set /a "CLEAN_WARNINGS+=1"
-    echo %COLOR_RED%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%L'outil Windows n'a pas termine normalement.%COLOR_RESET%
-    echo %COLOR_WHITE%Le reste du nettoyage continue.%COLOR_RESET%
-)
+if not "!CLEANMGR_RC!"=="0" if not "!CLEANMGR_RC!"=="3" set /a "CLEAN_WARNINGS+=1"
 set "CLEANMGR_RC="
 
-call :CLEAN_PROGRESS "Cache d'icones"
+call :CLEAN_PROGRESS "Cache d'ic%OX%nes"
 set "CLEAN_EXPLORER_WAS_RUNNING=0"
 tasklist /fi "imagename eq explorer.exe" 2>nul | find /i "explorer.exe" >nul
 if !errorlevel! EQU 0 set "CLEAN_EXPLORER_WAS_RUNNING=1"
@@ -4723,18 +4310,14 @@ set "WINOPT_PS_ARG1=explorer"
 if "!CLEAN_EXPLORER_WAS_RUNNING!"=="1" call :PS_CALL STOP_PROCESS
 del /q /f "%LOCALAPPDATA%\Microsoft\Windows\Explorer\iconcache_*" >nul 2>&1
 del /q /f "%LOCALAPPDATA%\Microsoft\Windows\Explorer\thumbcache_*" >nul 2>&1
-if "!CLEAN_EXPLORER_WAS_RUNNING!"=="1" start explorer.exe >nul 2>&1
+if "!CLEAN_EXPLORER_WAS_RUNNING!"=="1" call :RELANCER_EXPLORATEUR
 set "CLEAN_EXPLORER_WAS_RUNNING="
 
-call :CLEAN_PROGRESS "Composants systeme - plusieurs minutes"
+call :CLEAN_PROGRESS "Composants syst%EG%me - plusieurs minutes"
 dism /online /Cleanup-Image /StartComponentCleanup /Quiet >nul 2>&1
 set "CLEAN_DISM_RC=!errorlevel!"
 echo.
-if not "!CLEAN_DISM_RC!"=="0" if not "!CLEAN_DISM_RC!"=="3010" (
-    set /a "CLEAN_WARNINGS+=1"
-    echo %COLOR_RED%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Nettoyage composants : code !CLEAN_DISM_RC!.%COLOR_RESET%
-    echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Les autres etapes continuent.%COLOR_RESET%
-)
+if not "!CLEAN_DISM_RC!"=="0" if not "!CLEAN_DISM_RC!"=="3010" set /a "CLEAN_WARNINGS+=1"
 set "CLEAN_DISM_RC="
 
 call :PS_AWAIT SERVICES CLEAN_START
@@ -4744,7 +4327,6 @@ if "%SPACE_MEASURE_OK%"=="1" (
     call :PS_CALL FREE_SPACE
     if !errorlevel! EQU 0 if exist "%WINOPT_PS_DIR%\out.txt" (
         for /f "usebackq tokens=1-3" %%a in ("%WINOPT_PS_DIR%\out.txt") do (
-            set "SPACE_BEFORE_GB=%%a"
             set "SPACE_AFTER_GB=%%b"
             set "SPACE_FREED_GB=%%c"
         )
@@ -4752,33 +4334,24 @@ if "%SPACE_MEASURE_OK%"=="1" (
     set "WINOPT_PS_ARG1="
 )
 if not defined SPACE_FREED_GB (
-    set "SPACE_BEFORE_GB=N/D"
-    set "SPACE_AFTER_GB=N/D"
-    set "SPACE_FREED_GB=N/D"
+    set "SPACE_AFTER_GB=?"
+    set "SPACE_FREED_GB=0"
 )
 
 set "CLEAN_STEP="
 set "CLEAN_TOTAL="
 
 echo.
-echo %COLOR_CYAN%===============================================================================%COLOR_RESET%
-echo %COLOR_GREEN%[TERMINE]%COLOR_RESET% %STYLE_BOLD%%COLOR_WHITE%Nettoyage avance termine%COLOR_RESET%
-echo %COLOR_CYAN%===============================================================================%COLOR_RESET%
+echo   %STYLE_BOLD%%COLOR_GREEN%C'est propre.%COLOR_RESET% %COLOR_WHITE%Place gagn%EA%e : %SPACE_FREED_GB% Go. Libre : %SPACE_AFTER_GB% Go.%COLOR_RESET%
+if not "%CLEAN_WARNINGS%"=="0" echo   %COLOR_YELLOW%Windows a refus%EA% %CLEAN_WARNINGS% %EA%tape. Red%EA%marrez, puis recommencez.%COLOR_RESET%
 echo.
-echo   %COLOR_WHITE%Espace avant :%COLOR_RESET% %COLOR_YELLOW%%SPACE_BEFORE_GB% Go%COLOR_RESET%
-echo   %COLOR_WHITE%Espace apres :%COLOR_RESET% %COLOR_GREEN%%SPACE_AFTER_GB% Go%COLOR_RESET%
-echo   %COLOR_WHITE%Espace gagne :%COLOR_RESET% %COLOR_CYAN%%SPACE_FREED_GB% Go%COLOR_RESET%
-if not "%CLEAN_WARNINGS%"=="0" echo   %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Etapes avec avertissement : %CLEAN_WARNINGS%. Voir les messages precedents.%COLOR_RESET%
-echo.
-if not "!SKIP_PAUSE!"=="1" echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Un redemarrage est recommande pour finaliser.%COLOR_RESET%
-call :PROMPT_MANUAL_REBOOT
+call :ATTENDRE
 set "SPACE_BEFORE_MB="
-set "SPACE_BEFORE_GB="
 set "SPACE_AFTER_GB="
 set "SPACE_FREED_GB="
 set "SPACE_MEASURE_OK="
 set "CLEAN_WARNINGS="
-goto :MENU_PRINCIPAL
+goto :MENU_OUTILS
 
 :CLEAN_TEMP
 set "WINOPT_PS_ARG1=%~1"
@@ -4793,7 +4366,7 @@ if defined WINOPT_PS_PIPE (
     call :PS_CALL CHECK_RUNTIMES
     if !errorlevel! EQU 0 (
         set "AIO_RUNTIME_FALLBACK_RC=0"
-        echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Visual C++ et DirectX deja presents.%COLOR_RESET%
+        echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Visual C++ et DirectX d%EA%j%AG% pr%EA%sents.%COLOR_RESET%
         exit /b 0
     )
 )
@@ -4803,18 +4376,18 @@ mkdir "%AIO_RUNTIME_JOB%" >nul 2>&1
 if not exist "%AIO_RUNTIME_JOB%\" goto :AIO_RUNTIME_FOREGROUND
 for /f "delims=" %%P in ('powershell -NoProfile -Command "$ErrorActionPreference='Stop';try{$q=[char]34;$a='/d /e:on /v:off /s /c '+$q+$q+$env:AIO_RUNTIME_SCRIPT+$q+' --runtime-worker > '+$q+$env:AIO_RUNTIME_JOB+'\runtime.log'+$q+' 2>&1'+$q;$p=Start-Process -FilePath $env:ComSpec -ArgumentList $a -WindowStyle Hidden -PassThru;[Console]::WriteLine($p.Id)}catch{exit 1}" 2^>nul') do set "AIO_RUNTIME_PID=%%P"
 if not defined AIO_RUNTIME_PID goto :AIO_RUNTIME_FOREGROUND
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Visual C++ et DirectX en arriere-plan pendant les optimisations.%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Visual C++ et DirectX en arri%EG%re-plan pendant les optimisations.%COLOR_RESET%
 exit /b 0
 
 :AIO_RUNTIME_FOREGROUND
-echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Arriere-plan indisponible : installation des runtimes au premier plan.%COLOR_RESET%
+echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Arri%EG%re-plan indisponible : installation des runtimes au premier plan.%COLOR_RESET%
 call :INSTALLER_VISUAL_REDIST
 set "AIO_RUNTIME_FALLBACK_RC=!errorlevel!"
 exit /b 0
 
 :WAIT_AIO_RUNTIMES
 if not defined AIO_RUNTIME_PID goto :AIO_RUNTIME_FALLBACK_DONE
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Fin des runtimes et du TRIM avant les reglages reseau...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Fin des runtimes et du TRIM avant les r%EA%glages r%EA%seau...%COLOR_RESET%
 call :PS_CALL WAIT_PID
 if errorlevel 1 (
     ping -n 3 127.0.0.1 >nul
@@ -4829,7 +4402,7 @@ if not "!AIO_TRIM_IN_PSHOST!"=="1" (
 set "AIO_RUNTIME_RESULT=1"
 if exist "%AIO_RUNTIME_JOB%\result.txt" set /p AIO_RUNTIME_RESULT=<"%AIO_RUNTIME_JOB%\result.txt"
 if not "!AIO_RUNTIME_RESULT!"=="0" goto :AIO_RUNTIME_BACKGROUND_FAILED
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Visual C++ et DirectX verifies en arriere-plan.%COLOR_RESET%
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Visual C++ et DirectX v%EA%rifi%EA%s en arri%EG%re-plan.%COLOR_RESET%
 rd /s /q "%AIO_RUNTIME_JOB%" >nul 2>&1
 set "AIO_RUNTIME_JOB="
 set "AIO_RUNTIME_SCRIPT="
@@ -4839,7 +4412,7 @@ exit /b 0
 
 :AIO_RUNTIME_BACKGROUND_FAILED
 set "AIO_RUNTIME_LOG=!AIO_RUNTIME_JOB!\runtime.log"
-echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Installation des runtimes non validee. Journal : !AIO_RUNTIME_JOB!\runtime.log%COLOR_RESET%
+echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Installation des runtimes non valid%EA%e. Journal : !AIO_RUNTIME_JOB!\runtime.log%COLOR_RESET%
 set "AIO_RUNTIME_JOB="
 set "AIO_RUNTIME_SCRIPT="
 set "AIO_RUNTIME_PID="
@@ -4858,8 +4431,7 @@ set "AIO_RUNTIME_FALLBACK_RC="
 exit /b 1
 
 :AIO_RUNTIME_WORKER
-for %%V in (COLOR_GREEN COLOR_YELLOW COLOR_RED COLOR_CYAN COLOR_WHITE COLOR_BLUE COLOR_MAGENTA COLOR_RESET STYLE_BOLD) do set "%%V="
-set "SKIP_PAUSE=1"
+for %%V in (COLOR_GREEN COLOR_YELLOW COLOR_RED COLOR_CYAN COLOR_WHITE COLOR_BLUE COLOR_MAGENTA COLOR_RESET STYLE_BOLD STYLE_GRIS STYLE_TITRE STYLE_TOUCHE) do set "%%V="
 call :INSTALLER_VISUAL_REDIST
 set "AIO_RUNTIME_RESULT=!errorlevel!"
 if not "!AIO_TRIM_IN_PSHOST!"=="1" (
@@ -4873,18 +4445,18 @@ exit /b !AIO_RUNTIME_RESULT!
 set "VC_SECTION_RESULT=0"
 call :SCREEN_HEADER " INSTALLATION DES RUNTIMES VISUAL C++ ET DIRECTX"
 
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Detection du runtime Visual C++ v14 actuel...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%D%EA%tection du runtime Visual C++ v14 actuel...%COLOR_RESET%
 
 call :DETECT_VC14_RUNTIME
 
 set /a "VCINSTALLED_COUNT=%VC2015X86%+%VC2015X64%" 2>nul
 
 echo.
-echo %COLOR_WHITE%Versions detectees V14 :%COLOR_RESET% %COLOR_GREEN%%VCINSTALLED_COUNT%/2%COLOR_RESET%
+echo %COLOR_WHITE%Versions d%EA%tect%EA%es V14 :%COLOR_RESET% %COLOR_GREEN%%VCINSTALLED_COUNT%/2%COLOR_RESET%
 
 if "%VCINSTALLED_COUNT%"=="2" (
     echo.
-    echo %COLOR_GREEN%[OK]%COLOR_RESET% %COLOR_WHITE%Verification : toutes les versions V14 sont deja installees.%COLOR_RESET%
+    echo %COLOR_GREEN%[OK]%COLOR_RESET% %COLOR_WHITE%V%EA%rification : toutes les versions V14 sont d%EA%j%AG% install%EA%es.%COLOR_RESET%
     set "VC2015X86="
     set "VC2015X64="
     set "VCINSTALLED_COUNT="
@@ -4894,7 +4466,7 @@ if "%VCINSTALLED_COUNT%"=="2" (
 echo.
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Installation des versions manquantes...%COLOR_RESET%
 set /a "VC_TO_INSTALL=2-VCINSTALLED_COUNT"
-echo %COLOR_WHITE%Packages a installer:%COLOR_RESET% %COLOR_YELLOW%%VC_TO_INSTALL%%COLOR_RESET%
+echo %COLOR_WHITE%Packages %AG% installer:%COLOR_RESET% %COLOR_YELLOW%%VC_TO_INSTALL%%COLOR_RESET%
 echo.
 
 set /a "VC_TOTAL=2"
@@ -4905,7 +4477,7 @@ if not exist "%VCREDIST_DIR%" mkdir "%VCREDIST_DIR%" >nul 2>&1
 
 call :DOWNLOAD_VC14_REDISTS
 if !errorlevel! NEQ 0 (
-    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Telechargement Visual C++ incomplet.%COLOR_RESET%
+    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%T%EA%l%EA%chargement Visual C++ incomplet.%COLOR_RESET%
 )
 
 set /a "VC_STEP+=1"
@@ -4922,17 +4494,17 @@ if "%VC2015X64%"=="0" if exist "%VCREDIST_DIR%\vc2015x64.exe" (
     if !errorlevel! NEQ 0 set "VC_SECTION_RESULT=1"
 )
 echo.
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Verification des installations...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%V%EA%rification des installations...%COLOR_RESET%
 
 call :DETECT_VC14_RUNTIME
 set /a "VCINSTALL=VC2015X86+VC2015X64" 2>nul
 
 echo.
 if "%VCINSTALL%:%VC_SECTION_RESULT%"=="2:0" (
-    echo %COLOR_GREEN%[OK]%COLOR_RESET% %COLOR_WHITE%Verification reelle : %COLOR_GREEN%%VCINSTALL%/2%COLOR_RESET% %COLOR_WHITE%versions presentes.%COLOR_RESET%
+    echo %COLOR_GREEN%[OK]%COLOR_RESET% %COLOR_WHITE%V%EA%rification r%EA%elle : %COLOR_GREEN%%VCINSTALL%/2%COLOR_RESET% %COLOR_WHITE%versions pr%EA%sentes.%COLOR_RESET%
 ) else (
     set "VC_SECTION_RESULT=1"
-    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Verification : %VCINSTALL%/2 presentes ; installation non validee.%COLOR_RESET%
+    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%V%EA%rification : %VCINSTALL%/2 pr%EA%sentes ; installation non valid%EA%e.%COLOR_RESET%
 )
 
 if exist "%VCREDIST_DIR%" rd /s /q "%VCREDIST_DIR%" >nul 2>&1
@@ -4945,23 +4517,15 @@ set "VC2015X64="
 set "VCINSTALL="
 set "VCINSTALLED_COUNT="
 set "VC_EXIT="
-goto :INSTALLER_DIRECTX_SECTION
 
 :INSTALLER_DIRECTX_SECTION
 echo.
-echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
-echo %STYLE_BOLD%%COLOR_WHITE% INSTALLATION DE DIRECTX RUNTIME JUNE 2010%COLOR_RESET%
-echo %COLOR_CYAN%-------------------------------------------------------------------------------%COLOR_RESET%
-echo.
+echo   %STYLE_BOLD%%COLOR_CYAN%INSTALLATION DE DIRECTX RUNTIME JUNE 2010%COLOR_RESET%
 call :INSTALLER_DIRECTX
 set "DX_SECTION_RESULT=!errorlevel!"
 set "RUNTIME_SECTION_RESULT=!DX_SECTION_RESULT!"
 if "!VC_SECTION_RESULT!"=="1" set "RUNTIME_SECTION_RESULT=1"
 
-if "!SKIP_PAUSE!"=="0" (
-    echo.
-    pause
-)
 set "VC_SECTION_RESULT="
 set "DX_SECTION_RESULT="
 if "!RUNTIME_SECTION_RESULT!"=="0" (
@@ -4972,12 +4536,12 @@ set "RUNTIME_SECTION_RESULT="
 exit /b 1
 
 :INSTALLER_DIRECTX
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Verification de l'installation de DirectX...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%V%EA%rification de l'installation de DirectX...%COLOR_RESET%
 
 call :DETECT_DIRECTX_JUNE2010
 
 if "%DX_INSTALLED%"=="1" (
-    echo %COLOR_GREEN%[OK]%COLOR_RESET% %COLOR_WHITE%Verification : DirectX June 2010 est deja installe.%COLOR_RESET%
+    echo %COLOR_GREEN%[OK]%COLOR_RESET% %COLOR_WHITE%V%EA%rification : DirectX June 2010 est d%EA%j%AG% install%EA%.%COLOR_RESET%
     set "DX_INSTALLED="
     set "DX_TEMP="
     exit /b 0
@@ -4986,11 +4550,11 @@ if "%DX_INSTALLED%"=="1" (
 set "DX_TEMP=%TEMP%\DirectXInstall_%RANDOM%_%RANDOM%"
 mkdir "%DX_TEMP%" >nul 2>&1
 
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Telechargement DirectX June 2010 optimise (~95 Mo)...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%T%EA%l%EA%chargement DirectX June 2010 optimise (~95 Mo)...%COLOR_RESET%
 set "DX_OFFLINE=%DX_TEMP%\directx_redist.exe"
 call :DOWNLOAD_MICROSOFT_SIGNED_EXE "https://download.microsoft.com/download/8/4/A/84A35BF1-DAFE-4AE8-82AF-AD2AE20B6B14/directx_Jun2010_redist.exe" "%DX_OFFLINE%" 80000000
 if !errorlevel! NEQ 0 (
-    echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Echec du telechargement de DirectX.%COLOR_RESET%
+    echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%%EM%chec du t%EA%l%EA%chargement de DirectX.%COLOR_RESET%
     rd /s /q "%DX_TEMP%" >nul 2>&1
     set "DX_INSTALLED="
     set "DX_TEMP="
@@ -5011,7 +4575,7 @@ if "!DX_RESULT!"=="0" (
         set "DX_RESULT=!errorlevel!"
     ) else (
         set "DX_RESULT=1"
-        echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%DXSETUP.exe est introuvable apres extraction.%COLOR_RESET%
+        echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%DXSETUP.exe est introuvable apr%EG%s extraction.%COLOR_RESET%
     )
 ) else (
     set "DX_RESULT=1"
@@ -5049,67 +4613,64 @@ if not "!DX_INSTALLED!"=="1" (
     set "DX_REBOOT="
     exit /b 1
 )
-echo %COLOR_GREEN%[OK]%COLOR_RESET% %COLOR_WHITE%Verification : DirectX June 2010 est installe.%COLOR_RESET%
-if defined DX_REBOOT echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Un redemarrage est requis par l'installateur DirectX.%COLOR_RESET%
+echo %COLOR_GREEN%[OK]%COLOR_RESET% %COLOR_WHITE%V%EA%rification : DirectX June 2010 est install%EA%.%COLOR_RESET%
+if defined DX_REBOOT echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Un red%EA%marrage est requis par l'installateur DirectX.%COLOR_RESET%
 set "DX_REBOOT="
 exit /b 0
 
 :SUPPRIMER_BLOATWARES
-call :SCREEN_HEADER " APPLICATIONS OPTIONNELLES"
-echo Compte dont les applications seront modifiees :
-whoami
-echo Si l'UAC utilise un autre compte, c'est son profil qui sera modifie.
-echo Chaque application est un choix. Fermez-la et sauvegardez ses donnees.
-echo Store, WebView2, Xbox, Photos et Calculatrice sont conserves.
+call :SCREEN_HEADER " D%EM%SINSTALLER DES APPLIS"
+echo   %COLOR_WHITE%Une appli %AG% la fois, pour le compte !USERNAME!. Fermez-la avant.%COLOR_RESET%
+echo   %STYLE_GRIS%Elle se r%EA%installe depuis le Microsoft Store, sans ses donn%EA%es locales.%COLOR_RESET%
 echo.
-echo %COLOR_YELLOW%[1]%COLOR_RESET% %COLOR_RED%Microsoft Copilot - application moderne, distincte de l'ancien bouton%COLOR_RESET%
-echo %COLOR_YELLOW%[2]%COLOR_RESET% %COLOR_RED%Clipchamp - montage video%COLOR_RESET%
-echo %COLOR_YELLOW%[3]%COLOR_RESET% %COLOR_RED%Microsoft Teams - visioconference%COLOR_RESET%
-echo %COLOR_YELLOW%[4]%COLOR_RESET% %COLOR_RED%Nouveau Outlook - messagerie%COLOR_RESET%
-echo %COLOR_YELLOW%[5]%COLOR_RESET% %COLOR_RED%Solitaire%COLOR_RESET%
-echo %COLOR_YELLOW%[6]%COLOR_RESET% %COLOR_RED%Microsoft News%COLOR_RESET%
-echo %COLOR_YELLOW%[A]%COLOR_RESET% %COLOR_RED%Ancien lot pour TOUS les utilisateurs - mode avance, sans restauration%COLOR_RESET%
-call :SUBMENU_CHOICE "Gestion Windows" "Applications [1-6, A, M] : " 123456AM
+echo   %STYLE_TOUCHE%[A]%COLOR_RESET% Copilot              %STYLE_TOUCHE%[D]%COLOR_RESET% Nouvel Outlook
+echo   %STYLE_TOUCHE%[B]%COLOR_RESET% Clipchamp            %STYLE_TOUCHE%[E]%COLOR_RESET% Solitaire
+echo   %STYLE_TOUCHE%[C]%COLOR_RESET% Microsoft Teams      %STYLE_TOUCHE%[F]%COLOR_RESET% Actualit%EA%s
+echo.
+echo   %STYLE_TOUCHE%[T]%COLOR_RESET% %COLOR_WHITE%Toutes les applis peu utiles, pour tous les comptes%COLOR_RESET%
+call :SUBMENU_CHOICE "Applis [A-F, T, M] : " ABCDEFTM
 set "APP_CHOICE=!errorlevel!"
-if "!APP_CHOICE!"=="8" goto :MENU_GESTION_WINDOWS
-if "!APP_CHOICE!"=="7" goto :SUPPRIMER_BLOATWARES_AVANCE
-set "WINOPT_OPTIONAL_APP="
-if "!APP_CHOICE!"=="1" set "WINOPT_OPTIONAL_APP=Microsoft.Copilot"
-if "!APP_CHOICE!"=="2" set "WINOPT_OPTIONAL_APP=Clipchamp.Clipchamp"
-if "!APP_CHOICE!"=="3" set "WINOPT_OPTIONAL_APP=MSTeams"
-if "!APP_CHOICE!"=="4" set "WINOPT_OPTIONAL_APP=Microsoft.OutlookForWindows"
-if "!APP_CHOICE!"=="5" set "WINOPT_OPTIONAL_APP=Microsoft.MicrosoftSolitaireCollection"
-if "!APP_CHOICE!"=="6" set "WINOPT_OPTIONAL_APP=Microsoft.BingNews"
-if not defined WINOPT_OPTIONAL_APP goto :MENU_GESTION_WINDOWS
-powershell -NoProfile -Command "$ErrorActionPreference='Stop';try{$a=@(Get-AppxPackage -Name $env:WINOPT_OPTIONAL_APP -EA Stop);if(-not$a.Count){Write-Host '[IGNORE] Application absente pour cet utilisateur';exit 2};$a|Select-Object Name,Version|Format-Table -AutoSize;exit 0}catch{Write-Host $_.Exception.Message;exit 1}"
-if !errorlevel! NEQ 0 (
-    pause
-    goto :SUPPRIMER_BLOATWARES
-)
-echo Desinstallation pour le compte affiche ci-dessus ; autres comptes conserves.
-echo Les donnees locales peuvent etre perdues. Reinstallation par Microsoft Store.
-echo Pour Copilot, le Web, Edge et Microsoft 365 sont des fonctions distinctes.
-call :ASK_CONFIRM "Desinstaller cette application ? [O=Desinstaller / N=Annuler] : "
+if !APP_CHOICE! GEQ 8 goto :MENU_OUTILS
+if !APP_CHOICE! EQU 7 goto :SUPPRIMER_BLOATWARES_AVANCE
+if !APP_CHOICE! EQU 1 set "WINOPT_OPTIONAL_APP=Microsoft.Copilot" & set "APP_NOM=Copilot"
+if !APP_CHOICE! EQU 2 set "WINOPT_OPTIONAL_APP=Clipchamp.Clipchamp" & set "APP_NOM=Clipchamp"
+if !APP_CHOICE! EQU 3 set "WINOPT_OPTIONAL_APP=MSTeams" & set "APP_NOM=Microsoft Teams"
+if !APP_CHOICE! EQU 4 set "WINOPT_OPTIONAL_APP=Microsoft.OutlookForWindows" & set "APP_NOM=Nouvel Outlook"
+if !APP_CHOICE! EQU 5 set "WINOPT_OPTIONAL_APP=Microsoft.MicrosoftSolitaireCollection" & set "APP_NOM=Solitaire"
+if !APP_CHOICE! EQU 6 set "WINOPT_OPTIONAL_APP=Microsoft.BingNews" & set "APP_NOM=Actualites"
+echo.
+call :ASK_CONFIRM "D%EA%sinstaller !APP_NOM! ? [O/N] : "
 if !errorlevel! NEQ 0 goto :SUPPRIMER_BLOATWARES
-powershell -NoProfile -Command "$ErrorActionPreference='Stop';try{$n=$env:WINOPT_OPTIONAL_APP;$a=@(Get-AppxPackage -Name $n -EA Stop);foreach($p in $a){Remove-AppxPackage -Package $p.PackageFullName -EA Stop};if(@(Get-AppxPackage -Name $n -EA Stop).Count){throw 'Application encore presente'};Write-Host ('[OK] Application absente pour cet utilisateur : '+$n);exit 0}catch{Write-Host ('[ERREUR] '+$_.Exception.Message);exit 1}"
-pause
+call :OUTIL_DEBUT "D%EM%SINSTALLER DES APPLIS" "!APP_NOM!"
+powershell -NoProfile -Command "$ErrorActionPreference='Stop';try{$n=$env:WINOPT_OPTIONAL_APP;$a=@(Get-AppxPackage -Name $n -EA Stop);if(-not$a.Count){exit 2};foreach($p in $a){Remove-AppxPackage -Package $p.PackageFullName -EA Stop};if(@(Get-AppxPackage -Name $n -EA Stop).Count){throw 'Application encore presente'};Write-Host ('[OK] Application absente pour cet utilisateur : '+$n);exit 0}catch{Write-Host ('[ERREUR] '+$_.Exception.Message);exit 1}" >"!AIO_LOG!" 2>&1
+set "OUTIL_RC=!errorlevel!"
+if "!OUTIL_RC!"=="2" (
+    call :OUTIL_FIN 0 "Cette appli n'est pas install%EA%e : rien %AG% faire."
+) else (
+    call :OUTIL_FIN !OUTIL_RC! "D%EA%sinstall%EA%e. Elle reste disponible dans le Microsoft Store." "Windows a refus%EA% une partie du changement."
+)
+set "WINOPT_OPTIONAL_APP="
+set "APP_NOM="
 goto :SUPPRIMER_BLOATWARES
 
 :SUPPRIMER_BLOATWARES_AVANCE
-call :SCREEN_HEADER " SUPPRESSION DES APPLICATIONS PREINSTALLEES"
-echo %COLOR_RED%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%La liste sera desinstallee pour tous les utilisateurs.%COLOR_RESET%
+call :SCREEN_HEADER " D%EM%SINSTALLER DES APPLIS  -  TOUS LES COMPTES"
+echo   %STYLE_BOLD%%COLOR_WHITE%D%EA%sinstall%EA%es%COLOR_RESET%
+echo   %COLOR_WHITE%Actualit%EA%s, Solitaire, Skype, Contacts, Famille, Candy Crush, Cartes,%COLOR_RESET%
+echo   %COLOR_WHITE%Obtenir de l'aide, Assistance rapide, Astuces, Office Hub,%COLOR_RESET%
+echo   %COLOR_WHITE%R%EA%alit%EA% mixte, Hub de commentaires, Forfaits mobiles.%COLOR_RESET%
 echo.
-echo %COLOR_RED%[SUPPRIMES]%COLOR_RESET% %COLOR_WHITE%News, Solitaire, Skype, People, Family et Candy Crush,%COLOR_RESET%
-echo %COLOR_WHITE%Aide, Assistance rapide, Conseils, Maps et Office Hub,%COLOR_RESET%
-echo %COLOR_WHITE%Mixed Reality, Feedback et Forfaits mobiles.%COLOR_RESET%
-echo %COLOR_GREEN%[CONSERVES]%COLOR_RESET% %COLOR_WHITE%Courrier, Meteo, Musique, Video,%COLOR_RESET%
-echo %COLOR_WHITE%Calculatrice, Store, Photos et Notes.%COLOR_RESET%
+echo   %STYLE_BOLD%%COLOR_WHITE%Gardees%COLOR_RESET%
+echo   %COLOR_WHITE%Courrier, M%EA%t%EA%o, Musique, Films, Calculatrice, Store, Photos, Notes.%COLOR_RESET%
 echo.
-call :AZCHOICE ON "%COLOR_YELLOW%Desinstaller cette liste d'applications ? [O=Desinstaller / N=Annuler] : %COLOR_RESET%"
-if !errorlevel! NEQ 1 goto :SUPPRIMER_BLOATWARES
+call :ASK_CONFIRM "D%EA%sinstaller cette liste ? [O/N] : "
+if !errorlevel! NEQ 0 goto :SUPPRIMER_BLOATWARES
+call :OUTIL_DEBUT "D%EM%SINSTALLER DES APPLIS" "Applis peu utiles"
+call :RETIRER_LISTE_APPLIS >"!AIO_LOG!" 2>&1
+call :OUTIL_FIN !errorlevel! "D%EA%sinstall%EA%es pour tous les comptes." "Certaines applis n'ont pas pu %EX%tre retir%EA%es."
+goto :SUPPRIMER_BLOATWARES
 
-call :SCREEN_HEADER " EXECUTION - SUPPRESSION DES APPLICATIONS PREINSTALLEES"
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Recherche et suppression des applications preinstallees...%COLOR_RESET%
+:RETIRER_LISTE_APPLIS
 set "APPX_RESULT_FILE=%TEMP%\WindowsOptimizer_appx_%RANDOM%_%RANDOM%.tmp"
 set "APPX_REMOVED=0"
 set "APPX_MISSING=0"
@@ -5124,36 +4685,17 @@ if exist "!APPX_RESULT_FILE!" for /f "usebackq tokens=1-3 delims=^|" %%A in ("!A
     set "APPX_RESULT_OK=1"
 )
 if exist "!APPX_RESULT_FILE!" del /f /q "!APPX_RESULT_FILE!" >nul 2>&1
-echo.
-if "!APPX_RESULT_OK!"=="0" (
-    echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Le bilan de suppression n'a pas pu etre etabli.%COLOR_RESET%
-) else if "!APPX_RC!"=="0" (
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Supprimees : !APPX_REMOVED! ; deja absentes : !APPX_MISSING!.%COLOR_RESET%
-) else (
-    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Applications non supprimees completement : !APPX_FAILED!.%COLOR_RESET%
-    echo %COLOR_WHITE%Supprimees : !APPX_REMOVED! ; deja absentes : !APPX_MISSING!.%COLOR_RESET%
-)
-set "APPX_RESULT_FILE="
-set "APPX_REMOVED="
-set "APPX_MISSING="
-set "APPX_FAILED="
-set "APPX_RESULT_OK="
-set "APPX_RC="
-pause
-goto :MENU_GESTION_WINDOWS
+if "!APPX_RESULT_OK!"=="0" set "APPX_RC=1"
+echo Supprim%EA%es : !APPX_REMOVED! ; d%EA%j%AG% absentes : !APPX_MISSING! ; refus%EA%es : !APPX_FAILED!.
+for %%V in (APPX_RESULT_FILE APPX_REMOVED APPX_MISSING APPX_FAILED APPX_RESULT_OK) do set "%%V="
+exit /b !APPX_RC!
 
 :END_SCRIPT
 call :PS_STOP
-setlocal DisableDelayedExpansion
 cls
-echo %COLOR_CYAN%===============================================================================%COLOR_RESET%
-echo %STYLE_BOLD%%COLOR_WHITE% AU REVOIR ! %COLOR_RESET%
-echo %COLOR_CYAN%===============================================================================%COLOR_RESET%
 echo.
-echo %COLOR_GREEN%[TERMINE]%COLOR_RESET% %COLOR_WHITE%Merci d'avoir utilise le script d'optimisation.%COLOR_RESET%
-echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Si un reglage le demande, redemarrez pour le prendre en compte.%COLOR_RESET%
+echo   %COLOR_WHITE%Merci, et bonne journ%EA%e. Vous pouvez fermer cette fen%EX%tre.%COLOR_RESET%
 echo.
-echo %COLOR_CYAN%===============================================================================%COLOR_RESET%
 exit /b 0
 
 :BACKUP_HOSTS_BEFORE_CHANGE
@@ -5200,10 +4742,8 @@ endlocal & exit /b %errorlevel%
 
 :SET_MEMORY_POWER_PROFILE
 set "MEMORY_POWER_ERROR=0"
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Synchronisation de la memoire avec le profil d'energie...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Synchronisation de la m%EA%moire avec le profil d'%EA%nergie...%COLOR_RESET%
 set "STEP_ERRORS=0"
-set "RAM_GB=0"
-for /f "delims=0123456789" %%X in ("x!HW_RAM!") do if "%%X"=="x" if defined HW_RAM set "RAM_GB=!HW_RAM!"
 set "PAGING_EXECUTIVE=0"
 if "!PROFIL_POWER!"=="0" if !RAM_GB! GTR 8 set "PAGING_EXECUTIVE=1"
 reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management" /v "DisablePagingExecutive" /t REG_DWORD /d !PAGING_EXECUTIVE! /f >nul 2>&1
@@ -5264,7 +4804,7 @@ if !errorlevel! EQU 0 set "COPILOT_HOSTS_PRESENT=1"
 if "!COPILOT_HOSTS_PRESENT!"=="0" exit /b 0
 call :BACKUP_HOSTS_BEFORE_CHANGE "%SystemRoot%\System32\drivers\etc\hosts"
 if !errorlevel! NEQ 0 (
-    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Backup hosts impossible ; le fichier hosts reste inchange.%COLOR_RESET%
+    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Backup hosts impossible ; le fichier hosts reste inchang%EA%.%COLOR_RESET%
     exit /b 1
 )
 powershell -NoProfile -Command "$ErrorActionPreference='Stop';$h=Join-Path $env:SystemRoot 'System32\drivers\etc\hosts';$item=$null;$attrs=$null;$enc=[Text.Encoding]::GetEncoding(28591);try{if(Test-Path -LiteralPath $h){$item=Get-Item -LiteralPath $h -Force -ErrorAction Stop;$attrs=$item.Attributes;$item.IsReadOnly=$false;$c=[IO.File]::ReadAllText($h,$enc);$s='# Copilot Block Start';$e='# Copilot Block End';$n=$c -replace ('(?s)\r?\n?'+[regex]::Escape($s)+'.*?'+[regex]::Escape($e)),'';if($n-ne$c){[IO.File]::WriteAllText($h,$n,$enc)}};exit 0}catch{exit 1}finally{if($item-ne$null-and $attrs-ne$null){try{$item.Attributes=$attrs}catch{}}}" >nul 2>&1
@@ -5329,7 +4869,7 @@ set "VC_X64_FILE=%VCREDIST_DIR%\vc2015x64.exe"
 if "%VC2015X86%"=="0" if "%VC2015X64%"=="0" (
     where curl.exe >nul 2>&1
     if !errorlevel! EQU 0 (
-        echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Telechargement parallele Visual C++ x86 + x64...%COLOR_RESET%
+        echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%T%EA%l%EA%chargement parall%EG%le Visual C++ x86 + x64...%COLOR_RESET%
         curl.exe --fail --location --retry 3 --retry-delay 1 --connect-timeout 10 --max-time 180 --parallel --parallel-immediate --parallel-max 2 --silent --show-error ^
           --output "%VC_X86_FILE%" "https://aka.ms/vc14/vc_redist.x86.exe" ^
           --output "%VC_X64_FILE%" "https://aka.ms/vc14/vc_redist.x64.exe"
@@ -5383,15 +4923,15 @@ set "VC_EXIT=!errorlevel!"
 if "!VC_EXIT!"=="0" (
     echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Visual C++ v14 !VC_ARCH! installe.%COLOR_RESET%
 ) else if "!VC_EXIT!"=="3010" (
-    echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Visual C++ v14 !VC_ARCH! installe - redemarrage requis.%COLOR_RESET%
+    echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Visual C++ v14 !VC_ARCH! installe - red%EA%marrage requis.%COLOR_RESET%
 ) else if "!VC_EXIT!"=="1641" (
-    echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Visual C++ v14 !VC_ARCH! installe - redemarrage initie/requis.%COLOR_RESET%
+    echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Visual C++ v14 !VC_ARCH! installe - red%EA%marrage initie/requis.%COLOR_RESET%
 ) else if "!VC_EXIT!"=="1638" (
-    echo %COLOR_CYAN%[IGNORE]%COLOR_RESET% %COLOR_WHITE%Visual C++ v14 !VC_ARCH! : une version compatible est deja presente.%COLOR_RESET%
+    echo %COLOR_CYAN%[IGNORE]%COLOR_RESET% %COLOR_WHITE%Visual C++ v14 !VC_ARCH! : une version compatible est d%EA%j%AG% pr%EA%sente.%COLOR_RESET%
 ) else (
     echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Visual C++ v14 !VC_ARCH! : code installateur !VC_EXIT!.%COLOR_RESET%
     echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Journal : !VC_LOG!%COLOR_RESET%
-    echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Si un ancien MSI manque : reparer avec le paquet de cette version.%COLOR_RESET%
+    echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Si un ancien MSI manque : r%EA%parer avec le paquet de cette version.%COLOR_RESET%
     set "VC_ARCH="
     set "VC_FILE="
     set "VC_LOG="
@@ -5506,7 +5046,7 @@ if !errorlevel! EQU 0 goto :INSTALL_STR_COMMIT
 :INSTALL_STR_FAILURE
 if exist "%STR_TMP%" del /f /q "%STR_TMP%" >nul 2>&1
 if exist "%STR_DIR%" rmdir "%STR_DIR%" >nul 2>&1
-echo %COLOR_RED%[ERREUR]%COLOR_RESET% SetTimerResolution : echec avec curl, BITS et PowerShell.
+echo %COLOR_RED%[ERREUR]%COLOR_RESET% SetTimerResolution : %EA%chec avec curl, BITS et PowerShell.
 set "STR_TMP="
 set "STR_DOWNLOAD_URL="
 exit /b 1
@@ -5563,24 +5103,24 @@ exit /b 0
 set "STR_START_RC=%~1"
 set /a "STR_LNK_ERR=STR_START_RC & 1", "STR_RUN_ERR=STR_START_RC & 2", "STR_ALIVE_ERR=STR_START_RC & 4"
 if "!STR_LNK_ERR!!STR_TIMER_ERROR!"=="00" (
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Raccourci SetTimerResolution configure au demarrage.%COLOR_RESET%
+    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Raccourci SetTimerResolution configur%EA% au d%EA%marrage.%COLOR_RESET%
 ) else if not "!STR_LNK_ERR!"=="0" (
     set "STR_TIMER_ERROR=1"
-    echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Raccourci de demarrage non cree.%COLOR_RESET%
+    echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Raccourci de d%EA%marrage non cr%EA%e.%COLOR_RESET%
 )
 if "!STR_RUN_ERR!"=="0" (
     if "!STR_CAL_DELTA!"=="ERROR" (
-        echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Mesure indisponible. Derniere mesure valide reutilisee.%COLOR_RESET%
+        echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Mesure indisponible. Derni%EG%re mesure valide r%EA%utilis%EA%e.%COLOR_RESET%
     ) else (
-        echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Resolution mesuree demandee : !STR_RES!.%COLOR_RESET%
+        echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%R%EA%solution mesur%EA%e demand%EA%e : !STR_RES!.%COLOR_RESET%
     )
     if not "!STR_ALIVE_ERR!"=="0" (
         set "STR_TIMER_ERROR=1"
-        echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%SetTimerResolution ne tourne pas apres le lancement.%COLOR_RESET%
+        echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%SetTimerResolution ne tourne pas apr%EG%s le lancement.%COLOR_RESET%
     )
 ) else (
     set "STR_TIMER_ERROR=1"
-    echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%SetTimerResolution n'a pas pu etre lance.%COLOR_RESET%
+    echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%SetTimerResolution n'a pas pu %EX%tre lanc%EA%.%COLOR_RESET%
 )
 set "STR_START_RC="
 set "STR_LNK_ERR="
@@ -5590,8 +5130,8 @@ set "STR_DEFER_TIMER="
 set "STR_RES="
 set "STR_CAL_DELTA="
 set "STR_CAL_STDEV="
-echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Cette resolution peut augmenter les reveils du processeur.%COLOR_RESET%
-echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Le mode Eco permet de la desactiver.%COLOR_RESET%
+echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Cette r%EA%solution peut augmenter les r%EA%veils du processeur.%COLOR_RESET%
+echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Le mode %EM%co permet de la d%EA%sactiver.%COLOR_RESET%
 exit /b 0
 
 :RUN_STR_TIMER_PS
@@ -5630,7 +5170,7 @@ reg add "HKLM\SYSTEM\CurrentControlSet\Services\%~1" /v Start /t REG_DWORD /d %~
 reg query "HKLM\SYSTEM\CurrentControlSet\Services\%~1" /v Start 2>nul | findstr /R /C:"REG_DWORD[ ]*0x%~2[ ]*$" >nul
 if !errorlevel! EQU 0 exit /b 0
 set /a "SERVICE_CONFIG_FAILED+=1"
-echo %COLOR_RED%[ERREUR]%COLOR_RESET% Demarrage du service %~1 non confirme : Start attendu %~2.
+echo %COLOR_RED%[ERREUR]%COLOR_RESET% D%EA%marrage du service %~1 non confirme : Start attendu %~2.
 exit /b 1
 
 :SET_DEVICE_MSI_PROFILE
@@ -5641,7 +5181,6 @@ exit /b !errorlevel!
 
 :SET_TCP_PROFILE
 setlocal
-set "WINOPT_TCP_MODE=%~1"
 call :PS_CALL NETSH_TCP "%~1"
 set "WINOPT_TCP_RESULT=!errorlevel!"
 endlocal & set "WINOPT_PS_PIPE=%WINOPT_PS_PIPE%" & exit /b %WINOPT_TCP_RESULT%
@@ -5705,14 +5244,14 @@ set "REMOTE_PS_PROVIDER="
 if /i "%~1"=="https://get.activated.win" set "REMOTE_PS_PROVIDER=Microsoft Activation Scripts (MAS)"
 if /i "%~1"=="https://github.com/ChrisTitusTech/winutil/releases/latest/download/winutil.ps1" set "REMOTE_PS_PROVIDER=Chris Titus Tech WinUtil"
 if not defined REMOTE_PS_PROVIDER (
-    echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Source distante non autorisee ou non identifiee.%COLOR_RESET%
+    echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Source distante non autoris%EA%e ou non identifi%EA%e.%COLOR_RESET%
     exit /b 1
 )
-echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Source distante autorisee : !REMOTE_PS_PROVIDER!.%COLOR_RESET%
+echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Source distante autoris%EA%e : !REMOTE_PS_PROVIDER!.%COLOR_RESET%
 set "REMOTE_PS_DIR=%ProgramData%\WindowsOptimizer\Remote\%RANDOM%%RANDOM%"
 if not exist "%REMOTE_PS_DIR%" mkdir "%REMOTE_PS_DIR%" >nul 2>&1
 if not exist "%REMOTE_PS_DIR%" (
-    echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Repertoire temporaire de telechargement indisponible.%COLOR_RESET%
+    echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%R%EA%pertoire temporaire de t%EA%l%EA%chargement indisponible.%COLOR_RESET%
     exit /b 1
 )
 set "REMOTE_PS_FILE=%REMOTE_PS_DIR%\outil.ps1"
@@ -5743,10 +5282,10 @@ exit /b 1
 if not exist "%LOCALAPPDATA%\VALORANT\Saved\Config\" exit /b 0
 setlocal
 set "WINOPT_VAL_SOURCE=!WINOPT_SELF_BACKUP_SOURCE!"
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% Valorant : profil sur tous les comptes, resolution conservee.
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% Valorant : profil sur tous les comptes, r%EA%solution conserv%EA%e.
 powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; try{$lines=[IO.File]::ReadAllLines($env:WINOPT_VAL_SOURCE); $code=@($lines | Where-Object { $_.StartsWith('::VALPS ') } | ForEach-Object { $_.Substring(8) }); if($code.Count -lt 50){throw 'Helper Valorant incomplet'}; & ([scriptblock]::Create($code -join [Environment]::NewLine))}catch{Write-Host ('[ERREUR] '+$_.Exception.Message); exit 1}"
 set "WINOPT_VAL_RC=!errorlevel!"
-if not "!WINOPT_VAL_RC!"=="0" echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% Valorant : profil incomplet. Fermez le jeu puis reessayez.
+if not "!WINOPT_VAL_RC!"=="0" echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% Valorant : profil incomplet. Fermez le jeu puis r%EA%essayez.
 endlocal & exit /b %WINOPT_VAL_RC%
 
 :PS_START
@@ -5821,10 +5360,8 @@ ver >nul
     echo PROFIL_USAGE=!PROFIL_USAGE!
     echo PROFIL_POWER=!PROFIL_POWER!
     echo IS_NORMAL_ECO_LAPTOP=!IS_NORMAL_ECO_LAPTOP!
-    echo AIO_MODE=!AIO_MODE!
-    echo DESACTIVER_UAC=!DESACTIVER_UAC!
+    echo AIO_PREFS=!AIO_PREFS!
     echo DESACTIVER_ANIMATIONS=!DESACTIVER_ANIMATIONS!
-    echo HW_RAM=!HW_RAM!
     echo RAM_GB=!RAM_GB!
     echo HOSTS=!HOSTS!
     echo WINOPT_TASK_NAME=!WINOPT_TASK_NAME!
@@ -5846,7 +5383,6 @@ ver >nul
     echo AIO_RUNTIME_PID=!AIO_RUNTIME_PID!
     echo ARG1=!WINOPT_PS_ARG1!
     echo ARG2=!WINOPT_PS_ARG2!
-    echo ARG3=!WINOPT_PS_ARG3!
 ) >"%WINOPT_PS_DIR%\req.txt" || exit /b 1
 if not defined WINOPT_PS_PIPE goto :PS_ONCE
 <%WINOPT_PS_PIPE% set /p WINOPT_PS_RC= 2>nul
@@ -5877,6 +5413,13 @@ set "WINOPT_PS_ID="
 exit /b 0
 
 ::HISTPS $ErrorActionPreference='Stop'
+::HISTPS function Write-Host($Object,$ForegroundColor,[switch]$NoNewline){
+::HISTPS     $t=[string]$Object
+::HISTPS     foreach($m in @(@('{ea}',233),@('{eg}',232),@('{ex}',234),@('{ag}',224),@('{ax}',226),@('{cc}',231),@('{ix}',238),@('{ox}',244),@('{ux}',251),@('{EA}',201),@('{EG}',200),@('{AG}',192))){$t=$t.Replace($m[0],[string][char]$m[1])}
+::HISTPS     $p=@{Object=$t;NoNewline=$NoNewline}
+::HISTPS     if($ForegroundColor){$p.ForegroundColor=$ForegroundColor}
+::HISTPS     Microsoft.PowerShell.Utility\Write-Host @p
+::HISTPS }
 ::HISTPS $rows=@(
 ::HISTPS 'R|PLAN\*|Doublon|Present|absent'
 ::HISTPS 'R|FILE\SystemRoot|SetTimerResolution.exe|Present|absent'
@@ -6230,7 +5773,7 @@ exit /b 0
 ::HISTPS $annulables=$rows+@('R|HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerSettings\501a4d13-42af-4429-9fd1-a8218c268e20 ee12f906-d277-404b-b6da-e5fa1a558fe8|Attributes|2,0|absent','R|HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerSettings\de830923-a562-41af-a086-e3a2c6bad2da\ee12f906-d277-404b-b6da-e5fa1a576df5|Attributes|0|absent','R|HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerSettings\SUB_ENERGYSAVER\ee12f906-d277-404b-b6da-e5fa1a576df5|Attributes|0|absent','P|HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore|RPSessionInterval|1|0','D|HKCU\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy|04|1|absent','D|HKCU\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy|08|1|absent')
 ::HISTPS $mode=if($amorce){$amorce}elseif($env:WINOPT_HISTORY_MODE){$env:WINOPT_HISTORY_MODE}else{'audit'}
 ::HISTPS $backup='SOFTWARE\WindowsOptimizer\Recuperation\'+[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-::HISTPS $labels=@{R='Technique';S='Protection';P='Preference';D='Origine incertaine'}
+::HISTPS $labels=@{R='Technique';S='Protection';P='Pr{ea}f{ea}rence';D='Origine incertaine'}
 ::HISTPS $profil='SOFTWARE\WindowsOptimizer\Profil\'+[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 ::HISTPS $bilan=@{Code=0;Ok=0}
 ::HISTPS $schemes='SYSTEM\CurrentControlSet\Control\Power\User\PowerSchemes'
@@ -6583,6 +6126,14 @@ exit /b 0
 ::HISTPS     if($name -in 'MitigationOptions','MitigationAuditOptions','UserPreferencesMask'){return 'Binary'}
 ::HISTPS     return 'DWord'
 ::HISTPS }
+::HISTPS function Show-Line($t){
+::HISTPS     $m=[regex]::Match($t,'^\[(OK|INFO|A VERIFIER)\] ')
+::HISTPS     $t=$t.Substring($m.Length)
+::HISTPS     if($m.Groups[1].Value -eq 'OK'){Write-Host ('  [ OK ] '+$t) -ForegroundColor Green}
+::HISTPS     elseif($m.Groups[1].Value -eq 'INFO'){Write-Host ('  [INFO] '+$t) -ForegroundColor Cyan}
+::HISTPS     elseif($m.Success){Write-Host ('  [VOIR] '+$t) -ForegroundColor Yellow}
+::HISTPS     else{Write-Host ('  '+$t)}
+::HISTPS }
 ::HISTPS function Get-Plans{
 ::HISTPS     $active=Get-Scheme
 ::HISTPS     $plans=powercfg /list
@@ -6591,7 +6142,7 @@ exit /b 0
 ::HISTPS         if($l -notmatch "($guid)\s+\((.+)\)"){continue}
 ::HISTPS         $g=$Matches[1].ToLowerInvariant();$name=$Matches[3]
 ::HISTPS         if($g -ne $active -and $builtin -notcontains $g -and $name -match '^(high performance|haute performance|performances .lev.es)$'){
-::HISTPS             Write-Host "[A VERIFIER] Plan inactif $g ($name) : doublon possible, conserve."
+::HISTPS             Show-Line "[A VERIFIER] Plan inactif $g ($name) : doublon possible, conserve."
 ::HISTPS         }
 ::HISTPS     }
 ::HISTPS }
@@ -6618,7 +6169,7 @@ exit /b 0
 ::HISTPS function Test-Own($path,$name){
 ::HISTPS     if($path -like 'FILE\*'){return Test-Used $name}
 ::HISTPS     if($name -eq 'UserPreferencesMask'){return $env:DESACTIVER_ANIMATIONS -eq '1' -or (Get-State 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\VisualEffects' 'VisualFXSetting') -eq '2' -or (Get-State 'HKCU\Control Panel\Desktop\WindowMetrics' 'MinAnimate') -eq '0'}
-::HISTPS     if($name -in 'ConsentPromptBehaviorAdmin','PromptOnSecureDesktop'){return $env:DESACTIVER_UAC -eq '1' -or (Get-State 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' 'EnableLUA') -eq '0'}
+::HISTPS     if($name -in 'ConsentPromptBehaviorAdmin','PromptOnSecureDesktop'){return (Get-State 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' 'EnableLUA') -eq '0'}
 ::HISTPS     if($name -like 'ScanAvg*'){return (Get-State 'HKLM\SOFTWARE\WindowsOptimizer\DefenderPerf' 'Captured') -eq '1'}
 ::HISTPS     if($name -in 'ShowRecommendationsEnabled','SpotlightExperiencesAndRecommendationsEnabled','ShowAcrobatSubscriptionButton'){return [bool](Get-ChildItem -Path (Join-Path $env:WINOPT_BACKUP_DIR 'recommended-*.json') -ErrorAction SilentlyContinue | Select-String -SimpleMatch $name -Quiet)}
 ::HISTPS     if($name -in 'DoNotUpdateToEdgeWithChromium','PreventFirstRunPage'){return -not [IO.File]::Exists((Join-Path ${env:ProgramFiles(x86)} 'Microsoft\Edge\Application\msedge.exe'))}
@@ -6664,36 +6215,36 @@ exit /b 0
 ::HISTPS }
 ::HISTPS function Get-Label($r,$from,$to){
 ::HISTPS     $what=$r.Chemin+' : '+$r.Nom
-::HISTPS     if($r.Chemin -like 'ENUM\*'){return 'Energie de l appareil '+$r.Chemin.Substring(5)+' : '+$(if($to -eq $r.Actuel){'ancien reglage'}else{'reglage du pilote'})}
+::HISTPS     if($r.Chemin -like 'ENUM\*'){return '{EA}nergie de l''appareil '+$r.Chemin.Substring(5)+' : '+$(if($to -eq $r.Actuel){'ancien r{ea}glage'}else{'r{ea}glage du pilote'})}
 ::HISTPS     $what+' = '+$from+' -> '+$to
 ::HISTPS }
 ::HISTPS $infos=@{
-::HISTPS     'LogPixels'=@('Echelle d affichage forcee a 100% - ancien reglage Windows 8','[O] Revenir a la gestion automatique Windows 11 (conseille sauf echelle perso)')
-::HISTPS     'Win8DpiScaling'=@('Ancien mode d echelle Windows 8 - peut casser le multi-ecran','[O] Revenir au mode natif Windows 11 (conseille sauf echelle perso)')
-::HISTPS     'HiberbootEnabled'=@('Demarrage rapide Windows (Fast Startup) desactive','[Entree] Conserver a 0 : arret complet plus propre pour pilotes et jeux')
-::HISTPS     'InitialKeyboardIndicators'=@('Verr Num (pave numerique) actif au demarrage','[Entree] Conserver : preference personnelle')
-::HISTPS     'DirectXUserGlobalSettings'=@('Reglage global DirectX (VRR / AutoHDR / SwapEffect)','[Entree] Conserver si regle dans Windows, sinon [O]')
-::HISTPS     'SvcHostSplitThresholdInKB'=@('Seuil de regroupement des services Windows (svchost)','[O] Remettre au defaut Windows')
-::HISTPS     'ShippedWithReserves'=@('Stockage reserve Windows Update desactive','[Entree] Conserver si voulu, ou [O] pour revenir au defaut Windows')
-::HISTPS     'PnPCapabilities'=@('Economie d energie de la carte reseau (peut venir du pilote)','[Entree] Conserver : [5] Reseau gere deja la carte')
-::HISTPS     'PlatformAoAcOverride'=@('Desactivation de la veille moderne (Modern Standby)','[Entree] Conserver si voulu sur portable, sinon [O]')
-::HISTPS     'EnableBoottrace'=@('Trace de demarrage Windows desactivee','[Entree] Conserver ou [O] pour revenir au defaut')
-::HISTPS     'PerfLevelSrc'=@('Reglage d alimentation GPU - peut venir de MSI Afterburner','[Entree] Conserver si vous utilisez Afterburner, sinon [O]')
-::HISTPS     'PowerMizerEnable'=@('Reglage PowerMizer GPU - peut venir de MSI Afterburner','[Entree] Conserver si vous utilisez Afterburner, sinon [O]')
-::HISTPS     'PowerMizerLevel'=@('Niveau PowerMizer GPU - peut venir de MSI Afterburner','[Entree] Conserver si vous utilisez Afterburner, sinon [O]')
-::HISTPS     'PowerMizerLevelAC'=@('Niveau PowerMizer secteur - peut venir de MSI Afterburner','[Entree] Conserver si vous utilisez Afterburner, sinon [O]')
-::HISTPS     'CacheIsPowerProtected'=@('Cache disque marque protege contre coupure - risque perte de donnees','[O] Retirer si le PC n a pas d onduleur')
-::HISTPS     'hypervisorlaunchtype'=@('Hyperviseur Windows (VBS/WSL/VM) coupe au demarrage','Conserve : gere dans [8] Protections Windows')
-::HISTPS     'IcmpRedirects'=@('Redirections reseau ICMP coupees (durcissement reseau)','Conserve : reglage reseau courant')
-::HISTPS     'SourceRoutingBehavior'=@('Routage source IP coupe (durcissement reseau)','Conserve : reglage reseau courant')
+::HISTPS     'LogPixels'=@('{EA}chelle d''affichage forc{ea}e {ag} 100% - ancien r{ea}glage Windows 8','[O] Revenir {ag} la gestion automatique Windows 11 (conseill{ea} sauf {ea}chelle perso)')
+::HISTPS     'Win8DpiScaling'=@('Ancien mode d''{ea}chelle Windows 8 - peut casser le multi-{ea}cran','[O] Revenir au mode natif Windows 11 (conseill{ea} sauf {ea}chelle perso)')
+::HISTPS     'HiberbootEnabled'=@('D{ea}marrage rapide Windows (Fast Startup) d{ea}sactiv{ea}','[Entr{ea}e] Conserver {ag} 0 : arr{ex}t complet plus propre pour pilotes et jeux')
+::HISTPS     'InitialKeyboardIndicators'=@('Verr Num (pav{ea} num{ea}rique) actif au d{ea}marrage','[Entr{ea}e] Conserver : pr{ea}f{ea}rence personnelle')
+::HISTPS     'DirectXUserGlobalSettings'=@('R{ea}glage global DirectX (VRR / AutoHDR / SwapEffect)','[Entr{ea}e] Conserver si r{ea}gl{ea} dans Windows, sinon [O]')
+::HISTPS     'SvcHostSplitThresholdInKB'=@('Seuil de regroupement des services Windows (svchost)','[O] Remettre au d{ea}faut Windows')
+::HISTPS     'ShippedWithReserves'=@('Stockage r{ea}serv{ea} Windows Update d{ea}sactiv{ea}','[Entr{ea}e] Conserver si voulu, ou [O] pour revenir au d{ea}faut Windows')
+::HISTPS     'PnPCapabilities'=@('{EA}conomie d''{ea}nergie de la carte r{ea}seau (peut venir du pilote)','[Entr{ea}e] Conserver : Tout optimiser g{eg}re d{ea}j{ag} la carte')
+::HISTPS     'PlatformAoAcOverride'=@('D{ea}sactivation de la veille moderne (Modern Standby)','[Entr{ea}e] Conserver si voulu sur portable, sinon [O]')
+::HISTPS     'EnableBoottrace'=@('Trace de d{ea}marrage Windows d{ea}sactiv{ea}e','[Entr{ea}e] Conserver ou [O] pour revenir au d{ea}faut')
+::HISTPS     'PerfLevelSrc'=@('R{ea}glage d''alimentation GPU - peut venir de MSI Afterburner','[Entr{ea}e] Conserver si vous utilisez Afterburner, sinon [O]')
+::HISTPS     'PowerMizerEnable'=@('R{ea}glage PowerMizer GPU - peut venir de MSI Afterburner','[Entr{ea}e] Conserver si vous utilisez Afterburner, sinon [O]')
+::HISTPS     'PowerMizerLevel'=@('Niveau PowerMizer GPU - peut venir de MSI Afterburner','[Entr{ea}e] Conserver si vous utilisez Afterburner, sinon [O]')
+::HISTPS     'PowerMizerLevelAC'=@('Niveau PowerMizer secteur - peut venir de MSI Afterburner','[Entr{ea}e] Conserver si vous utilisez Afterburner, sinon [O]')
+::HISTPS     'CacheIsPowerProtected'=@('Cache disque marqu{ea} prot{ea}g{ea} contre coupure - risque perte de donn{ea}es','[O] Retirer si le PC n''a pas d''onduleur')
+::HISTPS     'hypervisorlaunchtype'=@('Hyperviseur Windows (VBS/WSL/VM) coup{ea} au d{ea}marrage','Conserv{ea} : g{ea}r{ea} dans Remettre ou changer un r{ea}glage, [K]')
+::HISTPS     'IcmpRedirects'=@('Redirections r{ea}seau ICMP coup{ea}es (durcissement r{ea}seau)','Conserv{ea} : r{ea}glage r{ea}seau courant')
+::HISTPS     'SourceRoutingBehavior'=@('Routage source IP coup{ea} (durcissement r{ea}seau)','Conserv{ea} : r{ea}glage r{ea}seau courant')
 ::HISTPS }
 ::HISTPS function Show-Item($r,$explain){
-::HISTPS     $effet=if($r.Classe -eq 'D' -and !$r.Choix){'conserver'}elseif($r.Cible -eq 'absent'){'supprimer'}else{'remettre a '+$r.Cible}
+::HISTPS     $effet=if($r.Classe -eq 'D' -and !$r.Choix){'conserver'}elseif($r.Cible -eq 'absent'){'supprimer'}else{'remettre {ag} '+$r.Cible}
 ::HISTPS     if($explain -and $infos.ContainsKey($r.Nom)){
 ::HISTPS         $info=$infos[$r.Nom]
 ::HISTPS         Write-Host ('  ['+$labels[$r.Classe]+'] '+$info[0]) -ForegroundColor Cyan
 ::HISTPS         Write-Host ('    Conseil : '+$info[1]) -ForegroundColor Yellow
-::HISTPS         Write-Host ('    Detail  : '+(Get-Label $r $r.Actuel $effet))
+::HISTPS         Write-Host ('    D{ea}tail  : '+(Get-Label $r $r.Actuel $effet))
 ::HISTPS         return
 ::HISTPS     }
 ::HISTPS     Write-Host ('  ['+$labels[$r.Classe]+'] '+(Get-Label $r $r.Actuel $effet))
@@ -6775,15 +6326,15 @@ exit /b 0
 ::HISTPS             if($restore -or ($items | Where-Object {$_.Classe -eq 'P' -and $_.Essai})){$key.SetValue($lot+'.termine',$key.GetValue($lot))}
 ::HISTPS             $key.DeleteValue($lot)
 ::HISTPS         }elseif($restore){
-::HISTPS             Write-Host 'Sauvegarde conservee pour reessai.'
+::HISTPS             Write-Host 'Sauvegarde conserv{ea}e pour r{ea}essai.'
 ::HISTPS             if(!$ok -and (Ask 'Rien de plus ne peut etre retabli. Passer a la sauvegarde precedente la prochaine fois ? [O/N]') -eq 'O'){
 ::HISTPS                 $key.SetValue($lot+'.termine',$key.GetValue($lot))
 ::HISTPS                 $key.DeleteValue($lot)
 ::HISTPS             }
 ::HISTPS         }
 ::HISTPS         $bilan.Ok=$ok
-::HISTPS         Write-Host ("Valeurs conformes apres relecture : $ok. Echecs ou conflits : $ko.")
-::HISTPS         if($ok){Write-Host 'Redemarrez le PC pour tout prendre en compte.'}
+::HISTPS         Write-Host ("Valeurs conformes apr{eg}s relecture : $ok. {EA}checs ou conflits : $ko.")
+::HISTPS         if($ok){Write-Host 'Red{ea}marrez le PC pour tout prendre en compte.'}
 ::HISTPS     }finally{
 ::HISTPS         if($key){$key.Dispose()}
 ::HISTPS         if($held){$lock.ReleaseMutex()}
@@ -6796,7 +6347,7 @@ exit /b 0
 ::HISTPS     $perf=$active -eq '99999999-9999-9999-9999-999999999999'
 ::HISTPS     $lnk=Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Startup\SetTimerResolution.exe - Raccourci.lnk'
 ::HISTPS     $hasLnk=Test-Path -LiteralPath $lnk
-::HISTPS     Write-Host ('Plan actif : '+$(if($perf){'Performances maximales de WindowsOptimizer'}else{'autre plan'}))
+::HISTPS     Show-Line ('Plan actif : '+$(if($perf){'Performances maximales de WindowsOptimizer'}else{'autre plan'}))
 ::HISTPS     $notes=@()
 ::HISTPS     $shortcut=$null
 ::HISTPS     if($hasLnk){
@@ -6805,13 +6356,13 @@ exit /b 0
 ::HISTPS             if(![IO.File]::Exists($shortcut.TargetPath)){$notes+='Cible du raccourci du timer introuvable.'}
 ::HISTPS         }catch{$notes+='Raccourci du timer illisible.'}
 ::HISTPS     }
-::HISTPS     if($perf -and !$hasLnk){$notes+='Performance Max sans raccourci du timer : relancez la section [7] Energie.'}
-::HISTPS     if(!$perf -and $hasLnk){$notes+='Raccourci du timer hors Performance Max : relancez la section [7] Energie.'}
+::HISTPS     if($perf -and !$hasLnk){$notes+='Performance Max sans raccourci du timer : relancez Tout optimiser.'}
+::HISTPS     if(!$perf -and $hasLnk){$notes+='Raccourci du timer hors Performance Max : relancez Tout optimiser.'}
 ::HISTPS     if($perf -and $shortcut -and $shortcut.Arguments -like '*timer_startup.ps1*'){$notes+='Nouvelle mesure du timer prevue a la prochaine connexion.'}
 ::HISTPS     elseif($perf -and $hasLnk -and !(Get-Process SetTimerResolution -ErrorAction SilentlyContinue)){$notes+='SetTimerResolution ne tourne pas : verifiez le raccourci de demarrage.'}
 ::HISTPS     $net=Get-Item -LiteralPath 'HKLM:\SOFTWARE\WindowsOptimizer\NetworkState' -ErrorAction SilentlyContinue
 ::HISTPS     if($net -and $net.ValueCount -and !$perf){$notes+='Sauvegarde reseau en attente hors Performance Max : relancez Eco pour restaurer TCP et RSS.'}
-::HISTPS     if(Test-Path -LiteralPath 'HKLM:\SOFTWARE\WindowsOptimizer\DefenderPerf'){$notes+='Anciens allegements Defender sauvegardes : [9] puis [3] pour les annuler.'}
+::HISTPS     if(Test-Path -LiteralPath 'HKLM:\SOFTWARE\WindowsOptimizer\DefenderPerf'){$notes+='Anciens allegements Defender sauvegardes : menu [R], [D] puis [A] pour les annuler.'}
 ::HISTPS     $legacy=@()
 ::HISTPS     if(Get-ScheduledTask -TaskName 'WindowsOptimizer SetTimerResolution' -ErrorAction SilentlyContinue){$legacy+='tache planifiee du timer'}
 ::HISTPS     if((Get-State 'HKCU\Software\Microsoft\Windows\CurrentVersion\RunOnce' 'WindowsOptimizer_TimerCalibrate') -ne 'absent'){$legacy+='calibrage RunOnce'}
@@ -6823,16 +6374,16 @@ exit /b 0
 ::HISTPS     if([IO.File]::Exists($trFile) -and (([IO.File]::ReadAllText($trFile)).Trim() -match '^5500(\b|;)')){$notes+='Resolution timer a 5500 : verifiez le minimum materiel ou relancez Energie au repos.'}
 ::HISTPS     $lm=[Microsoft.Win32.Registry]::LocalMachine
 ::HISTPS     $okOvr=$lm.OpenSubKey('SOFTWARE\WindowsOptimizer\PowerOverlay',$false)
-::HISTPS     if($okOvr){try{if($okOvr.GetValue('Captured') -eq 1){$notes+='Mode d alimentation precedent sauvegarde : [V] puis [4] pour le retablir.'}}finally{$okOvr.Dispose()}}
+::HISTPS     if($okOvr){try{if($okOvr.GetValue('Captured') -eq 1){$notes+='Votre ancien mode d''alimentation est sauvegarde. [D] le remet.'}}finally{$okOvr.Dispose()}}
 ::HISTPS     $okCi=$lm.OpenSubKey('SOFTWARE\WindowsOptimizer\DeviceInstaller',$false)
-::HISTPS     if($okCi){try{if($okCi.GetValue('Captured') -eq 1){$notes+='Reglage DisableCoInstallers precedent sauvegarde : [V] puis [4] pour le retablir.'}}finally{$okCi.Dispose()}}
+::HISTPS     if($okCi){try{if($okCi.GetValue('Captured') -eq 1){$notes+='Votre ancien reglage DisableCoInstallers est sauvegarde. [D] le remet.'}}finally{$okCi.Dispose()}}
 ::HISTPS     $okSvc=$lm.OpenSubKey('SOFTWARE\WindowsOptimizer\Services',$false)
-::HISTPS     if($okSvc){try{if($okSvc.ValueCount -gt 0){$notes+=('Etat initial de '+$okSvc.ValueCount+' service(s) sauvegarde : [V] puis [4] pour le retablir.')}}finally{$okSvc.Dispose()}}
+::HISTPS     if($okSvc){try{if($okSvc.ValueCount -gt 0){$notes+=('L''etat d''origine de '+$okSvc.ValueCount+' services est sauvegarde. [D] le remet.')}}finally{$okSvc.Dispose()}}
 ::HISTPS     foreach($v in 'useplatformclock','useplatformtick','tscsyncpolicy'){if($bcd -match ('(?im)^'+$v+'\s')){$legacy+=('BCD '+$v)}}
-::HISTPS     if($legacy.Count){$notes+=('Anciens elements du timer : '+($legacy -join ', ')+'. La section [7] Energie les retire.')}
+::HISTPS     if($legacy.Count){$notes+=('Anciens elements du timer : '+($legacy -join ', ')+'. Tout optimiser les retire.')}
 ::HISTPS     if($env:WINOPT_HISTORY_NV -and $null -eq $cache.Nvc){$notes+='Profil NVIDIA non lu : verifiez le pilote et Profile Inspector.'}
 ::HISTPS     try{$o=Get-CimInstance Win32_Process -Filter "Name='explorer.exe'" | Select-Object -First 1 | Invoke-CimMethod -MethodName GetOwner;if($o.User -and $o.User -ne $env:USERNAME){$notes+=('Reglages utilisateur lus pour '+$env:USERNAME+', session ouverte par '+$o.User+' : lancez le script depuis cette session.')}}catch{}
-::HISTPS     foreach($n in $notes){Write-Host ('[A VERIFIER] '+$n)}
+::HISTPS     foreach($n in $notes){Show-Line $(if($n -match 'sauvegard|prevue'){'[INFO] '+$n}else{'[A VERIFIER] '+$n})}
 ::HISTPS }
 ::HISTPS function Write-Ntfs{
 ::HISTPS     $gaming=@();$stock=@();$now=@()
@@ -6841,9 +6392,9 @@ exit /b 0
 ::HISTPS         $v=Get-State 'HKLM\SYSTEM\CurrentControlSet\Control\FileSystem' $name
 ::HISTPS         $now+="$name=$v";$gaming+=$fast.Split(',') -contains $v;$stock+=$base.Split(',') -contains $v
 ::HISTPS     }
-::HISTPS     if($gaming -notcontains $false){Write-Host '[OK] NTFS : reglages Gaming en place.'}
-::HISTPS     elseif($stock -notcontains $false){Write-Host '[INFO] NTFS : valeurs de Windows, comme le profil Normal. Gaming les accelere dans [3] Disques.'}
-::HISTPS     else{Write-Host ('[A VERIFIER] NTFS : ni Gaming ni Windows ('+($now -join ', ')+'). Relancez [3] Disques.')}
+::HISTPS     if($gaming -notcontains $false){Show-Line '[OK] NTFS : r{ea}glages du profil Jouer en place.'}
+::HISTPS     elseif($stock -notcontains $false){Show-Line '[INFO] NTFS : valeurs de Windows, comme hors du profil Jouer. Le profil Jouer les accelere.'}
+::HISTPS     else{Show-Line ('[A VERIFIER] NTFS : ni profil Jouer ni Windows ('+($now -join ', ')+'). Relancez Tout optimiser.')}
 ::HISTPS }
 ::HISTPS function Get-Follow{
 ::HISTPS     $seen=@{};$zone=$false
@@ -6892,9 +6443,10 @@ exit /b 0
 ::HISTPS         $k.Dispose()
 ::HISTPS     }
 ::HISTPS     $values=@(foreach($e in Get-Follow){try{$e+'|'+(Read-Follow $e)}catch{}})
+::HISTPS     $bilan.Suivis=$values.Count
 ::HISTPS     $k=$lm.CreateSubKey($profil)
 ::HISTPS     try{
-::HISTPS         if($nouveau){$k.SetValue('Usage',$env:PROFIL_USAGE);$k.SetValue('Date',(Get-Date -Format 'dd/MM/yyyy HH:mm'));$k.SetValue('Script',(Get-ZoneHash))}
+::HISTPS         if($nouveau){$k.SetValue('Usage',$env:PROFIL_USAGE);$k.SetValue('Date',(Get-Date -Format 'dd/MM/yyyy HH:mm'));$k.SetValue('Script',(Get-ZoneHash));if($env:AIO_PREFS){$k.SetValue('Choix',$env:AIO_PREFS)}}
 ::HISTPS         $k.SetValue('Energie',$(if((Get-Scheme) -eq '99999999-9999-9999-9999-999999999999'){'0'}else{'1'}))
 ::HISTPS         $k.SetValue('Valeurs',[string[]]$values,[Microsoft.Win32.RegistryValueKind]::MultiString)
 ::HISTPS     }finally{$k.Dispose()}
@@ -6902,33 +6454,37 @@ exit /b 0
 ::HISTPS function Test-Profile{
 ::HISTPS     $k=[Microsoft.Win32.Registry]::LocalMachine.OpenSubKey($profil,$false)
 ::HISTPS     if(!$k){
-::HISTPS         Write-Host '[INFO] Profil pas encore enregistre : lancez [O] Tout optimiser une fois.' -ForegroundColor Cyan
-::HISTPS         Write-Host '       Ensuite, cet ecran dira si une valeur a change.'
+::HISTPS         $bilan.Code+=16
+::HISTPS         Write-Host '  [ .. ] Tout optimiser n''a pas encore {ea}t{ea} lanc{ea} sur ce PC.' -ForegroundColor Yellow
 ::HISTPS         return
 ::HISTPS     }
 ::HISTPS     try{$usage=[string]$k.GetValue('Usage');$power=[string]$k.GetValue('Energie');$date=$k.GetValue('Date');$zone=$k.GetValue('Script');$saved=@($k.GetValue('Valeurs'))}finally{$k.Dispose()}
 ::HISTPS     if($usage -notin '0','1' -or $power -notin '0','1' -or !$saved.Count){throw 'Profil enregistre illisible'}
 ::HISTPS     $bilan.Code+=4*[int]$usage+8*[int]$power
-::HISTPS     Write-Host ('Votre profil : '+$(if($usage -eq '0'){'Gaming'}else{'Normal'})+' + '+$(if($power -eq '0'){'Performance Max'}else{'Eco'})+', applique le '+$date)
+::HISTPS     if(!$date){$date='date inconnue'}
+::HISTPS     Write-Host ('  Derni{eg}re optimisation : '+$date+' - '+@('Jeux / Performance','Jeux / {EA}quilibre','Montage vid{ea}o et cr{ea}ation 3D','Internet, films et bureautique')[2*[int]$usage+[int]$power])
 ::HISTPS     $now=@{};foreach($e in Get-Follow){$now[$e]=$true}
-::HISTPS     $total=0;$diff=@()
+::HISTPS     $total=0;$illisibles=0;$diff=@()
 ::HISTPS     foreach($v in $saved){
 ::HISTPS         $p,$n,$avant=$v.Split('|',3)
 ::HISTPS         if(!$now.ContainsKey($p+'|'+$n)){
 ::HISTPS             if($p -notmatch '\\Class\\'){continue}
 ::HISTPS         }
+::HISTPS         try{$apres=Read-Follow ($p+'|'+$n)}catch{$illisibles++;continue}
 ::HISTPS         $total++
-::HISTPS         try{$apres=Read-Follow ($p+'|'+$n)}catch{continue}
 ::HISTPS         if($apres -cne $avant){$diff+=[pscustomobject]@{Nom=$n;Avant=$avant;Apres=$apres;Chemin=$p}}
 ::HISTPS     }
 ::HISTPS     if($diff.Count){
 ::HISTPS         $bilan.Code+=2
-::HISTPS         Write-Host ('[A CORRIGER] '+$diff.Count+' reglage(s) sur '+$total+' ont change depuis :') -ForegroundColor Yellow
-::HISTPS         foreach($d in ($diff | Select-Object -First 8)){Write-Host ('   '+$d.Nom+' : '+$d.Avant+' -> '+$d.Apres+'  ('+$(if($d.Chemin -match '\\Services\\'){'service '}else{''})+($d.Chemin -split '\\')[-1]+')')}
-::HISTPS         if($diff.Count -gt 8){Write-Host ('   ... et '+($diff.Count-8)+' autre(s).')}
-::HISTPS         Write-Host '   Cause possible : mise a jour de Windows ou d un pilote, autre logiciel, ou vous.'
-::HISTPS     }else{Write-Host ('[OK] '+$total+' reglages verifies, tous en place.') -ForegroundColor Green}
-::HISTPS     if($zone -cne (Get-ZoneHash)){Write-Host '[INFO] Le script a evolue depuis : relancez [O] pour appliquer sa derniere version.' -ForegroundColor Cyan}
+::HISTPS         Write-Host ('  [VOIR] '+$diff.Count+' r{ea}glages sur '+$total+' ont chang{ea} depuis.') -ForegroundColor Yellow
+::HISTPS         if($mode -eq 'audit'){foreach($d in $diff){Write-Host ('   '+$d.Nom+' : '+$d.Avant+' -> '+$d.Apres+'  ('+$(if($d.Chemin -match '\\Services\\'){'service '}else{''})+($d.Chemin -split '\\')[-1]+')')}}
+::HISTPS         Write-Host '         Souvent apr{eg}s une mise {ag} jour de Windows ou d''un pilote.' -ForegroundColor DarkGray
+::HISTPS     }elseif($total){Write-Host ('  [ OK ] '+$total+' r{ea}glages v{ea}rifi{ea}s, tous en place.') -ForegroundColor Green}
+::HISTPS     if(!$total -or $illisibles){
+::HISTPS         $bilan.Code+=32
+::HISTPS         Write-Host $(if(!$total){'  [VOIR] Aucun r{ea}glage comparable. Relancez Tout optimiser.'}else{'  [VOIR] Lecture impossible pour '+$illisibles+' r{ea}glage(s).'}) -ForegroundColor Yellow
+::HISTPS     }
+::HISTPS     if($zone -cne (Get-ZoneHash)){Write-Host '  [INFO] Nouvelle version du script : relancez Tout optimiser pour en profiter.' -ForegroundColor Cyan}
 ::HISTPS }
 ::HISTPS if($mode -match '^amorce(\d+)$'){
 ::HISTPS     $from=[int]$Matches[1]
@@ -6936,9 +6492,9 @@ exit /b 0
 ::HISTPS     else{$lignes=[IO.File]::ReadAllLines($env:WINOPT_SELF_BACKUP_SOURCE);$null=Get-ZoneHash;$null=@(foreach($e in Get-Follow){try{Read-Follow $e}catch{}});$bilan.Code=1}
 ::HISTPS     exit $bilan.Code
 ::HISTPS }
-::HISTPS if($mode -in 'bilan','save','suivi'){$lignes=[IO.File]::ReadAllLines($env:WINOPT_SELF_BACKUP_SOURCE)}
+::HISTPS if($mode -in 'bilan','save','suivi','audit'){$lignes=[IO.File]::ReadAllLines($env:WINOPT_SELF_BACKUP_SOURCE)}
 ::HISTPS if($mode -eq 'suivi'){Save-Profile $false;exit $bilan.Code}
-::HISTPS if($mode -eq 'save'){Save-Profile $true;$bilan.Code=100;exit $bilan.Code}
+::HISTPS if($mode -eq 'save'){Save-Profile $true;$bilan.Code=1000+$bilan.Suivis;exit $bilan.Code}
 ::HISTPS function Restore-SavedOverrides{
 ::HISTPS     $lm=[Microsoft.Win32.Registry]::LocalMachine
 ::HISTPS     $ck=$lm.OpenSubKey('SOFTWARE\WindowsOptimizer\PowerOverlay',$false)
@@ -6967,8 +6523,8 @@ exit /b 0
 ::HISTPS                                 $chkDc=if($pk.GetValueNames() -contains 'ActiveOverlayDcPowerScheme'){[string]$pk.GetValue('ActiveOverlayDcPowerScheme')}else{$null}
 ::HISTPS                                 if($chkAc -eq $expAc -and $chkDc -eq $expDc){
 ::HISTPS                                     $lm.DeleteSubKeyTree('SOFTWARE\WindowsOptimizer\PowerOverlay',$false)
-::HISTPS                                     Write-Host '[OK] Mode d alimentation precedent retabli.' -ForegroundColor Green
-::HISTPS                                 }else{Write-Host '[AVERTISSEMENT] Mode d alimentation partiellement retabli ; sauvegarde conservee.' -ForegroundColor Yellow}
+::HISTPS                                     Write-Host '[OK] Mode d''alimentation pr{ea}c{ea}dent r{ea}tabli.' -ForegroundColor Green
+::HISTPS                                 }else{Write-Host '[AVERTISSEMENT] Mode d''alimentation partiellement r{ea}tabli ; sauvegarde conserv{ea}e.' -ForegroundColor Yellow}
 ::HISTPS                             }
 ::HISTPS                         }
 ::HISTPS                     }finally{$pk.Dispose()}
@@ -6993,8 +6549,8 @@ exit /b 0
 ::HISTPS                                 $chkV=if($chkP){$dk.GetValue('DisableCoInstallers')}else{$null}
 ::HISTPS                                 if(($pr -eq 0 -and -not $chkP) -or ($pr -eq 1 -and $chkP -and [string]$chkV -ceq [string]$vl)){
 ::HISTPS                                     $lm.DeleteSubKeyTree('SOFTWARE\WindowsOptimizer\DeviceInstaller',$false)
-::HISTPS                                     Write-Host '[OK] DisableCoInstallers retabli.' -ForegroundColor Green
-::HISTPS                                 }else{Write-Host '[AVERTISSEMENT] DisableCoInstallers non confirme ; sauvegarde conservee.' -ForegroundColor Yellow}
+::HISTPS                                     Write-Host '[OK] DisableCoInstallers r{ea}tabli.' -ForegroundColor Green
+::HISTPS                                 }else{Write-Host '[AVERTISSEMENT] DisableCoInstallers non confirm{ea} ; sauvegarde conserv{ea}e.' -ForegroundColor Yellow}
 ::HISTPS                             }
 ::HISTPS                         }
 ::HISTPS                     }finally{$dk.Dispose()}
@@ -7025,16 +6581,16 @@ exit /b 0
 ::HISTPS                 if($skw){
 ::HISTPS                     try{
 ::HISTPS                         foreach($sn in $same){$skw.DeleteValue($sn,$false)}
-::HISTPS                         foreach($sn in $missing){Write-Host ('[INFO] Service '+$sn+' absent : entree de sauvegarde retiree.') -ForegroundColor Cyan;$skw.DeleteValue($sn,$false)}
+::HISTPS                         foreach($sn in $missing){Write-Host ('[INFO] Service '+$sn+' absent : entr{ea}e de sauvegarde retir{ea}e.') -ForegroundColor Cyan;$skw.DeleteValue($sn,$false)}
 ::HISTPS                         $remain=$skw.ValueCount
 ::HISTPS                     }finally{$skw.Dispose()}
 ::HISTPS                     if($remain -eq 0){
 ::HISTPS                         $lm.DeleteSubKeyTree('SOFTWARE\WindowsOptimizer\Services',$false)
-::HISTPS                         Write-Host '[OK] Services deja a leur etat initial ; sauvegarde nettoyee.' -ForegroundColor Green
+::HISTPS                         Write-Host '[OK] Services d{ea}j{ag} {ag} leur {ea}tat initial ; sauvegarde nettoy{ea}e.' -ForegroundColor Green
 ::HISTPS                     }
 ::HISTPS                 }
 ::HISTPS             }else{
-::HISTPS                 Write-Host ('[AVERTISSEMENT] '+$bad.Count+' entree(s) invalide(s) conservee(s) dans la sauvegarde des services.') -ForegroundColor Yellow
+::HISTPS                 Write-Host ('[AVERTISSEMENT] '+$bad.Count+' entr{ea}e(s) invalide(s) conserv{ea}e(s) dans la sauvegarde des services.') -ForegroundColor Yellow
 ::HISTPS             }
 ::HISTPS         }elseif((Ask ('Retablir '+$pending.Count+' service(s) Windows a leur etat initial ? [O/N]')) -eq 'O'){
 ::HISTPS             $svcOk=0;$svcKo=$bad.Count
@@ -7051,19 +6607,19 @@ exit /b 0
 ::HISTPS                             if(-not($chk -is [int] -and $chk -eq $item.Exp)){throw 'verify'}
 ::HISTPS                             $skw.DeleteValue($item.Nom,$false)
 ::HISTPS                             $svcOk++
-::HISTPS                         }catch{$svcKo++;Write-Host ('[AVERTISSEMENT] Service '+$item.Nom+' non confirme (Start attendu '+$item.Exp+').') -ForegroundColor Yellow}
+::HISTPS                         }catch{$svcKo++;Write-Host ('[AVERTISSEMENT] Service '+$item.Nom+' non confirm{ea} (Start attendu '+$item.Exp+').') -ForegroundColor Yellow}
 ::HISTPS                     }
 ::HISTPS                     foreach($sn in $same){$skw.DeleteValue($sn,$false)}
-::HISTPS                     foreach($sn in $missing){Write-Host ('[INFO] Service '+$sn+' absent : entree de sauvegarde retiree.') -ForegroundColor Cyan;$skw.DeleteValue($sn,$false)}
+::HISTPS                     foreach($sn in $missing){Write-Host ('[INFO] Service '+$sn+' absent : entr{ea}e de sauvegarde retir{ea}e.') -ForegroundColor Cyan;$skw.DeleteValue($sn,$false)}
 ::HISTPS                     $remain=$skw.ValueCount
 ::HISTPS                 }finally{$skw.Dispose()}
 ::HISTPS                 if($svcKo -eq 0 -and $remain -eq 0){
 ::HISTPS                     $lm.DeleteSubKeyTree('SOFTWARE\WindowsOptimizer\Services',$false)
-::HISTPS                     Write-Host ('[OK] '+$svcOk+' service(s) retabli(s) a leur etat initial.') -ForegroundColor Green
+::HISTPS                     Write-Host ('[OK] '+$svcOk+' service(s) r{ea}tabli(s) {ag} leur {ea}tat initial.') -ForegroundColor Green
 ::HISTPS                 }else{
-::HISTPS                     Write-Host ('[AVERTISSEMENT] '+$svcOk+' service(s) retabli(s), '+$svcKo+' echec(s) ; sauvegarde conservee pour les services restants.') -ForegroundColor Yellow
+::HISTPS                     Write-Host ('[AVERTISSEMENT] '+$svcOk+' service(s) r{ea}tabli(s), '+$svcKo+' {ea}chec(s) ; sauvegarde conserv{ea}e pour les services restants.') -ForegroundColor Yellow
 ::HISTPS                 }
-::HISTPS                 if($svcOk -gt 0){Write-Host 'Redemarrez le PC pour appliquer les services retablis.'}
+::HISTPS                 if($svcOk -gt 0){Write-Host 'Red{ea}marrez le PC pour appliquer les services r{ea}tablis.'}
 ::HISTPS             }
 ::HISTPS         }
 ::HISTPS     }
@@ -7082,32 +6638,34 @@ exit /b 0
 ::HISTPS     $pNew=@($list | Where-Object {$_.Classe -eq 'P' -and !$_.Deja}).Count
 ::HISTPS     $pDeja=$n.P-$pNew
 ::HISTPS     if($n.R+$n.S+$pNew){$bilan.Code=1}
-::HISTPS     if($n.R){Write-Host ('[A CORRIGER] '+$n.R+' reste(s) technique(s) d une ancienne version.') -ForegroundColor Yellow}else{Write-Host '[OK] Aucun reste technique d une ancienne version.' -ForegroundColor Green}
-::HISTPS     if($n.S){Write-Host ('[A CORRIGER] '+$n.S+' protection(s) de Windows affaiblie(s) par une ancienne version.') -ForegroundColor Yellow}else{Write-Host '[OK] Aucune protection affaiblie par une ancienne version.' -ForegroundColor Green}
-::HISTPS     if($pNew){Write-Host ('[A CORRIGER] '+$pNew+' ancienne(s) preference(s) a remettre comme Windows.') -ForegroundColor Yellow}
-::HISTPS     if($pDeja){Write-Host ('[INFO] '+$pDeja+' ancienne(s) preference(s) revenue(s) : [2] les remet comme Windows.') -ForegroundColor Cyan}
-::HISTPS     if($n.D){Write-Host ('[INFO] '+$n.D+' valeur(s) d origine incertaine, conservee(s) : [3] pour choisir.') -ForegroundColor Cyan}
+::HISTPS     if($n.R){Write-Host ('  [VOIR] '+$n.R+' reste(s) d''une ancienne version.') -ForegroundColor Yellow}else{Write-Host '  [ OK ] Aucun reste d''une ancienne version.' -ForegroundColor Green}
+::HISTPS     if($n.S){Write-Host ('  [VOIR] '+$n.S+' protection(s) de Windows affaiblie(s) par une ancienne version.') -ForegroundColor Yellow}else{Write-Host '  [ OK ] Aucune protection affaiblie par une ancienne version.' -ForegroundColor Green}
+::HISTPS     if($pNew){Write-Host ('  [VOIR] '+$pNew+' ancienne(s) pr{ea}f{ea}rence(s) {ag} remettre comme Windows.') -ForegroundColor Yellow}
+::HISTPS     if($pDeja){Write-Host ('  [INFO] '+$pDeja+' ancienne(s) pr{ea}f{ea}rence(s) revenue(s). Pour les revoir : [D].') -ForegroundColor Cyan}
+::HISTPS     if($n.D){Write-Host ('  [INFO] '+$n.D+' valeur(s) conserv{ea}e(s), peut-{ex}tre choisie(s) par vous. Pour les voir : [D].') -ForegroundColor Cyan}
 ::HISTPS     Write-Host ''
 ::HISTPS     Test-Profile
 ::HISTPS     $bilan.Code+=100
 ::HISTPS }
 ::HISTPS if($mode -eq 'audit'){
 ::HISTPS     $sure=@($list | Where-Object Classe -ne 'D');$autres=@($list | Where-Object Classe -eq 'D')
-::HISTPS     if($sure.Count){foreach($r in $sure){Show-Item $r $false}}else{Write-Host '[OK] Aucun reste d une ancienne version a corriger.'}
+::HISTPS     if($sure.Count){foreach($r in $sure){Show-Item $r $false}}else{Show-Line '[OK] Aucun reste d''une ancienne version a corriger.'}
 ::HISTPS     if($autres.Count){
 ::HISTPS         Write-Host ''
-::HISTPS         Write-Host 'Valeurs conservees : origine incertaine, peut-etre votre choix. Le choix [3] permet de decider un par un.'
+::HISTPS         Show-Line 'Valeurs conserv{ea}es : origine incertaine, peut-{ex}tre votre choix. Pour d{ea}cider un par un : [B].'
 ::HISTPS         foreach($r in $autres){Show-Item $r $true}
 ::HISTPS         Write-Host ''
 ::HISTPS     }
 ::HISTPS     try{Get-Plans}catch{Write-Warning $_}
 ::HISTPS     Write-Checks
 ::HISTPS     Write-Ntfs
+::HISTPS     Write-Host ''
+::HISTPS     Test-Profile
 ::HISTPS }
-::HISTPS if($mode -in 'clean','all','one'){
-::HISTPS     $pool=@($list | Where-Object {!(($_.Classe -eq 'D' -and ($mode -ne 'one' -or !$_.Choix)) -or ($mode -eq 'clean' -and $_.Classe -notin 'R','S' -and !($_.Classe -eq 'P' -and !$_.Deja)))})
+::HISTPS if($mode -in 'all','one'){
+::HISTPS     $pool=@($list | Where-Object {!(($_.Classe -eq 'D' -and ($mode -ne 'one' -or !$_.Choix)))})
 ::HISTPS     if($mode -eq 'one' -and $pool.Count){
-::HISTPS         Write-Host ('Mode pas a pas ('+$pool.Count+' element(s)) : [O] = appliquer | [N] ou [Entree] = ne rien changer.') -ForegroundColor Cyan
+::HISTPS         Write-Host ('Mode pas {ag} pas ('+$pool.Count+' {ea}l{ea}ment(s)) : [O] = appliquer | [N] ou [Entr{ea}e] = ne rien changer.') -ForegroundColor Cyan
 ::HISTPS         Write-Host ''
 ::HISTPS     }
 ::HISTPS     $idx=0
@@ -7121,11 +6679,11 @@ exit /b 0
 ::HISTPS     })
 ::HISTPS     if($mode -ne 'one'){
 ::HISTPS         foreach($r in ($items | Select-Object -First 15)){Show-Item $r $false}
-::HISTPS         if($items.Count -gt 15){Write-Host ('  ... et '+($items.Count-15)+' autre(s). Liste complete : [5].')}
+::HISTPS         if($items.Count -gt 15){Write-Host ('  ... et '+($items.Count-15)+' autre(s). Liste compl{eg}te : [A] Tout afficher.')}
 ::HISTPS     }
-::HISTPS     if(!$items.Count){Write-Host 'Aucun changement selectionne.'}
+::HISTPS     if(!$items.Count){Write-Host 'Aucun changement s{ea}lectionn{ea}.'}
 ::HISTPS     elseif((Ask ("Appliquer ces "+$items.Count+" changements apres sauvegarde ? [O/N]")) -eq 'O'){Invoke-Batch $false}
-::HISTPS     else{Write-Host 'Rien n a ete modifie.'}
+::HISTPS     else{Write-Host 'Rien n''a {ea}t{ea} modifi{ea}.'}
 ::HISTPS }
 ::HISTPS exit $bilan.Code
 
@@ -8499,6 +8057,19 @@ exit /b 0
 ::PSHOST [void]$wd.BeginInvoke()
 ::PSHOST }
 ::PSHOST 
+::PSHOST $extras = [ordered]@{ 'Microsoft.BingNews' = 'Actualit' + [char]233 + 's'; 'Microsoft.MicrosoftSolitaireCollection' = 'Solitaire'; 'Microsoft.WindowsFeedbackHub' = 'Hub de commentaires'; 'Microsoft.Getstarted' = 'Astuces'; 'Microsoft.SkypeApp' = 'Skype'; 'Microsoft.OneConnect' = 'Forfaits mobiles'; 'Microsoft.MixedReality.Portal' = 'R' + [char]233 + 'alit' + [char]233 + ' mixte'; 'Microsoft.People' = 'Contacts'; 'king.com.' = 'jeux King'; 'Microsoft.Copilot' = 'Copilot' }
+::PSHOST $nvmeKey = 'HKLM:\SYSTEM\CurrentControlSet\Policies\Microsoft\FeatureManagement\Overrides'
+::PSHOST function Get-NvmeState {
+::PSHOST     $sys = 'HKLM:\SYSTEM\CurrentControlSet\'
+::PSHOST     if ([Environment]::OSVersion.Version.Build -lt 26100) { return '' }
+::PSHOST     if ((Get-ItemProperty ($sys + 'Services\nvmedisk\Enum') -EA SilentlyContinue).Count -gt 0) { return 'natif' }
+::PSHOST     if (-not (Test-Path ($env:SystemRoot + '\System32\drivers\nvmedisk.sys'))) { return '' }
+::PSHOST     foreach ($mode in 'Minimal', 'Network') { if (-not (Test-Path -LiteralPath ($sys + 'Control\SafeBoot\' + $mode + '\{75416E63-5912-4DFA-AE8F-3EFACCAFFB14}'))) { return '' } }
+::PSHOST     if (-not ((Get-ItemProperty ($sys + 'Services\stornvme\Enum') -EA SilentlyContinue).Count -gt 0)) { return '' }
+::PSHOST     $disks = Get-ItemProperty ($sys + 'Services\disk\Enum') -EA SilentlyContinue
+::PSHOST     if ($disks -and @($disks.PSObject.Properties | Where-Object { $_.Name -match '^\d+$' -and $_.Value -match '^SCSI\\Disk&Ven_NVMe' }).Count) { return 'standard' }
+::PSHOST     return ''
+::PSHOST }
 ::PSHOST function Invoke-DetectHardware([string]$targetPath) {
 ::PSHOST     $ErrorActionPreference = 'SilentlyContinue'
 ::PSHOST     $cv = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -EA SilentlyContinue
@@ -8508,7 +8079,6 @@ exit /b 0
 ::PSHOST     $cap = [string]$cv.ProductName
 ::PSHOST     if ($build -and [int]$build -ge 22000 -and $cap -match 'Windows 10') { $cap = $cap -replace 'Windows 10', 'Windows 11' }
 ::PSHOST     if (-not $cap) { $cap = 'Windows' }
-::PSHOST     $c = (Get-ItemProperty 'HKLM:\HARDWARE\DESCRIPTION\System\CentralProcessor\0' -EA SilentlyContinue).ProcessorNameString
 ::PSHOST     $gpus = @()
 ::PSHOST     Get-ChildItem 'HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}' -EA SilentlyContinue | Where-Object { $_.PSChildName -match '^[0-9]{4}$' } | ForEach-Object {
 ::PSHOST         $d = (Get-ItemProperty $_.PSPath -Name DriverDesc -EA SilentlyContinue).DriverDesc
@@ -8528,8 +8098,11 @@ exit /b 0
 ::PSHOST         if (-not $b -and (Get-CimInstance Win32_Battery -Property DeviceID -EA SilentlyContinue)) { $b = 1 }
 ::PSHOST         if (-not $b -and (Test-Path 'HKLM:\SYSTEM\CurrentControlSet\Enum\ACPI\PNP0C0A')) { $b = 1 }
 ::PSHOST     } catch {}
-::PSHOST     $res = @('OS:' + $cap + ' (' + $verStr + ')')
-::PSHOST     if ($c) { $res += 'CPU:' + $c.Trim() }
+::PSHOST     $res = @('ACCENTS:' + ([char[]](233, 232, 234, 224, 226, 231, 238, 244, 251, 201, 200, 192) -join ' '))
+::PSHOST     $res += @('OS:' + ((@($cap, $cv.DisplayVersion) | Where-Object { $_ }) -join ' ') + ' (' + ($verStr -replace '^10\.0\.', '') + ')')
+::PSHOST     $cpu = [string](Get-ItemProperty 'HKLM:\HARDWARE\DESCRIPTION\System\CentralProcessor\0' -Name ProcessorNameString -EA SilentlyContinue).ProcessorNameString
+::PSHOST     $cpu = ($cpu -replace '\((R|TM)\)|CPU|\d+-Core Processor|Processor|@.*$', ' ' -replace '[^\w .+-]', ' ' -replace '\s+', ' ').Trim()
+::PSHOST     if ($cpu) { $res += 'CPU:' + $cpu }
 ::PSHOST     if ($gpus.Count) {
 ::PSHOST         $gn = @($gpus | Where-Object { $_ -notmatch 'Parsec|Virtual Display|Microsoft Basic|Remote|Indirect|Mirror' } | Select-Object -Unique)
 ::PSHOST         if (-not $gn.Count) { $gn = @($gpus | Select-Object -Unique) }
@@ -8542,6 +8115,7 @@ exit /b 0
 ::PSHOST         $savedProfile=Get-ItemProperty -LiteralPath ('HKLM:\SOFTWARE\WindowsOptimizer\Profil\'+$sid) -EA Stop
 ::PSHOST         if($savedProfile.Usage -in '0','1' -and $savedProfile.Energie -in '0','1' -and $savedProfile.Valeurs){
 ::PSHOST             $res += 'SAVED:' + $savedProfile.Usage + $savedProfile.Energie
+::PSHOST             if ([string]$savedProfile.Date -match '^\d\d/\d\d/\d{4}') { $res += 'DATE:' + $Matches[0] }
 ::PSHOST         }
 ::PSHOST     } catch {}
 ::PSHOST     $nv = 0
@@ -8550,6 +8124,41 @@ exit /b 0
 ::PSHOST         if ($model -notmatch 'Virtual|VMware|VirtualBox|KVM|QEMU|Xen|Parallels') { $nv = 1 }
 ::PSHOST     }
 ::PSHOST     $res += 'NVIDIA:' + $nv
+::PSHOST     $nvme = Get-NvmeState; if ($nvme) { $res += 'NVME:' + $nvme }
+::PSHOST     $hit = @(); $pf = $env:ProgramFiles; $x86 = 'HKLM:\SOFTWARE\WOW6432Node\'
+::PSHOST     foreach ($g in @(
+::PSHOST         @('Steam', 'HKCU:\Software\Valve\Steam\Apps'), @('Epic Games', ($x86 + 'Epic Games\EpicGamesLauncher')),
+::PSHOST         @('Riot Games', ($env:ProgramData + '\Riot Games\RiotClientInstalls.json')), @('Battle.net', ($x86 + 'Blizzard Entertainment\Battle.net')),
+::PSHOST         @('EA', ($x86 + 'Electronic Arts\EA Desktop')), @('Ubisoft', ($x86 + 'Ubisoft\Launcher')), @('GOG', ($x86 + 'GOG.com')), @('Roblox', 'HKCU:\Software\ROBLOX Corporation')
+::PSHOST     )) { if (Test-Path -LiteralPath $g[1]) { $hit += $g[0] } }
+::PSHOST     $art = @()
+::PSHOST     foreach ($a in @(@('Premiere', 'Adobe\Adobe Premiere Pro*'), @('After Effects', 'Adobe\Adobe After Effects*'), @('DaVinci Resolve', 'Blackmagic Design\DaVinci Resolve'), @('Blender', 'Blender Foundation'), @('3ds Max', 'Autodesk\3ds Max*'))) { if (Test-Path (Join-Path $pf $a[1])) { $art += $a[0] } }
+::PSHOST     $gamer = @($gpus | Where-Object { $_ -match 'GeForce (RTX|GTX)|Radeon RX|Intel.*Arc.*[AB]\d{3}' }).Count -gt 0
+::PSHOST     $kind = if ($b) { 'PC portable' } else { 'PC fixe' }
+::PSHOST     if ($hit.Count) { $advice = if ($b) { 'B' } else { 'A' }; $why = $kind + ', ' + (@($hit | Select-Object -First 3) -join ', ') + ' pr' + [char]233 + 'sent' }
+::PSHOST     elseif ($art.Count) { $advice = if ($b) { 'C' } else { 'D' }; $why = $kind + ', ' + (@($art | Select-Object -First 2) -join ', ') + ' pr' + [char]233 + 'sent' }
+::PSHOST     elseif ($gamer) { $advice = if ($b) { 'B' } else { 'A' }; $why = $kind + ', carte graphique de jeu' }
+::PSHOST     else { $advice = 'C'; $why = $kind + ', aucun jeu trouv' + [char]233 }
+::PSHOST     $res += 'CONSEIL:' + $advice
+::PSHOST     $res += 'RAISON:' + ($why -replace '[^\w ,.-]', '')
+::PSHOST     if (Test-Path -LiteralPath ($env:LOCALAPPDATA + '\VALORANT\Saved\Config')) { $res += 'VALORANT:1' }
+::PSHOST     $names = @(foreach ($k in $extras.Keys) { if ($k -ne 'Microsoft.Copilot') { $extras[$k] } })
+::PSHOST     for ($i = 0; $i -lt $names.Count; $i += 3) {
+::PSHOST         $res += @('APPLIS:', 'APPLIS2:', 'APPLIS3:')[$i / 3] + ($names[$i..($i+2)] -join ', ')
+::PSHOST     }
+::PSHOST     if ([string]$savedProfile.Choix -cmatch '^[ABC][AB][AB][ABC][ABN]?$') {
+::PSHOST         $choice = [string]$savedProfile.Choix
+::PSHOST         $noCopilot = (Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsCopilot' -EA SilentlyContinue).TurnOffWindowsCopilot
+::PSHOST         if ($choice[0] -ne 'C' -and $noCopilot -ne 1) { $choice = 'C' + $choice.Substring(1) }
+::PSHOST         $motion = (Get-ItemProperty 'HKCU:\Control Panel\Desktop\WindowMetrics' -EA SilentlyContinue).MinAnimate
+::PSHOST         $secu = [string]$choice[3]
+::PSHOST         if ($secu -ne 'A' -and (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management' -EA SilentlyContinue).FeatureSettingsOverride -ne 33554435) { $secu = 'A' }
+::PSHOST         if ($secu -eq 'C' -and (Get-Service WinDefend -EA SilentlyContinue).Status -eq 'Running') { $secu = 'B' }
+::PSHOST         $pilote = if ($choice.Length -gt 4) { [string]$choice[4] } else { 'N' }
+::PSHOST         if ((Get-ItemProperty $nvmeKey -EA SilentlyContinue).'3244671118' -eq 1) { $pilote = 'A' } elseif ($pilote -eq 'A') { $pilote = 'B' }
+::PSHOST         $choice = $choice[0] + $(if ($motion -eq '0') { 'B' } else { 'A' }) + $choice[2] + $secu + $pilote
+::PSHOST         $res += 'PREFS:' + $choice
+::PSHOST     }
 ::PSHOST     $res = @($res | ForEach-Object { $_ -replace [string][char]0x2019, [string][char]39 })
 ::PSHOST     [IO.File]::WriteAllLines($targetPath, $res, [Console]::OutputEncoding)
 ::PSHOST     return 0
@@ -8778,6 +8387,23 @@ exit /b 0
 ::PSHOST     return [bool]('WinOptNative' -as [type])
 ::PSHOST }
 ::PSHOST 
+::PSHOST $sbPoint = {
+::PSHOST     param($drive, $reuse)
+::PSHOST     $ProgressPreference = 'SilentlyContinue'; $ErrorActionPreference = 'Stop'
+::PSHOST     $key = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore'; $name = 'SystemRestorePointCreationFrequency'
+::PSHOST     try {
+::PSHOST         Enable-ComputerRestore -Drive ($drive + '\')
+::PSHOST         if ($reuse -and @(Get-ComputerRestorePoint | Where-Object { $_.Description -match '^(WindowsOptimizer|Optimizations)_' -and [Management.ManagementDateTimeConverter]::ToDateTime($_.CreationTime) -gt (Get-Date).AddDays(-1) }).Count) { return 3 }
+::PSHOST         $old = (Get-ItemProperty -LiteralPath $key).$name
+::PSHOST         New-ItemProperty -LiteralPath $key -Name $name -PropertyType DWord -Value 0 -Force | Out-Null
+::PSHOST         try {
+::PSHOST             $last = [int]@(Get-ComputerRestorePoint | Sort-Object SequenceNumber)[-1].SequenceNumber
+::PSHOST             Checkpoint-Computer -Description ('WindowsOptimizer_' + (Get-Date -Format 'yyyy-MM-dd_HH-mm')) -RestorePointType MODIFY_SETTINGS -WarningAction SilentlyContinue
+::PSHOST             if ([int]@(Get-ComputerRestorePoint | Sort-Object SequenceNumber)[-1].SequenceNumber -le $last) { return 1 }
+::PSHOST         } finally { if ($null -ne $old) { Set-ItemProperty -LiteralPath $key -Name $name -Value $old } else { Remove-ItemProperty -LiteralPath $key -Name $name } }
+::PSHOST         return 0
+::PSHOST     } catch { return 1 }
+::PSHOST }
 ::PSHOST $sbResvStorage = {
 ::PSHOST     param($sh)
 ::PSHOST     [void]$sh.Dism.Wait()
@@ -9439,10 +9065,10 @@ exit /b 0
 ::PSHOST             }
 ::PSHOST         }
 ::PSHOST         'SUIVI_PROFIL' {
-::PSHOST             $prev = $env:WINOPT_HISTORY_MODE, $env:PROFIL_USAGE, $env:DESACTIVER_UAC, $env:DESACTIVER_ANIMATIONS
-::PSHOST             $env:WINOPT_HISTORY_MODE = $v['ARG1']; $env:PROFIL_USAGE = $v['PROFIL_USAGE']; $env:DESACTIVER_UAC = $v['DESACTIVER_UAC']; $env:DESACTIVER_ANIMATIONS = $v['DESACTIVER_ANIMATIONS']
+::PSHOST             $prev = $env:WINOPT_HISTORY_MODE, $env:PROFIL_USAGE, $env:AIO_PREFS, $env:DESACTIVER_ANIMATIONS
+::PSHOST             $env:WINOPT_HISTORY_MODE = $v['ARG1']; $env:PROFIL_USAGE = $v['PROFIL_USAGE']; $env:AIO_PREFS = $v['AIO_PREFS']; $env:DESACTIVER_ANIMATIONS = $v['DESACTIVER_ANIMATIONS']
 ::PSHOST             try { return (Invoke-History) }
-::PSHOST             catch { return 1 } finally { $env:WINOPT_HISTORY_MODE, $env:PROFIL_USAGE, $env:DESACTIVER_UAC, $env:DESACTIVER_ANIMATIONS = $prev }
+::PSHOST             catch { return 1 } finally { $env:WINOPT_HISTORY_MODE, $env:PROFIL_USAGE, $env:AIO_PREFS, $env:DESACTIVER_ANIMATIONS = $prev }
 ::PSHOST         }
 ::PSHOST         'BCD_DTICK' {
 ::PSHOST             try {
@@ -9665,18 +9291,106 @@ exit /b 0
 ::PSHOST             if(@(Get-AppxPackage -AllUsers -Name $n).Count-gt 0-or@(Get-AppxProvisionedPackage -Online|Where-Object{$_.DisplayName-eq$n}).Count-gt 0){return 1}
 ::PSHOST             return 0
 ::PSHOST         }
-::PSHOST         'RESTORE_ENABLE' { try { Enable-ComputerRestore -Drive ($env:SystemDrive + '\') -ErrorAction Stop; return 0 } catch { return 1 } }
-::PSHOST         'RESTORE_POINT' {
-::PSHOST             $ProgressPreference='SilentlyContinue'
-::PSHOST             $ErrorActionPreference='Stop'
-::PSHOST             $ts=Get-Date -Format 'yyyy-MM-dd_HH-mm-ss'
-::PSHOST             $key='HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore'
-::PSHOST             $name='SystemRestorePointCreationFrequency'
-::PSHOST             $had=$false
-::PSHOST             $old=$null
-::PSHOST             $ok=$false
-::PSHOST             try { $p=Get-ItemProperty -LiteralPath $key -ErrorAction Stop; $had=$p.PSObject.Properties.Name -contains $name; if($had){$old=$p.$name; Set-ItemProperty -LiteralPath $key -Name $name -Value 0 -ErrorAction Stop}else{New-ItemProperty -LiteralPath $key -Name $name -PropertyType DWord -Value 0 -Force -ErrorAction Stop | Out-Null}; Checkpoint-Computer -Description ('Optimizations_'+$ts) -RestorePointType 'MODIFY_SETTINGS' -ErrorAction Stop; $ok=$true } catch { $ok=$false } finally { try { if($had){Set-ItemProperty -LiteralPath $key -Name $name -Value $old -ErrorAction Stop}else{Remove-ItemProperty -LiteralPath $key -Name $name -ErrorAction SilentlyContinue} } catch { $ok=$false } }
-::PSHOST             if($ok){[IO.File]::WriteAllText($outFile,$ts,[Text.Encoding]::ASCII); return 0}else{return 1}
+::PSHOST         'AIO_POINT' { return (& $sbPoint $env:SystemDrive $true) }
+::PSHOST         'RESTORE_POINT' { return (& $sbPoint $env:SystemDrive $false) }
+::PSHOST         'NVME_NATIF' {
+::PSHOST             $ids = '735209102', '1853569164', '156965516', '3244671118'
+::PSHOST             if ($v['ARG1'] -eq 'on') {
+::PSHOST                 if (-not (Get-NvmeState)) { return 3 }
+::PSHOST                 if (-not (Test-Path -LiteralPath $nvmeKey)) { New-Item -Path $nvmeKey -Force -ErrorAction Stop | Out-Null }
+::PSHOST                 foreach ($id in $ids) { New-ItemProperty -LiteralPath $nvmeKey -Name $id -Value 1 -PropertyType DWord -Force -ErrorAction Stop | Out-Null }
+::PSHOST                 $now = Get-ItemProperty -LiteralPath $nvmeKey
+::PSHOST                 foreach ($id in $ids) { if ($now.$id -ne 1) { return 1 } }
+::PSHOST                 return 0
+::PSHOST             }
+::PSHOST             if (-not (Test-Path -LiteralPath $nvmeKey)) { return 0 }
+::PSHOST             $now = Get-Item -LiteralPath $nvmeKey
+::PSHOST             foreach ($id in $ids + '1176759950') { if ($now.GetValueNames() -contains $id) { Remove-ItemProperty -LiteralPath $nvmeKey -Name $id -Force -ErrorAction Stop } }
+::PSHOST             return 0
+::PSHOST         }
+::PSHOST         'DISQUE_WINDOWS' {
+::PSHOST             try {
+::PSHOST                 $disk = @(Get-Partition -DriveLetter $env:SystemDrive[0] -ErrorAction Stop | Get-Disk -ErrorAction Stop)
+::PSHOST                 if ($disk.Count -ne 1 -or !$disk[0].BusType) { return 1 }
+::PSHOST                 $bus = [string]$disk[0].BusType
+::PSHOST                 $line = 'Disque Windows : ' + $bus
+::PSHOST                 if ($bus -eq 'NVMe') {
+::PSHOST                     $path = [string]$disk[0].Path
+::PSHOST                     if ($path -notmatch '^\\\\\?\\(.+)#\{[0-9a-f-]+\}$') { return 1 }
+::PSHOST                     $instance = $Matches[1].Replace('#','\')
+::PSHOST                     $device = @(Get-PnpDevice -PresentOnly -InstanceId $instance -ErrorAction Stop)
+::PSHOST                     if ($device.Count -ne 1 -or $device[0].Status -ne 'OK' -or !$device[0].Service) { return 1 }
+::PSHOST                     $line += if ($device[0].Service -eq 'nvmedisk') { ' natif actif (nvmedisk.sys)' }
+::PSHOST                              elseif ($device[0].Service -eq 'disk') { ' standard (disk.sys)' + $(if ((Get-ItemProperty $nvmeKey -EA SilentlyContinue).'3244671118' -eq 1) { ', natif actif apr' + [char]232 + 's le red' + [char]233 + 'marrage' }) }
+::PSHOST                              else { ' - autre pilote : ' + $device[0].Service }
+::PSHOST                 }
+::PSHOST                 [IO.File]::WriteAllText($outFile, '  ' + $line + [Environment]::NewLine, [Console]::OutputEncoding)
+::PSHOST                 return 0
+::PSHOST             } catch { return 1 }
+::PSHOST         }
+::PSHOST         'POINT_DATE' {
+::PSHOST             $p = @(Get-ComputerRestorePoint -ErrorAction Stop | Where-Object { $_.Description -match '^(WindowsOptimizer|Optimizations)_' } | Sort-Object SequenceNumber)
+::PSHOST             if (-not $p.Count) { return 1 }
+::PSHOST             [IO.File]::WriteAllText($outFile, [Management.ManagementDateTimeConverter]::ToDateTime($p[-1].CreationTime).ToString('dd/MM/yyyy HH:mm'), [Text.Encoding]::ASCII)
+::PSHOST             return 0
+::PSHOST         }
+::PSHOST         'POINT_RESTAURER' {
+::PSHOST             $p = @(Get-ComputerRestorePoint -ErrorAction Stop | Where-Object { $_.Description -match '^(WindowsOptimizer|Optimizations)_' } | Sort-Object SequenceNumber)
+::PSHOST             if (-not $p.Count) { return 1 }
+::PSHOST             Restore-Computer -RestorePoint $p[-1].SequenceNumber -Confirm:$false -ErrorAction Stop
+::PSHOST             return 0
+::PSHOST         }
+::PSHOST         'JOURNAL' {
+::PSHOST             $files = @(Get-ChildItem -LiteralPath $v['ARG1'] -File -ErrorAction SilentlyContinue | Sort-Object { [int]($_.Name -replace '\D.*$') }, Name | ForEach-Object { $_.FullName })
+::PSHOST             $suite = $v['ARG2'] -like '+*'
+::PSHOST             if ($v['ARG2'] -and !$suite) { $files += $v['ARG2'] }
+::PSHOST             $text = New-Object Text.StringBuilder; $brut = [Text.Encoding]::GetEncoding(28591); $u8 = New-Object Text.UTF8Encoding($false, $true)
+::PSHOST             if ($suite) { [void]$text.AppendLine('==== ' + (Get-Date -Format 'dd/MM/yyyy HH:mm') + ' - ' + $v['ARG2'].Substring(1)) }
+::PSHOST             foreach ($f in $files) {
+::PSHOST                 try {
+::PSHOST                     $in = New-Object IO.StreamReader([IO.File]::Open($f, 'Open', 'Read', 'ReadWrite'), $brut)
+::PSHOST                     try { foreach ($l in $in.ReadToEnd() -split "`r?`n") { $o = $brut.GetBytes($l); [void]$text.AppendLine($(try { $u8.GetString($o) } catch { [Console]::OutputEncoding.GetString($o) })) } } finally { $in.Dispose() }
+::PSHOST                 } catch {}
+::PSHOST             }
+::PSHOST             $path = Join-Path (Split-Path $env:WINOPT_BACKUP_DIR) 'Journal.txt'; $body = $text.ToString() -replace '\x1b\[[0-9;]*[A-Za-z]|\f', ''; $utf = New-Object Text.UTF8Encoding($true)
+::PSHOST             if ($suite) { [IO.File]::AppendAllText($path, $body, $utf) } else { [IO.File]::WriteAllText($path, $body, $utf) }
+::PSHOST             return 0
+::PSHOST         }
+::PSHOST         'RETIRER_APPLIS' {
+::PSHOST             $ProgressPreference = 'SilentlyContinue'; $bad = 0; $lines = @()
+::PSHOST             foreach ($n in @(if ($v['ARG1'] -eq 'A') { $extras.Keys } else { 'Microsoft.Copilot' })) {
+::PSHOST                 try {
+::PSHOST                     $mask = if ($n.EndsWith('.')) { $n + '*' } else { $n }
+::PSHOST                     foreach ($p in @(Get-AppxPackage -Name $mask -ErrorAction Stop)) { Remove-AppxPackage -Package $p.PackageFullName -ErrorAction Stop; $lines += '[FAIT] ' + $extras[$n] + ' desinstalle.' }
+::PSHOST                 } catch { $bad = 1; $lines += '[AVERTISSEMENT] ' + $extras[$n] + ' : ' + $_.Exception.Message }
+::PSHOST             }
+::PSHOST             if ($lines.Count) { [IO.File]::WriteAllLines($outFile, [string[]]$lines, [Console]::OutputEncoding) }
+::PSHOST             return $bad
+::PSHOST         }
+::PSHOST         'CLEAN_LIGHT' {
+::PSHOST             $boot = (Get-CimInstance Win32_OperatingSystem -Property LastBootUpTime -ErrorAction Stop).LastBootUpTime
+::PSHOST             $limit = (Get-Date).AddDays(-1); if ($boot -lt $limit) { $limit = $boot }
+::PSHOST             $month = (Get-Date).AddDays(-30); $script:freed = [long]0
+::PSHOST             $keep = @($env:WINOPT_SELF_BACKUP_SOURCE, $dir) | Where-Object { $_ } | ForEach-Object { [IO.Path]::GetFullPath($_) }
+::PSHOST             $sweep = {
+::PSHOST                 param($folder, $before)
+::PSHOST                 try { $items = (New-Object IO.DirectoryInfo $folder).GetFileSystemInfos() } catch { return }
+::PSHOST                 foreach ($item in $items) {
+::PSHOST                     if ($item.Name -like 'winopt_ps_*' -or $keep -contains $item.FullName -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { continue }
+::PSHOST                     if ($item -is [IO.DirectoryInfo]) {
+::PSHOST                         & $sweep $item.FullName $before
+::PSHOST                         try { if ($item.CreationTime -lt $before -and -not $item.GetFileSystemInfos().Count) { $item.Delete() } } catch {}
+::PSHOST                     } elseif ($item.CreationTime -lt $before -and $item.LastWriteTime -lt $before) {
+::PSHOST                         $size = $item.Length
+::PSHOST                         try { $item.Delete(); $script:freed += $size } catch {}
+::PSHOST                     }
+::PSHOST                 }
+::PSHOST             }
+::PSHOST             foreach ($d in @($env:TEMP, ($env:SystemRoot + '\Temp') | Select-Object -Unique)) { & $sweep $d $limit }
+::PSHOST             foreach ($d in ($env:SystemRoot + '\Minidump'), ($env:SystemRoot + '\LiveKernelReports'), ($env:LOCALAPPDATA + '\CrashDumps'), ($env:ProgramData + '\Microsoft\Windows\WER\ReportArchive'), ($env:LOCALAPPDATA + '\Microsoft\Windows\WER\ReportArchive')) { & $sweep $d $month }
+::PSHOST             try { $script:freed += [long](Get-DeliveryOptimizationPerfSnap -ErrorAction Stop).CacheSizeBytes; Delete-DeliveryOptimizationCache -Force -ErrorAction Stop } catch {}
+::PSHOST             [IO.File]::WriteAllText($outFile, [string][int]($script:freed / 1MB), [Text.Encoding]::ASCII)
+::PSHOST             return 0
 ::PSHOST         }
 ::PSHOST         'FREE_SPACE' {
 ::PSHOST             if (-not [IO.Directory]::Exists($dir)) { [void][IO.Directory]::CreateDirectory($dir) }
@@ -9728,6 +9442,7 @@ exit /b 0
 ::PSHOST     } else { $ps.RunspacePool = $pool }
 ::PSHOST     switch ($action) {
 ::PSHOST         'MEM_PROFILE' { [void]$ps.AddScript($sbMemProfile.ToString()).AddArgument($v['PROFIL_POWER']).AddArgument($env:WINOPT_FTH_BACKUP).AddArgument($v['RAM_GB']) }
+::PSHOST         'AIO_POINT' { [void]$ps.AddScript($sbPoint.ToString()).AddArgument($env:SystemDrive).AddArgument($true) }
 ::PSHOST         'RESV_STORAGE' { [void]$ps.AddScript($sbResvStorage.ToString()).AddArgument($shared) }
 ::PSHOST         'AIO_NIC_CHAIN' {
 ::PSHOST             [void]$ps.AddScript({
@@ -9930,7 +9645,8 @@ exit /b 0
 ::PSHOST             if ($jobs.ContainsKey($jn)) {
 ::PSHOST                 $j = $jobs[$jn]; $jobs.Remove($jn)
 ::PSHOST                 $res = @()
-::PSHOST                 try { $res = @($j.PS.EndInvoke($j.Handle)) } finally { $j.PS.Dispose() }
+::PSHOST                 if ($jn -eq 'POINT' -and -not $j.Handle.AsyncWaitHandle.WaitOne(300000)) { [void]$j.PS.BeginStop($null, $null) }
+::PSHOST                 else { try { $res = @($j.PS.EndInvoke($j.Handle)) } finally { $j.PS.Dispose() } }
 ::PSHOST                 $rc = if ($res.Count) { [int]$res[-1] } else { 1 }
 ::PSHOST             } else { $rc = 1 }
 ::PSHOST         } else { $rc = 1 }
