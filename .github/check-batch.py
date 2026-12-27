@@ -320,6 +320,43 @@ def check_ps_functions(lines):
     return len(funcs), problems
 
 
+def check_hist_accents(lines):
+    """Every {xx} accent token in ::HISTPS strings must exist in its replacement table."""
+    table, used, problems = set(), [], []
+    for n, line in enumerate(lines, 1):
+        if not line.startswith("::HISTPS "):
+            continue
+        code = line[9:]
+        found_tbl = re.findall(r"@\('(\{[A-Za-z]{2}\})',\s*\d+\)", code)
+        if found_tbl:
+            table.update(found_tbl)
+            continue
+        for m in re.finditer(r"\{([A-Za-z]{2})\}", code):
+            used.append((n, m.group(0)))
+    if table:
+        for n, tok in used:
+            if tok not in table:
+                problems.append(f"L{n}: ::HISTPS unknown accent token {tok} (not in replacement table)")
+    return len(used), problems
+
+
+def locate_label(path, target):
+    try:
+        lines = Path(path).read_bytes().decode("ascii", errors="replace").splitlines()
+    except OSError as error:
+        print(f"[FAIL] cannot read {path}: {error}")
+        return 43
+    want = target.lstrip(":").upper()
+    labels = [(n, m.group(1)) for n, line in enumerate(lines, 1) if (m := LABEL.match(line))]
+    for idx, (start, name) in enumerate(labels):
+        if name.upper() == want:
+            end = labels[idx + 1][0] - 1 if idx + 1 < len(labels) else len(lines)
+            print(f":{name} L{start}-L{end} ({end - start + 1} lines)")
+            return 0
+    print(f"[FAIL] label :{want} not found in {path}")
+    return 1
+
+
 def main(path):
     try:
         data = Path(path).read_bytes()
@@ -338,9 +375,10 @@ def main(path):
     payload_count, payload_problems = check_payloads(lines)
     rblk_count, rblk_problems = check_rblk(lines)
     ps_func_count, ps_func_problems = check_ps_functions(lines)
+    accent_count, accent_problems = check_hist_accents(lines)
     all_problems = (
         problems + struct_problems + engine_problems + progress_problems
-        + payload_problems + rblk_problems + ps_func_problems
+        + payload_problems + rblk_problems + ps_func_problems + accent_problems
     )
     for problem in all_problems:
         print(f"[FAIL] {problem}")
@@ -350,9 +388,12 @@ def main(path):
     print("[OK] structure: paren depth 0, no orphan ')', no label/unsafe echo in block")
     print(f"[OK] engine: {calls} PowerShell calls, every action and variable known to both sides")
     print(f"[OK] progress: {bars} bars, every announced total matches its steps")
-    print(f"[OK] payloads: {payload_count} ::*PS/::PSHOST blocks, {ps_func_count} PS functions, {rblk_count} RBLK blocks")
+    print(f"[OK] payloads: {payload_count} ::*PS/::PSHOST blocks, {ps_func_count} PS functions, {rblk_count} RBLK blocks, {accent_count} accent tokens")
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1] if len(sys.argv) > 1 else "All in One.cmd"))
+    args = sys.argv[1:]
+    if len(args) >= 2 and args[0] == "--label":
+        sys.exit(locate_label(args[2] if len(args) > 2 else "All in One.cmd", args[1]))
+    sys.exit(main(args[0] if args else "All in One.cmd"))
