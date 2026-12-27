@@ -52,9 +52,23 @@ try {
     Stop-Launcher "Impossible de preparer le dossier temporaire du launcher : $($_.Exception.Message)" -Cleanup
 }
 $scriptOrigin = "$BaseUrl/All%20in%20One.cmd"
+$timerTemp = "$timerPath.download"
+$timerOrigin = "$BaseUrl/Tools/Timer%20%26%20Interrupt/SetTimerResolution.exe"
+$timerClient = $null
+$timerTask = $null
+if (!$VerifyOnly) {
+    try {
+        $timerClient = New-Object Net.WebClient
+        $timerTask = $timerClient.DownloadFileTaskAsync([Uri]$timerOrigin, $timerTemp)
+    } catch {
+        if ($timerClient) { $timerClient.Dispose(); $timerClient = $null }
+        $timerTask = $null
+    }
+}
 try {
     Invoke-RestMethod -Uri $scriptOrigin -OutFile $scriptPath -TimeoutSec 60 -ErrorAction Stop
 } catch {
+    if ($timerClient) { try { $timerClient.CancelAsync() } catch {}; $timerClient.Dispose() }
     Stop-Launcher "Echec du telechargement du script : $($_.Exception.Message)" -Cleanup
 }
 
@@ -81,7 +95,7 @@ try {
     Stop-Launcher "Impossible de preparer le script telecharge en CRLF." -Cleanup
 }
 $firstLine = ($scriptContent -split "\r\n|\r|\n", 2)[0]
-if ($firstLine -notmatch '^@echo off\s*$' -or $scriptContent.Length -lt 100000 -or
+if ($firstLine -notmatch '^@echo off\s*$' -or
     $scriptContent -notmatch '(?m)^:MENU_PRINCIPAL\s*$' -or
     $scriptContent -notmatch '(?m)^:END_SCRIPT\s*$') {
     Stop-Launcher "Le fichier recu n'est pas un script WindowsOptimizer valide." -Cleanup
@@ -103,10 +117,15 @@ if ($VerifyOnly) {
     exit 0
 }
 
-$timerTemp = "$timerPath.download"
-$timerOrigin = "$BaseUrl/Tools/Timer%20%26%20Interrupt/SetTimerResolution.exe"
 try {
-    Invoke-WebRequest -Uri $timerOrigin -OutFile $timerTemp -UseBasicParsing -TimeoutSec 45 -ErrorAction Stop
+    if ($timerTask) {
+        if (!$timerTask.Wait(45000)) {
+            try { $timerClient.CancelAsync() } catch {}
+            throw "delai depasse"
+        }
+    } else {
+        Invoke-WebRequest -Uri $timerOrigin -OutFile $timerTemp -UseBasicParsing -TimeoutSec 45 -ErrorAction Stop
+    }
     $timerBytes = [IO.File]::ReadAllBytes($timerTemp)
     if ($timerBytes.Length -lt 10000 -or $timerBytes[0] -ne 77 -or $timerBytes[1] -ne 90) {
         throw "binaire PE invalide"
@@ -121,6 +140,8 @@ try {
 } catch {
     Remove-Item -LiteralPath $timerTemp -Force -ErrorAction SilentlyContinue
     Write-Host "[INFO] Prechargement de SetTimerResolution impossible ; le batch tentera curl, BITS puis PowerShell." -ForegroundColor Yellow
+} finally {
+    if ($timerClient) { $timerClient.Dispose() }
 }
 
 $exitCode = 1
@@ -143,6 +164,7 @@ try {
     $exitCode = $process.ExitCode
 } catch {
     Write-Host "[ERREUR] Lancement administrateur annule ou impossible : $($_.Exception.Message)" -ForegroundColor Red
+    if (!$VerifyOnly) { Read-Host "Appuyez sur Entree pour quitter" }
 } finally {
     Remove-Item -LiteralPath $scriptRoot -Recurse -Force -ErrorAction SilentlyContinue
 }

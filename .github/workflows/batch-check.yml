@@ -42,6 +42,8 @@ jobs:
         run: python3 .github/registry-audit.py --base "$(git merge-base "$BASE_SHA" HEAD)"
       - run: python3 .github/check-batch.py "All in One.cmd"
       - run: python3 -B -m unittest discover -s .github -p 'test_*.py' -v
+      - name: Parse embedded PowerShell payloads (pwsh fast check)
+        run: pwsh -NoProfile -File .github/check-powershell.ps1
   windows-verify:
     if: github.event_name != 'pull_request' || (!github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: windows-latest
