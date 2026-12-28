@@ -2729,19 +2729,26 @@ set "STR_STARTUP_LNK=%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\Set
 if not exist "%STR_DIR%" mkdir "%STR_DIR%" >nul 2>&1
 if not exist "%STR_EXE%" if exist "%STR_OLD_DIR%\SetTimerResolution.exe" move /Y "%STR_OLD_DIR%\SetTimerResolution.exe" "%STR_EXE%" >nul 2>&1
 if exist "%STR_OLD_DIR%" rmdir "%STR_OLD_DIR%" >nul 2>&1
-if exist "%STR_EXE%" for %%A in ("%STR_EXE%") do if %%~zA LSS 10000 del /f /q "%STR_EXE%" >nul 2>&1
+set "STR_VALID=0"
 if exist "%STR_EXE%" (
+    set "STR_TMP=%STR_EXE%"
+    call :PS_CALL STR_VALIDATE
+    if !errorlevel! EQU 0 set "STR_VALID=1"
+    set "STR_TMP="
+)
+if "!STR_VALID!"=="1" (
     echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%SetTimerResolution d%EA%j%AG% installe dans %STR_DIR%%COLOR_RESET%
 ) else (
     call :INSTALL_STR_BINARY
     if !errorlevel! EQU 0 (
+        set "STR_VALID=1"
         echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%SetTimerResolution installe dans %STR_DIR%%COLOR_RESET%
     ) else (
         set "STR_TIMER_ERROR=1"
         echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%SetTimerResolution non installe ; timer automatique indisponible.%COLOR_RESET%
     )
 )
-if exist "%STR_EXE%" (
+if "!STR_VALID!"=="1" (
     taskkill /F /IM SetTimerResolution.exe >nul 2>&1
     call :REMOVE_STR_AUTOSTART_TASK
     call :CLEAR_STR_CALIBRATION keep
@@ -2858,6 +2865,7 @@ set "STR_STARTUP_LNK="
 set "ENERGY_SECTION_RC=0"
 if "!STR_TIMER_ERROR!"=="1" set "ENERGY_SECTION_RC=1"
 set "STR_TIMER_ERROR="
+set "STR_VALID="
 if "!NIC_PROFILE_ERROR!"=="1" set "ENERGY_SECTION_RC=1"
 set "NIC_PROFILE_ERROR="
 if not "!AIO_MODE!"=="1" (
@@ -5071,7 +5079,7 @@ set "STR_DOWNLOAD_URL="
 exit /b 1
 
 :INSTALL_STR_COMMIT
-move /Y "%STR_TMP%" "%STR_EXE%" >nul 2>&1
+move /Y "%STR_TMP%" "%STR_EXE%" >nul 2>&1 || goto :INSTALL_STR_FAILURE
 if not exist "%STR_EXE%" goto :INSTALL_STR_FAILURE
 set "STR_TMP="
 set "STR_DOWNLOAD_URL="
@@ -8558,8 +8566,10 @@ exit /b 0
 ::PSHOST     $o = [BitConverter]::ToInt32($b, 60)
 ::PSHOST     if ($o -lt 64 -or $o + 24 -gt $b.Length -or [BitConverter]::ToUInt32($b, $o) -ne 17744) { return 1 }
 ::PSHOST     $s = $o + 24 + [BitConverter]::ToUInt16($b, $o + 20)
-::PSHOST     for ($i = [BitConverter]::ToUInt16($b, $o + 6); $i -gt 0; $i--) {
-::PSHOST         if ($s + 40 -gt $b.Length -or [long][BitConverter]::ToUInt32($b, $s + 16) + [BitConverter]::ToUInt32($b, $s + 20) -gt $b.Length) { return 1 }
+::PSHOST     $count = [BitConverter]::ToUInt16($b, $o + 6)
+::PSHOST     if (-not $count -or $s + 40 * $count -gt $b.Length) { return 1 }
+::PSHOST     for ($i = $count; $i -gt 0; $i--) {
+::PSHOST         if ([long][BitConverter]::ToUInt32($b, $s + 16) + [BitConverter]::ToUInt32($b, $s + 20) -gt $b.Length) { return 1 }
 ::PSHOST         $s += 40
 ::PSHOST     }
 ::PSHOST     return 0
@@ -9722,7 +9732,7 @@ exit /b 0
 ::PSHOST         'AIO_STR_FILE' {
 ::PSHOST             $shared.StrDlEvent.Reset()
 ::PSHOST             [void]$ps.AddScript({
-::PSHOST                 param($srcDir, $baseUrl, $sdir, $exe, $sh)
+::PSHOST                 param($srcDir, $baseUrl, $sdir, $exe, $sh, $verify)
 ::PSHOST                 $ErrorActionPreference = 'Stop'
 ::PSHOST                 try {
 ::PSHOST                     if (-not (Test-Path -LiteralPath $sdir)) { New-Item -ItemType Directory -Path $sdir -Force | Out-Null }
@@ -9752,15 +9762,12 @@ exit /b 0
 ::PSHOST                                 $resp.Close()
 ::PSHOST                             }
 ::PSHOST                         }
-::PSHOST                         $b = [IO.File]::ReadAllBytes($tmp)
-::PSHOST                         if ($b.Length -lt 10000 -or $b[0] -ne 77 -or $b[1] -ne 90) { Remove-Item -LiteralPath $tmp -Force -EA SilentlyContinue; return 1 }
-::PSHOST                         $o = [BitConverter]::ToInt32($b, 60)
-::PSHOST                         if ($o -lt 64 -or $o + 4 -gt $b.Length -or $b[$o] -ne 80 -or $b[$o+1] -ne 69 -or $b[$o+2] -ne 0 -or $b[$o+3] -ne 0) { Remove-Item -LiteralPath $tmp -Force -EA SilentlyContinue; return 1 }
+::PSHOST                         if ((& ([scriptblock]::Create($verify)) $tmp) -ne 0) { Remove-Item -LiteralPath $tmp -Force -EA SilentlyContinue; return 1 }
 ::PSHOST                         Move-Item -LiteralPath $tmp -Destination $exe -Force
 ::PSHOST                     }
 ::PSHOST                     return 0
 ::PSHOST                 } catch { return 1 } finally { $sh.StrDlEvent.Set() }
-::PSHOST             }).AddArgument($env:WINOPT_SOURCE_DIR).AddArgument($env:WINOPT_RELEASE_BASE_URL).AddArgument($v['STR_DIR']).AddArgument($v['STR_EXE']).AddArgument($shared)
+::PSHOST             }).AddArgument($env:WINOPT_SOURCE_DIR).AddArgument($env:WINOPT_RELEASE_BASE_URL).AddArgument($v['STR_DIR']).AddArgument($v['STR_EXE']).AddArgument($shared).AddArgument(${function:Test-PeFile}.ToString())
 ::PSHOST         }
 ::PSHOST         'TRIM_VOLUMES' {
 ::PSHOST             [void]$ps.AddScript({
