@@ -214,7 +214,7 @@
 
 ## AI
 
-- Use official Notepad `DisableAIFeaturesInNotepad` policy; legacy Copilot policy does not block the modern app.
+- Use official Notepad `DisableAIFeatures` registry value (ADMX policy `DisableAIFeaturesInNotepad`); legacy Copilot policy does not block the modern app.
 - Anchor registry readback patterns so `0x1` does not match `0x10`/`0x18`; preserve native stderr and do not blame an unproved component.
 - Recall `AllowRecallEnablement=0` and `DisableAIDataAnalysis=1` delete saved snapshots: every invoking screen must disclose deletion.
 - Optional DISM component removal/reboot status must not invalidate successful primary policy application.
