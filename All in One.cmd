@@ -1480,6 +1480,7 @@ if "!AIO_EXTRAS!"=="A" (
 if "!AIO_AVANT:~0,1!"=="A" if not "!AIO_EXTRAS!"=="A" call :CORE_ACTIVER_WIDGETS
 if not "!AIO_AVANT:~0,1!"=="C" if "!AIO_EXTRAS!"=="C" (
     call :CORE_ACTIVER_COPILOT
+    if !errorlevel! NEQ 0 set /a "AIO_PREF_ERREURS+=1"
     call :CORE_ACTIVER_IA_NAVIGATEURS
 )
 if "!AIO_ALLURE!"=="B" (
@@ -1807,7 +1808,7 @@ if "!HOSTS_RC!"=="2" (
 ) else if "!HOSTS_RC!"=="0" (
     echo %COLOR_GREEN%[OK]%COLOR_RESET% %COLOR_WHITE%Bloc de t%EA%l%EA%m%EA%trie ajout%EA% au fichier hosts%COLOR_RESET%
     if not "!AIO_MODE!"=="1" ipconfig /flushdns >nul 2>&1
-    echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Defender peut signaler le bloc de t%EA%l%EA%m%EA%trie du fichier hosts. Retrait : [G], [9], [7].%COLOR_RESET%
+    echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Defender peut signaler le bloc de t%EA%l%EA%m%EA%trie du fichier hosts. Retrait : [R], [H], [C].%COLOR_RESET%
 ) else (
     echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Fichier hosts non modifie. Les autres r%EA%glages continuent.%COLOR_RESET%
 )
@@ -3722,10 +3723,14 @@ for %%V in (HubsSidebarEnabled CopilotPageContext) do (
 for %%V in (HubsSidebarEnabled StandaloneHubsSidebarEnabled CopilotPageContext EdgeEntraCopilotPageContext Microsoft365CopilotChatIconEnabled) do (
     call :DELETE_REG_VALUE_IF_PRESENT "HKLM\SOFTWARE\Policies\Microsoft\Edge" "%%V"
 )
-    call :REMOVE_COPILOT_HOSTS_BLOCK
 call :DELETE_REG_VALUE_IF_PRESENT "HKLM\SOFTWARE\Policies\WindowsNotepad" "DisableAIFeatures"
 if not "!AIO_MODE!"=="1" ipconfig /flushdns >nul 2>&1
-exit /b 0
+set "HOSTS=%SystemRoot%\System32\drivers\etc\hosts"
+call :PS_CALL HOSTS_COPILOT
+set "COPILOT_HOSTS_RC=!errorlevel!"
+set "HOSTS="
+if "!COPILOT_HOSTS_RC!"=="3" exit /b 0
+exit /b !COPILOT_HOSTS_RC!
 
 :CORE_DESACTIVER_COPILOT
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Application des restrictions Copilot, Edge et Bloc-notes...%COLOR_RESET%
@@ -4737,14 +4742,6 @@ echo   %COLOR_WHITE%Merci, et bonne journ%EA%e. Vous pouvez fermer cette fen%EX%
 echo.
 exit /b 0
 
-:BACKUP_HOSTS_BEFORE_CHANGE
-set "WINOPT_HOSTS_SOURCE=%~1"
-if not defined WINOPT_HOSTS_SOURCE set "WINOPT_HOSTS_SOURCE=%SystemRoot%\System32\drivers\etc\hosts"
-powershell -NoProfile -Command "$ErrorActionPreference='Stop';try{$s=$env:WINOPT_HOSTS_SOURCE;if(-not(Test-Path -LiteralPath $s)){exit 0};$d=Join-Path $env:WINOPT_BACKUP_DIR 'Hosts';New-Item -ItemType Directory -Path $d -Force|Out-Null;$dst=Join-Path $d ('hosts_'+[guid]::NewGuid().ToString('N')+'.bak');Copy-Item -LiteralPath $s -Destination $dst -Force;if(-not(Test-Path -LiteralPath $dst)-or((Get-Item -LiteralPath $dst).Length-ne(Get-Item -LiteralPath $s).Length)){exit 1};exit 0}catch{exit 1}" >nul 2>&1
-set "WINOPT_HOSTS_BACKUP_RC=!errorlevel!"
-set "WINOPT_HOSTS_SOURCE="
-exit /b !WINOPT_HOSTS_BACKUP_RC!
-
 :CAPTURE_RUNAS_VERB
 call :PS_CALL CAPTURE_RUNAS
 exit /b !errorlevel!
@@ -4835,21 +4832,6 @@ endlocal & set "WINOPT_PS_PIPE=%WINOPT_PS_PIPE%" & exit /b %WINOPT_BR_RC%
 set "WINOPT_PS_ARG1=%~1"
 call :PS_CALL UI_ANIMATIONS
 exit /b !errorlevel!
-
-:REMOVE_COPILOT_HOSTS_BLOCK
-set "COPILOT_HOSTS_PRESENT=0"
-findstr /c:"# Copilot Block Start" "%SystemRoot%\System32\drivers\etc\hosts" >nul 2>&1
-if !errorlevel! EQU 0 set "COPILOT_HOSTS_PRESENT=1"
-if "!COPILOT_HOSTS_PRESENT!"=="0" exit /b 0
-call :BACKUP_HOSTS_BEFORE_CHANGE "%SystemRoot%\System32\drivers\etc\hosts"
-if !errorlevel! NEQ 0 (
-    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Backup hosts impossible ; le fichier hosts reste inchang%EA%.%COLOR_RESET%
-    exit /b 1
-)
-powershell -NoProfile -Command "$ErrorActionPreference='Stop';$h=Join-Path $env:SystemRoot 'System32\drivers\etc\hosts';$item=$null;$attrs=$null;$enc=[Text.Encoding]::GetEncoding(28591);try{if(Test-Path -LiteralPath $h){$item=Get-Item -LiteralPath $h -Force -ErrorAction Stop;$attrs=$item.Attributes;$item.IsReadOnly=$false;$c=[IO.File]::ReadAllText($h,$enc);$s='# Copilot Block Start';$e='# Copilot Block End';$n=$c -replace ('(?s)\r?\n?'+[regex]::Escape($s)+'.*?'+[regex]::Escape($e)),'';if($n-ne$c){[IO.File]::WriteAllText($h,$n,$enc)}};exit 0}catch{exit 1}finally{if($item-ne$null-and $attrs-ne$null){try{$item.Attributes=$attrs}catch{}}}" >nul 2>&1
-set "COPILOT_HOSTS_RC=!errorlevel!"
-set "COPILOT_HOSTS_PRESENT="
-exit /b !COPILOT_HOSTS_RC!
 
 :DELETE_REG_VALUE_IF_PRESENT
 reg delete "%~1" /v "%~2" /f >nul 2>&1
@@ -8299,19 +8281,20 @@ exit /b 0
 ::PSHOST }
 ::PSHOST 
 ::PSHOST $sbHosts = {
-::PSHOST     param($h, $backupDir, [bool]$unblock = $false)
+::PSHOST     param($h, $backupDir, [bool]$unblock = $false, $tag = 'Telemetry')
 ::PSHOST     $ErrorActionPreference = 'Stop'
 ::PSHOST     $item = $null; $attrs = $null
 ::PSHOST     $tmp = [IO.Path]::Combine([IO.Path]::GetDirectoryName($h), ([IO.Path]::GetFileName($h) + '.' + [guid]::NewGuid().ToString('N') + '.tmp'))
 ::PSHOST     $enc = [Text.Encoding]::GetEncoding(28591)
 ::PSHOST     $crlf = [char]13 + [char]10
-::PSHOST     $s = '# Telemetry Block Start'; $e = '# Telemetry Block End'
+::PSHOST     $s = "# $tag Block Start"; $e = "# $tag Block End"
+::PSHOST     $boundary = '[ \t]*# (?:Telemetry|Copilot) Block (?:Start|End)[ \t]*\r?$'
+::PSHOST     $pat = '(?m)^[ \t]*' + [regex]::Escape($s) + '[ \t]*\r?\n(?:(?!' + $boundary + ')[^\n]*\n)*[ \t]*' + [regex]::Escape($e) + '[ \t]*(?:\r?\n|$)'
 ::PSHOST     $cur = $null
 ::PSHOST     if ($unblock) {
 ::PSHOST         if (-not (Test-Path -LiteralPath $h)) { return 3 }
 ::PSHOST         try {
-::PSHOST             $cur = [IO.File]::ReadAllText($h, $enc)
-::PSHOST             $pat = '(?ms)^[ \t]*' + [regex]::Escape($s) + '[ \t]*\r?\n.*?^[ \t]*' + [regex]::Escape($e) + '[ \t]*(?:\r?\n|$)'
+::PSHOST             $cur = $enc.GetString([IO.File]::ReadAllBytes($h))
 ::PSHOST             $next = $cur -creplace $pat, ''
 ::PSHOST             if ($next -ceq $cur) { return 3 }
 ::PSHOST             $cur = $next
@@ -8331,13 +8314,11 @@ exit /b 0
 ::PSHOST     try {
 ::PSHOST         if (-not $unblock) {
 ::PSHOST             $domains = 'vortex.data.microsoft.com','vortex-win.data.microsoft.com','v10.vortex-win.data.microsoft.com','v10.events.data.microsoft.com','telecommand.telemetry.microsoft.com','oca.telemetry.microsoft.com','watson.telemetry.microsoft.com','watsonc.microsoft.com','settings.data.microsoft.com','settings-win.data.microsoft.com','mobile.events.data.microsoft.com','browser.events.data.microsoft.com','self.events.data.microsoft.com','v20.events.data.microsoft.com','telemetry.microsoft.com','telemetrycollector.microsoft.com','pipe.aria.microsoft.com','diagnostics.office.com','activity.windows.com','modern.watson.data.microsoft.com','applicationinsights.microsoft.com','azurewatson.microsoft.com'
-::PSHOST             $nb = $crlf + $s + $crlf
-::PSHOST             foreach ($d in $domains) { $nb += '0.0.0.0 ' + $d + $crlf }
-::PSHOST             $nb += $e + $crlf
-::PSHOST             $cur = if (Test-Path -LiteralPath $h) { [IO.File]::ReadAllText($h, $enc) } else { '' }
-::PSHOST             $cur = $cur -replace ('(?s)' + [regex]::Escape($s) + '.*?' + [regex]::Escape($e)), ''
-::PSHOST             foreach ($d in $domains) { $cur = $cur -replace ('(?m)^0\.0\.0\.0\s+' + [regex]::Escape($d) + '\s*$'), '' }
-::PSHOST             $cur = $cur.TrimEnd() + $nb
+::PSHOST             $cur = if (Test-Path -LiteralPath $h) { $enc.GetString([IO.File]::ReadAllBytes($h)) -creplace $pat, '' } else { '' }
+::PSHOST             if ($cur.Length -and -not $cur.EndsWith([string][char]10)) { $cur += $crlf }
+::PSHOST             $cur += $s + $crlf
+::PSHOST             foreach ($d in $domains) { $cur += '0.0.0.0 ' + $d + $crlf }
+::PSHOST             $cur += $e + $crlf
 ::PSHOST         }
 ::PSHOST         if (Test-Path -LiteralPath $h) { $item = Get-Item -LiteralPath $h -Force; $attrs = $item.Attributes; $item.IsReadOnly = $false }
 ::PSHOST         [IO.File]::WriteAllText($tmp, $cur, $enc)
@@ -8868,6 +8849,7 @@ exit /b 0
 ::PSHOST             }
 ::PSHOST         }
 ::PSHOST         'HOSTS_BLOCK' { return (& $sbHosts $v['HOSTS'] $env:WINOPT_BACKUP_DIR) }
+::PSHOST         'HOSTS_COPILOT' { return (& $sbHosts $v['HOSTS'] $env:WINOPT_BACKUP_DIR $true 'Copilot') }
 ::PSHOST         'HOSTS_UNBLOCK' { return (& $sbHosts $v['HOSTS'] $env:WINOPT_BACKUP_DIR $true) }
 ::PSHOST         'AWAIT_HOSTS' {
 ::PSHOST             if (-not $jobs.ContainsKey('HOSTS_BLOCK')) { return (& $sbHosts $v['HOSTS'] $env:WINOPT_BACKUP_DIR) }
