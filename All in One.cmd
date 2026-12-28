@@ -963,7 +963,7 @@ if !errorlevel! NEQ 0 echo   %COLOR_YELLOW%Pilote du disque Windows non identifi
 set "VERIF_POINT="
 set "VERIF_POINT_COMPTE=0"
 call :PS_CALL POINT_DATE
-if !errorlevel! EQU 0 for /f "usebackq tokens=1-2 delims=|" %%D in ("!WINOPT_PS_DIR!\out.txt") do (set "VERIF_POINT=%%D" & set "VERIF_POINT_COMPTE=%%E")
+if !errorlevel! EQU 0 for /f "usebackq tokens=1-3 delims=|" %%D in ("!WINOPT_PS_DIR!\out.txt") do (set "VERIF_POINT=%%D" & set "VERIF_POINT_COMPTE=%%E" & set "VERIF_POINT_ID=%%F")
 echo.
 if "!VERIF_RESTES!!VERIF_ECARTS!!VERIF_JAMAIS!"=="001" (
     echo   %STYLE_TOUCHE%[O]%COLOR_RESET% %STYLE_BOLD%%COLOR_GREEN%Tout optimiser%COLOR_RESET%   %COLOR_GREEN%^<-- conseill%EA%%COLOR_RESET%
@@ -1058,8 +1058,16 @@ if !errorlevel! EQU 2 (
 if !errorlevel! NEQ 1 goto :VERIFIER_PC
 echo.
 echo   %COLOR_WHITE%Pr%EA%paration. Le PC va red%EA%marrer, ne l'%EA%teignez pas.%COLOR_RESET%
+set "WINOPT_PS_ARG1=!VERIF_POINT_ID!"
 call :PS_CALL POINT_RESTAURER
-if !errorlevel! NEQ 0 (
+set "POINT_RC=!errorlevel!"
+set "WINOPT_PS_ARG1="
+if "!POINT_RC!"=="4" (
+    echo   %COLOR_YELLOW%Le point ou sa sauvegarde a chang%EA%. V%EA%rifiez la date.%COLOR_RESET%
+    call :ATTENDRE
+    goto :VERIFIER_PC
+)
+if not "!POINT_RC!"=="0" (
     echo   %COLOR_YELLOW%Windows n'a pas pu lancer la restauration. Choisissez la date vous-m%EX%me.%COLOR_RESET%
     start "" rstrui.exe
     call :ATTENDRE
@@ -1253,7 +1261,9 @@ if "!AIO_POINT_RC!"=="3" (
     set "AIO_TITRE=Point de restauration conserv%EA%, moins de 24 h"
     set "AIO_POINT_RC=0"
 )
-call :AIO_FIN !AIO_POINT_RC! "Windows n'a pas cr%EA%%EA% de point de restauration."
+if "!AIO_POINT_RC!"=="4" (
+    call :AIO_FIN 4 "Point Windows cr%EA%%EA%, mais vos r%EA%glages personnels ne sont pas sauvegard%EA%s."
+) else call :AIO_FIN !AIO_POINT_RC! "Windows n'a pas cr%EA%%EA% de point de restauration."
 
 set "AIO_POWER_PRESELECTED=0"
 call :SELECT_TARGET_POWER_SCHEME !PROFIL_POWER!
@@ -4165,7 +4175,9 @@ call :SCREEN_HEADER " CR%EM%ER UN POINT DE RESTAURATION"
 echo   %COLOR_WHITE%Windows enregistre son %EA%tat actuel. Une minute au plus.%COLOR_RESET%
 echo.
 call :PS_CALL RESTORE_POINT
-if !errorlevel! EQU 0 (
+if !errorlevel! EQU 4 (
+    echo   %COLOR_YELLOW%Point Windows cr%EA%%EA%, mais vos r%EA%glages personnels ne sont pas sauvegard%EA%s.%COLOR_RESET%
+) else if !errorlevel! EQU 0 (
     echo   %COLOR_GREEN%C'est fait.%COLOR_RESET% %COLOR_WHITE%Pour y revenir : menu principal, [V] puis [A].%COLOR_RESET%
 ) else (
     echo   %COLOR_YELLOW%Windows a refus%EA%. V%EA%rifiez la place libre et la Protection du syst%EG%me.%COLOR_RESET%
@@ -8481,6 +8493,7 @@ exit /b 0
 ::PSHOST         foreach ($v in [regex]::Matches($text.Substring($from, $text.IndexOf(')', $from) - $from), '"[^"]+"|\S+')) { $ids[$id.Replace($token, $v.Value.Trim('"'))] = 1 }
 ::PSHOST     }
 ::PSHOST     if ($old) {
+::PSHOST         if ($old.Sid -ne $now.Sid) { return }
 ::PSHOST         foreach ($t in 'Valeurs','Entieres','Demarrage') { $h = @{}; foreach ($k in $old.$t.Keys) { $h[$k] = $old.$t[$k] }; $old.$t = $h }
 ::PSHOST         $ids = $old.Valeurs
 ::PSHOST     }
@@ -8495,15 +8508,15 @@ exit /b 0
 ::PSHOST         $now.Entieres[$path] = 1; $key.Dispose()
 ::PSHOST     }
 ::PSHOST     $bcd = (& bcdedit.exe /enum '{current}' 2>$null) -join "`n"
+::PSHOST     $now.BcdRead = ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($bcd))
 ::PSHOST     foreach ($n in $bcdNames) { if ($bcd -match "(?m)^$n\s+(\S+)") { $now.Demarrage[$n] = $Matches[1] } }
 ::PSHOST     if (-not $old) { return $now }
-::PSHOST     if ($bcd) {
+::PSHOST     if ($now.BcdRead -and $old.BcdRead -eq $true) {
 ::PSHOST         foreach ($n in $bcdNames) {
 ::PSHOST             if ($old.Demarrage[$n] -eq $now.Demarrage[$n]) { continue }
 ::PSHOST             if ($old.Demarrage[$n]) { & bcdedit.exe /set '{current}' $n $old.Demarrage[$n] *> $null } else { & bcdedit.exe /deletevalue '{current}' $n *> $null }
 ::PSHOST         }
 ::PSHOST     }
-::PSHOST     if ($old.Sid -ne $now.Sid) { return }
 ::PSHOST     $back = @{}; foreach ($id in $old.Valeurs.Keys) { if ($now.Valeurs.ContainsKey($id)) { $back[$id] = $old.Valeurs[$id] } }
 ::PSHOST     foreach ($id in $old.Entieres.Keys) { $path = $id.Split('|')[0]; if ($id -ne $path -and -not $now.Entieres[$path]) { $back[$id] = $old.Entieres[$id] } }
 ::PSHOST     foreach ($id in $back.Keys) {
@@ -8519,6 +8532,16 @@ exit /b 0
 ::PSHOST     }
 ::PSHOST }
 ::PSHOST 
+::PSHOST function Read-AccountSnapshot($point) {
+::PSHOST     try {
+::PSHOST         $file = Join-Path $env:WINOPT_BACKUP_DIR "Retour-$($point.SequenceNumber).xml"
+::PSHOST         $data = Import-Clixml -LiteralPath $file -ErrorAction Stop
+::PSHOST         if ($data -isnot [hashtable] -or $data.Sid -ne [Security.Principal.WindowsIdentity]::GetCurrent().User.Value) { return }
+::PSHOST         if ($data.ContainsKey('PointTime') -and $data.PointTime -ne [string]$point.CreationTime) { return }
+::PSHOST         foreach ($key in 'Valeurs','Entieres','Demarrage') { if ($data[$key] -isnot [hashtable]) { return } }
+::PSHOST         if ($data.Valeurs.Count) { return $data }
+::PSHOST     } catch {}
+::PSHOST }
 ::PSHOST $sbPoint = {
 ::PSHOST     param($drive, $reuse, $compte)
 ::PSHOST     $ProgressPreference = 'SilentlyContinue'; $ErrorActionPreference = 'Stop'
@@ -8531,19 +8554,23 @@ exit /b 0
 ::PSHOST         New-ItemProperty -LiteralPath $key -Name $name -PropertyType DWord -Value 0 -Force | Out-Null
 ::PSHOST         try {
 ::PSHOST             $last = [int]@(Get-ComputerRestorePoint | Sort-Object SequenceNumber)[-1].SequenceNumber
-::PSHOST             Checkpoint-Computer -Description ('WindowsOptimizer_' + (Get-Date -Format 'yyyy-MM-dd_HH-mm')) -RestorePointType MODIFY_SETTINGS -WarningAction SilentlyContinue
-::PSHOST             $validSeq = @(Get-ComputerRestorePoint -ErrorAction Stop | ForEach-Object { [int]$_.SequenceNumber } | Sort-Object)
-::PSHOST             $new = [int]$validSeq[-1]
-::PSHOST             if ($new -le $last) { return 1 }
+::PSHOST             $label = 'WindowsOptimizer_' + (Get-Date -Format 'yyyy-MM-dd_HH-mm-ss')
+::PSHOST             Checkpoint-Computer -Description $label -RestorePointType MODIFY_SETTINGS -WarningAction SilentlyContinue
+::PSHOST             $point = Get-ComputerRestorePoint -ErrorAction Stop | Where-Object { $_.Description -eq $label -and $_.SequenceNumber -gt $last } | Sort-Object SequenceNumber | Select-Object -Last 1
+::PSHOST             if (-not $point) { return 1 }
+::PSHOST             if (-not $avant) { return 4 }
 ::PSHOST             try {
 ::PSHOST                 [void][IO.Directory]::CreateDirectory($env:WINOPT_BACKUP_DIR)
-::PSHOST                 if ($avant) {
-::PSHOST                     Export-Clixml -InputObject $avant -LiteralPath (Join-Path $env:WINOPT_BACKUP_DIR "Retour-$new.xml") -Depth 4 -ErrorAction Stop
-::PSHOST                     if ($last -gt 0 -and $validSeq -contains $last) {
-::PSHOST                         Get-ChildItem -LiteralPath $env:WINOPT_BACKUP_DIR -Filter 'Retour-*.xml' -EA SilentlyContinue | Where-Object { $_.BaseName -match '^Retour-(\d+)$' -and $validSeq -notcontains [int]$Matches[1] } | Remove-Item -Force -EA SilentlyContinue
-::PSHOST                     }
-::PSHOST                 }
-::PSHOST             } catch {}
+::PSHOST                 $avant.PointTime = [string]$point.CreationTime
+::PSHOST                 $file = Join-Path $env:WINOPT_BACKUP_DIR "Retour-$($point.SequenceNumber).xml"
+::PSHOST                 $tmp = Join-Path $env:WINOPT_BACKUP_DIR ([IO.Path]::GetRandomFileName())
+::PSHOST                 try {
+::PSHOST                     Export-Clixml -InputObject $avant -LiteralPath $tmp -Depth 4 -ErrorAction Stop
+::PSHOST                     $copy = Import-Clixml -LiteralPath $tmp -ErrorAction Stop
+::PSHOST                     if (-not $copy.Sid -or $copy.Sid -ne $avant.Sid -or $copy.PointTime -ne $avant.PointTime) { return 4 }
+::PSHOST                     [IO.File]::Move($tmp, $file)
+::PSHOST                 } finally { if ([IO.File]::Exists($tmp)) { [IO.File]::Delete($tmp) } }
+::PSHOST             } catch { return 4 }
 ::PSHOST         } finally { if ($null -ne $old) { Set-ItemProperty -LiteralPath $key -Name $name -Value $old } else { Remove-ItemProperty -LiteralPath $key -Name $name } }
 ::PSHOST         return 0
 ::PSHOST     } catch { return 1 }
@@ -9560,17 +9587,19 @@ exit /b 0
 ::PSHOST             if (-not $p.Count) { return 1 }
 ::PSHOST             $seq = [uint32]$p[-1].SequenceNumber
 ::PSHOST             $dt = [Management.ManagementDateTimeConverter]::ToDateTime($p[-1].CreationTime).ToString('dd/MM/yyyy HH:mm')
-::PSHOST             $has = if ($env:WINOPT_BACKUP_DIR -and [IO.File]::Exists((Join-Path $env:WINOPT_BACKUP_DIR "Retour-$seq.xml"))) { '1' } else { '0' }
-::PSHOST             [IO.File]::WriteAllText($outFile, "$dt|$has", [Text.Encoding]::ASCII)
+::PSHOST             $has = if (Read-AccountSnapshot $p[-1]) { '1' } else { '0' }
+::PSHOST             [IO.File]::WriteAllText($outFile, "$dt|$has|$seq-$has-$($p[-1].CreationTime)", [Text.Encoding]::ASCII)
 ::PSHOST             return 0
 ::PSHOST         }
 ::PSHOST         'POINT_RESTAURER' {
 ::PSHOST             $p = @(Get-ComputerRestorePoint -ErrorAction Stop | Where-Object { $_.Description -match '^(WindowsOptimizer|Optimizations)_' } | Sort-Object SequenceNumber)
 ::PSHOST             if (-not $p.Count) { return 1 }
 ::PSHOST             $n = [uint32]$p[-1].SequenceNumber
+::PSHOST             $account = Read-AccountSnapshot $p[-1]
+::PSHOST             $has = [int][bool]$account
+::PSHOST             if ($v['ARG1'] -ne "$n-$has-$($p[-1].CreationTime)") { return 4 }
 ::PSHOST             if ((Invoke-CimMethod -Namespace root/default -ClassName SystemRestore -MethodName Restore -Arguments @{ SequenceNumber = $n } -ErrorAction Stop).ReturnValue -ne 0) { return 1 }
-::PSHOST             $file = Join-Path $env:WINOPT_BACKUP_DIR "Retour-$n.xml"
-::PSHOST             if ([IO.File]::Exists($file)) { try { & $sbCompte (Import-Clixml -LiteralPath $file) } catch {} }
+::PSHOST             if ($account) { & $sbCompte $account }
 ::PSHOST             Restart-Computer -Force -ErrorAction Stop
 ::PSHOST             return 0
 ::PSHOST         }
