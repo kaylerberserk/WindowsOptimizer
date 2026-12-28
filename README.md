@@ -102,6 +102,8 @@ Windows 11 contient un pilote plus direct pour les SSD NVMe, prévu à l'origine
 <details>
 <summary>Ce qui est vérifié, limites et sauvegarde</summary>
 
+**Revenir en arrière** indique avant confirmation si vos réglages personnels peuvent être repris. Si la copie manque, est illisible ou appartient à un autre compte, seul le retour Windows est proposé. Les anciennes copies restent dans `Backups`, même si Windows ne liste plus leur point. Pour les copies créées sans confirmation de lecture des options de démarrage, le script laisse ces options en place.
+
 - **Restes** : ce que les anciennes versions écrivaient et que le script n'utilise plus, avec la valeur exacte (registre, tâches, services, réseau, énergie des appareils, pare-feu et Defender), et les protections qu'elles avaient affaiblies.
 - **Vos réglages** : chaque valeur est comparée à celle relevée après **Tout optimiser**. Un écart peut être votre propre choix. Les fichiers, les tâches planifiées, les options de démarrage et le profil NVIDIA ne sont pas comparés.
 - **Si vous aviez choisi vous-même exactement la même valeur** qu'une ancienne version, elle repasse à celle de Windows. **[D] → [D]** annule tout le lot, et rétablit aussi l'état initial des services, l'ancien mode d'alimentation et `DisableCoInstallers`.
