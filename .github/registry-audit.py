@@ -231,7 +231,7 @@ def _parse_histps_row(body):
     elif path_cf == r"nv\base profile" and re.fullmatch(r"[0-9]{1,10}", name) and int(name) <= 0xffffffff:
         key = f"nip:{int(name)}"
     elif re.fullmatch(rf"(?:bcd\\current|net\\(?:tcp|ipv[46])|pow\\{GUID}\\{GUID}|(?:enum|nic|plan)\\\*|"
-                      r"file\\systemroot|mp\\defender|fw\\[^\\*]+|cle\\hklm(?:\\[^\\*]+)+|task(?:\\[^\\*]+)+)", path_cf):
+                      r"file\\systemroot|mp\\defender|fw\\[^\\*]+|cle\\hklm(?:\\[^\\*]+)+|task\\(?:[^\\*]+(?:\\[^\\*]+)*)?)", path_cf):
         key = f"{path_cf}\\{name.casefold()}"
     else:
         return None, None
@@ -241,7 +241,7 @@ def _parse_histps_row(body):
             valid = (all(re.fullmatch(pattern, v) for v in prior) and (re.fullmatch(pattern, target) or target == "absent" or
                     (target == "ndi" and path_cf.endswith(r"\*")))) or (
                 key.endswith(r"\tasks\games\sfio priority") and prior == ["High"] and target == "Normal") or (
-                key.endswith(r"\dnsoverhttpsmode") and prior == ["automatic"] and target == "absent")
+                key.endswith(r"\dnsoverhttpsmode") and set(prior).issubset({"automatic", "allow"}) and target == "absent")
         elif path_cf.startswith("pow"):
             valid = name in ("AC", "DC") and target == "defaut" and all(v.isdecimal() for v in prior)
         else:

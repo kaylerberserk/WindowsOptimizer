@@ -528,8 +528,8 @@ call :SCREEN_HEADER " TOUT OPTIMISER  /  TERMIN%EM%"
 echo   %STYLE_BOLD%%COLOR_GREEN%Votre PC est optimis%EA%.%COLOR_RESET%
 echo.
 echo   %COLOR_BLUE%CE QUI A %EM%T%EM% FAIT%COLOR_RESET%
-set "AIO_LIGNE=Fichiers temporaires effac%EA%s"
-if !AIO_LIBERE! GTR 1 set "AIO_LIGNE=!AIO_LIBERE! Mo de fichiers temporaires effac%EA%s"
+set "AIO_LIGNE=D%EA%j%AG% propre (temporaires, logs et caches v%EA%rifi%EA%s)"
+if defined AIO_LIBERE_TXT if !AIO_LIBERE! GTR 1 set "AIO_LIGNE=!AIO_LIBERE_TXT! lib%EA%r%EA%s (caches, logs, mises %AG% jour)"
 echo       Nettoyage        %COLOR_WHITE%!AIO_LIGNE!%COLOR_RESET%
 if !AIO_PRECLEAN_RC! GEQ 100 (
     set /a "AIO_ANCIENS=(AIO_PRECLEAN_RC-100)%%1000"
@@ -554,7 +554,7 @@ echo       %EM%nergie          %COLOR_WHITE%!AIO_LIGNE!%COLOR_RESET%
 if "!AIO_POINT_RC!"=="0" (
     set "AIO_LIGNE=Point de restauration cr%EA%%EA%"
     call :PS_CALL POINT_DATE
-    if !errorlevel! EQU 0 for /f "usebackq delims=" %%D in ("!WINOPT_PS_DIR!\out.txt") do set "AIO_LIGNE=Point de restauration du %%D"
+    if !errorlevel! EQU 0 for /f "usebackq tokens=1 delims=|" %%D in ("!WINOPT_PS_DIR!\out.txt") do set "AIO_LIGNE=Point de restauration du %%D"
     echo       Retour arri%EG%re   %COLOR_WHITE%!AIO_LIGNE!%COLOR_RESET%
 )
 echo.
@@ -568,6 +568,7 @@ if !errorlevel! EQU 0 (
     if defined AIO_PLACE if !AIO_PLACE! LSS 15360 call :AIO_ALERTE "Disque presque plein : menu [A] puis [N] fait plus de place."
     set "AIO_PLACE="
 )
+if "!AIO_WINOLD!"=="1" call :AIO_ALERTE "Ancien Windows (Windows.old) pr%EA%sent : menu [A] puis [N] pour le supprimer."
 if not "!AIO_ALERTES!"=="0" (
     echo.
     echo   %COLOR_YELLOW%%AM% V%EM%RIFIER%COLOR_RESET%
@@ -647,7 +648,8 @@ exit /b 0
 set "AIO_MODE=0"
 call :LIRE_ETATS
 if defined AIO_PREFS (
-    if not "!AIO_EXTRAS!"=="C" if "!ETAT_COPILOT:COUP%EM%=!"=="!ETAT_COPILOT!" set "AIO_EXTRAS=C"
+    if "!AIO_EXTRAS!"=="A" if "!ETAT_WIDGETS:COUP%EM%=!"=="!ETAT_WIDGETS!" set "AIO_EXTRAS=B"
+    if not "!AIO_EXTRAS!"=="C" if "!ETAT_COPILOT:COUP%EM%=!"=="!ETAT_COPILOT!" if "!ETAT_IANAV:COUP%EM%=!"=="!ETAT_IANAV!" set "AIO_EXTRAS=C"
     if "!ETAT_ANIMATIONS:COUP%EM%=!"=="!ETAT_ANIMATIONS!" (set "AIO_ALLURE=A") else (set "AIO_ALLURE=B")
     if "!AIO_SECURITE!"=="C" if "!ETAT_DEFENDER:COUP%EM%=!"=="!ETAT_DEFENDER!" set "AIO_SECURITE=B"
     if not "!ETAT_CPU:NORMAL=!"=="!ETAT_CPU!" set "AIO_SECURITE=A"
@@ -732,6 +734,7 @@ goto :MENU_PRINCIPAL
 call :ETAT ETAT_ANIMATIONS "HKCU\Control Panel\Desktop\WindowMetrics" MinAnimate "REG_SZ    0"
 call :ETAT ETAT_COPILOT "HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsCopilot" TurnOffWindowsCopilot "0x1"
 call :ETAT ETAT_IANAV "HKLM\SOFTWARE\Policies\Google\Chrome" GeminiSettings "0x1"
+if "!ETAT_IANAV:COUP%EM%=!"=="!ETAT_IANAV!" call :ETAT ETAT_IANAV "HKLM\SOFTWARE\Policies\Microsoft\Edge" GenAILocalFoundationalModelSettings "0x1"
 call :ETAT ETAT_WIDGETS "HKLM\SOFTWARE\Policies\Microsoft\Dsh" AllowNewsAndInterests "0x0"
 call :ETAT ETAT_RECALL "HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsAI" AllowRecallEnablement "0x0"
 call :ETAT ETAT_UAC "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System" EnableLUA "0x0"
@@ -954,8 +957,9 @@ set /a "VERIF_PARTIEL=(VERIF_RC>>5)&1"
 call :PS_CALL DISQUE_WINDOWS SHOW
 if !errorlevel! NEQ 0 echo   %COLOR_YELLOW%Pilote du disque Windows non identifi%EA%.%COLOR_RESET%
 set "VERIF_POINT="
+set "VERIF_POINT_COMPTE=0"
 call :PS_CALL POINT_DATE
-if !errorlevel! EQU 0 set /p VERIF_POINT=<"!WINOPT_PS_DIR!\out.txt"
+if !errorlevel! EQU 0 for /f "usebackq tokens=1-2 delims=|" %%D in ("!WINOPT_PS_DIR!\out.txt") do (set "VERIF_POINT=%%D" & set "VERIF_POINT_COMPTE=%%E")
 echo.
 if "!VERIF_RESTES!!VERIF_ECARTS!!VERIF_JAMAIS!"=="001" (
     echo   %STYLE_TOUCHE%[O]%COLOR_RESET% %STYLE_BOLD%%COLOR_GREEN%Tout optimiser%COLOR_RESET%   %COLOR_GREEN%^<-- conseill%EA%%COLOR_RESET%
@@ -1029,7 +1033,7 @@ call :SCREEN_HEADER " REVENIR EN ARRI%EN%RE"
 echo   %COLOR_WHITE%Windows, les pilotes et les programmes redeviennent comme au%COLOR_RESET%
 echo   %STYLE_BOLD%%COLOR_WHITE%!VERIF_POINT!%COLOR_RESET%
 echo.
-if exist "%WINOPT_BACKUP_DIR%\Retour-*.xml" (
+if "!VERIF_POINT_COMPTE!"=="1" (
     echo   %COLOR_WHITE%Vos r%EA%glages aussi : apparence, souris, confidentialit%EA%.%COLOR_RESET%
 ) else (
     echo   %COLOR_YELLOW%Vos r%EA%glages d'apparence et de souris resteront comme maintenant.%COLOR_RESET%
@@ -1232,12 +1236,14 @@ echo   %COLOR_WHITE%Vous n'avez rien %AG% faire. Laissez cette fen%EX%tre ouvert
 echo.
 call :AIO_DEBUT "Point de restauration"
 set "AIO_POINT_ASYNC=0"
+set "AIO_CLEAN_ASYNC=0"
+set "AIO_LIBERE=0"
+set "AIO_LIBERE_TXT="
+set "AIO_WINOLD=0"
 call :PS_ASYNC POINT AIO_POINT
 if !errorlevel! EQU 0 set "AIO_POINT_ASYNC=1"
-call :PS_CALL CLEAN_LIGHT
-set "AIO_CLEAN_RC=!errorlevel!"
-set "AIO_LIBERE=0"
-if "!AIO_CLEAN_RC!"=="0" set /p AIO_LIBERE=<"!WINOPT_PS_DIR!\out.txt"
+call :PS_ASYNC CLEAN CLEAN_AIO
+if !errorlevel! EQU 0 set "AIO_CLEAN_ASYNC=1"
 if "!AIO_POINT_ASYNC!"=="1" (call :PS_AWAIT POINT AIO_POINT) else (call :PS_CALL AIO_POINT)
 set "AIO_POINT_RC=!errorlevel!"
 if "!AIO_POINT_RC!"=="3" (
@@ -1245,13 +1251,12 @@ if "!AIO_POINT_RC!"=="3" (
     set "AIO_POINT_RC=0"
 )
 call :AIO_FIN !AIO_POINT_RC! "Windows n'a pas cr%EA%%EA% de point de restauration."
-call :AIO_DEBUT "Fichiers temporaires"
-call :AIO_FIN !AIO_CLEAN_RC! "Des fichiers temporaires n'ont pas pu %EX%tre effac%EA%s."
 
 set "AIO_POWER_PRESELECTED=0"
 call :SELECT_TARGET_POWER_SCHEME !PROFIL_POWER!
 if !errorlevel! NEQ 0 (
-    echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Mode d'%EA%nergie refuse. Arr%EX%t apr%EG%s le nettoyage temporaire.%COLOR_RESET%
+    if "!AIO_CLEAN_ASYNC!"=="1" call :PS_AWAIT CLEAN CLEAN_AIO
+    echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Mode d'%EA%nergie refuse. Arr%EX%t apr%EG%s le nettoyage.%COLOR_RESET%
     rd /s /q "!AIO_DIR!" >nul 2>&1
     set "AIO_MODE=0"
     set "AIO_POWER_PRESELECTED="
@@ -1268,6 +1273,24 @@ set "AIO_PRECLEAN_KO=0"
 if !AIO_PRECLEAN_RC! LSS 100 set "AIO_PRECLEAN_KO=1"
 if !AIO_PRECLEAN_RC! GEQ 1000000 set "AIO_PRECLEAN_KO=1"
 call :AIO_FIN !AIO_PRECLEAN_KO! "Certains anciens r%EA%glages restent : menu [V] pour les revoir."
+
+set "WINOPT_SAFE_GROUPS=privacy"
+if "!AIO_EXTRAS!"=="A" set "WINOPT_SAFE_GROUPS=privacy background"
+call :SAFE_SETTINGS capture >nul 2>&1
+set "WINOPT_SAFE_GROUPS="
+
+call :AIO_DEBUT "Nettoyage intelligent (caches, logs, temporaires)"
+if "!AIO_CLEAN_ASYNC!"=="1" (call :PS_AWAIT CLEAN CLEAN_AIO) else (call :PS_CALL CLEAN_AIO)
+set "AIO_CLEAN_RC=!errorlevel!"
+if "!AIO_CLEAN_RC!"=="0" if exist "!WINOPT_PS_DIR!\clean.txt" (
+    for /f "usebackq tokens=1-3 delims=|" %%a in ("!WINOPT_PS_DIR!\clean.txt") do (
+        set "AIO_LIBERE=%%a"
+        set "AIO_LIBERE_TXT=%%b"
+        set "AIO_WINOLD=%%c"
+    )
+)
+if defined AIO_LIBERE_TXT set "AIO_TITRE=Nettoyage intelligent (!AIO_LIBERE_TXT!)"
+call :AIO_FIN !AIO_CLEAN_RC! "Des fichiers temporaires n'ont pas pu %EX%tre effac%EA%s."
 
 set "AIO_TRIM_IN_PSHOST="
 set "AIO_HOSTS_ASYNC=0"
@@ -1368,7 +1391,7 @@ if "!AIO_SAVE_RC!"=="0" (
 call :AIO_FIN !AIO_SAVE_RC! "Vos r%EA%ponses n'ont pas pu %EX%tre enregistr%EA%es."
 
 call :AFFICHER_RESUME_OPTIMISATION
-for %%V in (AIO_BG_JOBS AIO_POWER_PRESELECTED AIO_PRECLEAN_RC AIO_PRECLEAN_KO AIO_NETWORK_RC AIO_POWER_RC AIO_NIC_ASYNC AIO_TCP_ASYNC AIO_RECALL_ASYNC AIO_HOSTS_ASYNC AIO_TRIM_IN_PSHOST AIO_POINT_ASYNC AIO_POINT_RC AIO_CLEAN_RC AIO_LIBERE AIO_NB AIO_SAVE_RC AIO_DIR AIO_LOG AIO_TITRE AIO_ETAPE AIO_ALERTES DESACTIVER_IA DESACTIVER_ANIMATIONS) do set "%%V="
+for %%V in (AIO_BG_JOBS AIO_POWER_PRESELECTED AIO_PRECLEAN_RC AIO_PRECLEAN_KO AIO_NETWORK_RC AIO_POWER_RC AIO_NIC_ASYNC AIO_TCP_ASYNC AIO_RECALL_ASYNC AIO_HOSTS_ASYNC AIO_TRIM_IN_PSHOST AIO_POINT_ASYNC AIO_POINT_RC AIO_CLEAN_ASYNC AIO_CLEAN_RC AIO_LIBERE AIO_LIBERE_TXT AIO_WINOLD AIO_NB AIO_SAVE_RC AIO_DIR AIO_LOG AIO_TITRE AIO_ETAPE AIO_ALERTES DESACTIVER_IA DESACTIVER_ANIMATIONS) do set "%%V="
 set "AIO_MODE=0"
 goto :MENU_PRINCIPAL
 
@@ -3339,8 +3362,6 @@ reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\AppHost" /v "EnableWebCo
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v "SmartScreenEnabled" /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v "SmartScreenPuaEnabled" /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v "TyposquattingCheckerEnabled" /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKCU\Software\Policies\Microsoft\Edge" /v "SmartScreenEnabled" /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKCU\Software\Policies\Microsoft\Edge" /v "SmartScreenPuaEnabled" /t REG_DWORD /d 0 /f >nul 2>&1
 REM WINOPT_REG_END RBLK_32
 :REG_DONE_RBLK_32
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%SmartScreen d%EA%sactiv%EA% sur les principales surfaces Windows.%COLOR_RESET%
@@ -3679,7 +3700,7 @@ reg delete "HKCU\SOFTWARE\Microsoft\Windows\Shell\Copilot\BingChat" /v IsUserEli
 for %%V in (HubsSidebarEnabled CopilotPageContext) do (
     call :DELETE_REG_VALUE_IF_PRESENT "HKCU\Software\Policies\Microsoft\Edge" "%%V"
 )
-for %%V in (HubsSidebarEnabled CopilotPageContext EdgeEntraCopilotPageContext Microsoft365CopilotChatIconEnabled) do (
+for %%V in (HubsSidebarEnabled StandaloneHubsSidebarEnabled CopilotPageContext EdgeEntraCopilotPageContext Microsoft365CopilotChatIconEnabled) do (
     call :DELETE_REG_VALUE_IF_PRESENT "HKLM\SOFTWARE\Policies\Microsoft\Edge" "%%V"
 )
     call :REMOVE_COPILOT_HOSTS_BLOCK
@@ -3697,9 +3718,8 @@ reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v Sh
 reg add "HKCU\SOFTWARE\Microsoft\Windows\Shell\Copilot" /v IsCopilotAvailable /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKCU\SOFTWARE\Microsoft\Windows\Shell\Copilot" /v CopilotDisabledReason /t REG_SZ /d "FeatureIsDisabled" /f >nul 2>&1
 reg add "HKCU\SOFTWARE\Microsoft\Windows\Shell\Copilot\BingChat" /v IsUserEligible /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKCU\Software\Policies\Microsoft\Edge" /v "HubsSidebarEnabled" /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKCU\Software\Policies\Microsoft\Edge" /v "CopilotPageContext" /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v "HubsSidebarEnabled" /t REG_DWORD /d 0 /f >nul 2>&1
+reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v "StandaloneHubsSidebarEnabled" /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v "CopilotPageContext" /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v "EdgeEntraCopilotPageContext" /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v "Microsoft365CopilotChatIconEnabled" /t REG_DWORD /d 0 /f >nul 2>&1
@@ -3711,7 +3731,7 @@ if !errorlevel! NEQ 0 exit /b 1
 set "WINOPT_PS_ARG1=Microsoft.Copilot"
 call :PS_CALL APP_PRESENT
 if !errorlevel! EQU 2 (
-    echo [AVERTISSEMENT] Application Copilot moderne pr%EA%sente. Retrait explicite : Gestion Windows, Applications, Copilot.
+    echo [AVERTISSEMENT] Application Copilot moderne pr%EA%sente. Retrait explicite : Autres outils [A], D%EA%sinstaller des applis [A], Copilot.
     exit /b 1
 )
 if !errorlevel! NEQ 0 exit /b 1
@@ -3722,7 +3742,7 @@ exit /b 0
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Coupure de l'IA d'Edge et de Chrome...%COLOR_RESET%
 call :REG_BLOCK RBLK_41 && goto :REG_DONE_RBLK_41
 REM WINOPT_REG_START RBLK_41
-for %%V in (EdgeHistoryAISearchEnabled ComposeInlineEnabled NewTabPageBingChatEnabled BuiltInAIAPIsEnabled AIGenThemesEnabled ShareBrowsingHistoryWithCopilotSearchAllowed) do reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v %%V /t REG_DWORD /d 0 /f >nul 2>&1
+for %%V in (EdgeHistoryAISearchEnabled ComposeInlineEnabled NewTabPageBingChatEnabled BuiltInAIAPIsEnabled AIGenThemesEnabled ShareBrowsingHistoryWithCopilotSearchAllowed TabServicesEnabled VisualSearchEnabled TextPredictionEnabled) do reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v %%V /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v GenAILocalFoundationalModelSettings /t REG_DWORD /d 1 /f >nul 2>&1
 for %%V in (GeminiSettings AIModeSettings SearchContentSharingSettings SmartTabSharingSettings ThirdPartyAiChatSettings GenAILocalFoundationalModelSettings) do reg add "HKLM\SOFTWARE\Policies\Google\Chrome" /v %%V /t REG_DWORD /d 1 /f >nul 2>&1
 for %%V in (HelpMeWriteSettings TabCompareSettings CreateThemesSettings DevToolsGenAiSettings) do reg add "HKLM\SOFTWARE\Policies\Google\Chrome" /v %%V /t REG_DWORD /d 2 /f >nul 2>&1
@@ -3736,7 +3756,7 @@ exit /b 0
 
 :CORE_ACTIVER_IA_NAVIGATEURS
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Retour de l'IA d'Edge et de Chrome...%COLOR_RESET%
-for %%V in (EdgeHistoryAISearchEnabled ComposeInlineEnabled NewTabPageBingChatEnabled BuiltInAIAPIsEnabled AIGenThemesEnabled ShareBrowsingHistoryWithCopilotSearchAllowed GenAILocalFoundationalModelSettings) do (
+for %%V in (EdgeHistoryAISearchEnabled ComposeInlineEnabled NewTabPageBingChatEnabled BuiltInAIAPIsEnabled AIGenThemesEnabled ShareBrowsingHistoryWithCopilotSearchAllowed TabServicesEnabled VisualSearchEnabled TextPredictionEnabled GenAILocalFoundationalModelSettings) do (
     call :DELETE_REG_VALUE_IF_PRESENT "HKLM\SOFTWARE\Policies\Microsoft\Edge" "%%V"
 )
 for %%V in (GeminiSettings AIModeSettings SearchContentSharingSettings SmartTabSharingSettings ThirdPartyAiChatSettings GenAILocalFoundationalModelSettings HelpMeWriteSettings TabCompareSettings CreateThemesSettings DevToolsGenAiSettings) do (
@@ -3815,13 +3835,11 @@ exit /b 0
 
 :CORE_ACTIVER_RECALL
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Activation de Recall et de ses fonctions associ%EA%es...%COLOR_RESET%
-reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsAI" /v "DisableAIDataAnalysis" /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKCU\Software\Policies\Microsoft\Windows\WindowsAI" /v "DisableAIDataAnalysis" /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsAI" /v "AllowRecallEnablement" /t REG_DWORD /d 1 /f >nul 2>&1
-for %%V in (DisableAgentWorkspaces DisableAgentConnectors DisableRemoteAgentConnectors DisableClickToDo) do (
+call :DELETE_REG_VALUE_IF_PRESENT "HKCU\Software\Policies\Microsoft\Windows\WindowsAI" "DisableAIDataAnalysis"
+for %%V in (DisableAIDataAnalysis AllowRecallEnablement DisableAgentWorkspaces DisableAgentConnectors DisableRemoteAgentConnectors DisableClickToDo) do (
     call :DELETE_REG_VALUE_IF_PRESENT "HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsAI" "%%V"
 )
-for %%V in (DisableImageCreator DisableCocreator DisableGenerativeFill) do (
+for %%V in (DisableImageCreator DisableCocreator DisableGenerativeFill DisableGenerativeErase) do (
     call :DELETE_REG_VALUE_IF_PRESENT "HKLM\Software\Microsoft\Windows\CurrentVersion\Policies\Paint" "%%V"
 )
 call :CORE_REGLAGES_RECALL_COMMUNS
@@ -3852,6 +3870,7 @@ reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsAI" /v "DisableClickToD
 reg add "HKLM\Software\Microsoft\Windows\CurrentVersion\Policies\Paint" /v "DisableImageCreator" /t REG_DWORD /d 1 /f >nul 2>&1
 reg add "HKLM\Software\Microsoft\Windows\CurrentVersion\Policies\Paint" /v "DisableCocreator" /t REG_DWORD /d 1 /f >nul 2>&1
 reg add "HKLM\Software\Microsoft\Windows\CurrentVersion\Policies\Paint" /v "DisableGenerativeFill" /t REG_DWORD /d 1 /f >nul 2>&1
+reg add "HKLM\Software\Microsoft\Windows\CurrentVersion\Policies\Paint" /v "DisableGenerativeErase" /t REG_DWORD /d 1 /f >nul 2>&1
 reg add "HKCU\Software\Policies\Microsoft\Windows\WindowsAI" /v "DisableAIDataAnalysis" /t REG_DWORD /d 1 /f >nul 2>&1
 REM WINOPT_REG_END RBLK_43
 :REG_DONE_RBLK_43
@@ -4196,19 +4215,13 @@ del /s /q /f "%SystemRoot%\System32\LogFiles\*.log" >nul 2>&1
 del /s /q /f "%SystemRoot%\Panther\*.log" >nul 2>&1
 
 call :CLEAN_PROGRESS "Fichiers de crash et dumps"
-forfiles /p "%SystemRoot%\Minidump" /s /d -30 /c "cmd /c if @isdir==FALSE del /q /f @path" >nul 2>&1
-del /q /f "%SystemRoot%\*.dmp" >nul 2>&1
-del /s /q /f "%SystemRoot%\LiveKernelReports\*.dmp" >nul 2>&1
-del /s /q /f "%SystemRoot%\System32\Sysdata\*.dmp" >nul 2>&1
-del /s /q /f "%LOCALAPPDATA%\CrashDumps\*.*" >nul 2>&1
+call :PS_CALL CLEAN_DUMPS
 
 call :CLEAN_PROGRESS "Rapports d'erreurs et T%EA%l%EA%m%EA%trie"
-for %%D in (ReportArchive ReportQueue Temp) do if exist "%ProgramData%\Microsoft\Windows\WER\%%D" rd /s /q "%ProgramData%\Microsoft\Windows\WER\%%D" >nul 2>&1
-for %%D in (ReportArchive ReportQueue Temp) do if exist "%LOCALAPPDATA%\Microsoft\Windows\WER\%%D" rd /s /q "%LOCALAPPDATA%\Microsoft\Windows\WER\%%D" >nul 2>&1
+call :PS_CALL CLEAN_WER
 
 call :CLEAN_PROGRESS "Cache Windows Update et Delivery Optimization"
 call :PS_AWAIT SERVICES CLEAN_STOP
-if defined WINOPT_PS_PIPE call :PS_CALL CLEAN_STOP
 rd /s /q "%SystemRoot%\SoftwareDistribution\Download" >nul 2>&1
 md "%SystemRoot%\SoftwareDistribution\Download" >nul 2>&1
 if exist "%ProgramData%\Microsoft\Windows\DeliveryOptimization\Cache" (
@@ -5455,16 +5468,18 @@ exit /b 0
 ::HISTPS 'R|HKCU\Software\Policies\Google\Chrome|HardwareAccelerationModeEnabled|1|absent'
 ::HISTPS 'R|HKCU\Software\Policies\Microsoft\Edge|QuicAllowed|1|absent'
 ::HISTPS 'R|HKCU\Software\Policies\Google\Chrome|QuicAllowed|1|absent'
-::HISTPS 'R|HKCU\Software\Policies\Microsoft\Edge|DnsOverHttpsMode|automatic|absent'
-::HISTPS 'R|HKCU\Software\Policies\Google\Chrome|DnsOverHttpsMode|automatic|absent'
+::HISTPS 'R|HKCU\Software\Policies\Microsoft\Edge|DnsOverHttpsMode|automatic,allow|absent'
+::HISTPS 'R|HKCU\Software\Policies\Google\Chrome|DnsOverHttpsMode|automatic,allow|absent'
+::HISTPS 'R|HKCU\Software\Policies\Google\Chrome|MetricsReportingEnabled|0|absent'
+::HISTPS 'R|HKCU\Software\Policies\Microsoft\Edge|HubsSidebarEnabled|0|absent'
+::HISTPS 'R|HKCU\Software\Policies\Microsoft\Edge|CopilotPageContext|0|absent'
+::HISTPS 'R|HKCU\Software\Policies\Microsoft\Edge|SmartScreenEnabled|0|absent'
+::HISTPS 'R|HKCU\Software\Policies\Microsoft\Edge|SmartScreenPuaEnabled|0|absent'
 ::HISTPS 'R|HKCU\Software\Policies\Microsoft\Edge|NetworkPredictionOptions|0,2|absent'
 ::HISTPS 'R|HKCU\Software\Policies\Google\Chrome|NetworkPredictionOptions|0|absent'
 ::HISTPS 'P|HKLM\SOFTWARE\Policies\Microsoft\Edge|EdgeShoppingAssistantEnabled|0|absent'
 ::HISTPS 'P|HKLM\SOFTWARE\Policies\Microsoft\Edge|ShowMicrosoftRewards|0|absent'
 ::HISTPS 'P|HKLM\SOFTWARE\Policies\Microsoft\Edge|NewTabPageContentEnabled|0|absent'
-::HISTPS 'P|HKLM\SOFTWARE\Policies\Microsoft\Edge|ShowRecommendationsEnabled|0|absent'
-::HISTPS 'P|HKLM\SOFTWARE\Policies\Microsoft\Edge|SpotlightExperiencesAndRecommendationsEnabled|0|absent'
-::HISTPS 'P|HKLM\SOFTWARE\Policies\Microsoft\Edge|ShowAcrobatSubscriptionButton|0|absent'
 ::HISTPS 'R|HKLM\SOFTWARE\Microsoft\EdgeUpdate|DoNotUpdateToEdgeWithChromium|1|absent'
 ::HISTPS 'R|HKLM\SOFTWARE\Policies\Microsoft\MicrosoftEdge\Main|PreventFirstRunPage|1|absent'
 ::HISTPS 'R|HKLM\SOFTWARE\Policies\Microsoft\Edge|SleepingTabsEnabled|0|absent'
@@ -5490,6 +5505,26 @@ exit /b 0
 ::HISTPS 'R|TASK\Microsoft\Windows\WDI|ResolutionHost|Desactivee|Activee'
 ::HISTPS 'R|TASK\Microsoft\Windows\Work Folders|Work Folders Logon Synchronization|Desactivee|Activee'
 ::HISTPS 'R|TASK\Microsoft\Windows\Work Folders|Work Folders Maintenance Work|Desactivee|Activee'
+::HISTPS 'R|TASK\Microsoft\Windows\DiskFootprint|Diagnostics|Desactivee|Activee'
+::HISTPS 'R|TASK\Microsoft\Windows\NetTrace|GatherNetworkInfo|Desactivee|Activee'
+::HISTPS 'R|TASK\Microsoft\Windows\SettingSync|BackgroundUploadTask|Desactivee|Activee'
+::HISTPS 'R|TASK\Microsoft\Windows\SettingSync|NetworkStateChangeTask|Desactivee|Activee'
+::HISTPS 'R|TASK\Microsoft\Windows\SkyDrive|Idle Sync Maintenance Task|Desactivee|Activee'
+::HISTPS 'R|TASK\Microsoft\Windows\Subscription|EnableLicenseAcquisition|Desactivee|Activee'
+::HISTPS 'R|TASK\|MicrosoftEdgeUpdateTaskMachineCore|Desactivee|Activee'
+::HISTPS 'R|TASK\|MicrosoftEdgeUpdateTaskMachineUA|Desactivee|Activee'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Services\camsvc|Start|4|2'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Services\kbdclass\Parameters|ThreadPriority|31,15|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Services\kbdhid\Parameters|KeyboardDataQueueSize|32|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Services\kbdhid\Parameters|ThreadPriority|31|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Services\mouhid\Parameters|MouseDataQueueSize|32|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Services\mouhid\Parameters|ThreadPriority|31,15|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Services\stornvme\Parameters|MaxOutstandingIORequests|256|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Services\storport\Parameters|IoRingEnabled|1|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Policies\Microsoft\FeatureManagement\Overrides|1176759950|1|absent'
+::HISTPS 'R|HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Privacy|TailoredExperiencesWithDiagnosticDataEnabled|0|absent'
+::HISTPS 'R|HKLM\SOFTWARE\Microsoft\Internet Explorer\MAIN\FeatureControl\FEATURE_MAXCONNECTIONSPER1_0SERVER|explorer.exe|4|absent'
+::HISTPS 'R|HKLM\SOFTWARE\Microsoft\Internet Explorer\MAIN\FeatureControl\FEATURE_MAXCONNECTIONSPERSERVER|explorer.exe|2|absent'
 ::HISTPS 'R|HKCU\Software\Google\Chrome\Prerender|Enabled|1|absent'
 ::HISTPS 'R|HKCU\Software\Microsoft\Windows\CurrentVersion\GameConfigStore|GameDVR_DXGIHonorFSEWindowsCompatible|0|absent'
 ::HISTPS 'R|HKCU\Software\Microsoft\Windows\CurrentVersion\GameConfigStore|GameDVR_EFSEFeatureFlags|0|absent'
@@ -5639,8 +5674,8 @@ exit /b 0
 ::HISTPS 'P|HKCU\SOFTWARE\Microsoft\Windows\DWM|Animations|1,0|absent'
 ::HISTPS 'R|HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile|Priority|2,6|absent'
 ::HISTPS 'R|HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Audio|ImmersiveAudio|0|absent'
-::HISTPS 'R|HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\DriverSearching|SearchOrderConfig|0|1'
-::HISTPS 'R|HKLM\SOFTWARE\Microsoft\Windows\Windows Error Reporting|Disabled|1|absent'
+::HISTPS 'D|HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\DriverSearching|SearchOrderConfig|0|1'
+::HISTPS 'P|HKLM\SOFTWARE\Microsoft\Windows\Windows Error Reporting|Disabled|1|absent'
 ::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e972-e325-11ce-bfc1-08002be10318}\*|*ModernStandbyWoLMagicPacket|0|ndi'
 ::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e972-e325-11ce-bfc1-08002be10318}\*|*PMWiFiRekeyOffload|0|ndi'
 ::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e972-e325-11ce-bfc1-08002be10318}\*|EnableDownShift|0|ndi'
@@ -5775,7 +5810,7 @@ exit /b 0
 ::HISTPS 'D|NV\Base Profile|983227|1|absent'
 ::HISTPS 'D|NV\Base Profile|983295|AAAAQAAAAAA=|absent'
 ::HISTPS )
-::HISTPS $annulables=$rows+@('R|HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerSettings\501a4d13-42af-4429-9fd1-a8218c268e20 ee12f906-d277-404b-b6da-e5fa1a558fe8|Attributes|2,0|absent','R|HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerSettings\de830923-a562-41af-a086-e3a2c6bad2da\ee12f906-d277-404b-b6da-e5fa1a576df5|Attributes|0|absent','R|HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerSettings\SUB_ENERGYSAVER\ee12f906-d277-404b-b6da-e5fa1a576df5|Attributes|0|absent','P|HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore|RPSessionInterval|1|0','D|HKCU\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy|04|1|absent','D|HKCU\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy|08|1|absent')
+::HISTPS $annulables=$rows+@('P|HKLM\SOFTWARE\Policies\Microsoft\Edge|ShowRecommendationsEnabled|0|absent','P|HKLM\SOFTWARE\Policies\Microsoft\Edge|SpotlightExperiencesAndRecommendationsEnabled|0|absent','P|HKLM\SOFTWARE\Policies\Microsoft\Edge|ShowAcrobatSubscriptionButton|0|absent','R|HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerSettings\501a4d13-42af-4429-9fd1-a8218c268e20 ee12f906-d277-404b-b6da-e5fa1a558fe8|Attributes|2,0|absent','R|HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerSettings\de830923-a562-41af-a086-e3a2c6bad2da\ee12f906-d277-404b-b6da-e5fa1a576df5|Attributes|0|absent','R|HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerSettings\SUB_ENERGYSAVER\ee12f906-d277-404b-b6da-e5fa1a576df5|Attributes|0|absent','P|HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore|RPSessionInterval|1|0','D|HKCU\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy|04|1|absent','D|HKCU\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy|08|1|absent')
 ::HISTPS $mode=if($amorce){$amorce}elseif($env:WINOPT_HISTORY_MODE){$env:WINOPT_HISTORY_MODE}else{'audit'}
 ::HISTPS $backup='SOFTWARE\WindowsOptimizer\Recuperation\'+[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 ::HISTPS $labels=@{R='Technique';S='Protection';P='Pr{ea}f{ea}rence';D='Origine incertaine'}
@@ -6176,8 +6211,7 @@ exit /b 0
 ::HISTPS     if($name -eq 'UserPreferencesMask'){return $env:DESACTIVER_ANIMATIONS -eq '1' -or (Get-State 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\VisualEffects' 'VisualFXSetting') -eq '2' -or (Get-State 'HKCU\Control Panel\Desktop\WindowMetrics' 'MinAnimate') -eq '0'}
 ::HISTPS     if($name -in 'ConsentPromptBehaviorAdmin','PromptOnSecureDesktop'){return (Get-State 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' 'EnableLUA') -eq '0'}
 ::HISTPS     if($name -like 'ScanAvg*'){return (Get-State 'HKLM\SOFTWARE\WindowsOptimizer\DefenderPerf' 'Captured') -eq '1'}
-::HISTPS     if($name -in 'ShowRecommendationsEnabled','SpotlightExperiencesAndRecommendationsEnabled','ShowAcrobatSubscriptionButton'){return [bool](Get-ChildItem -Path (Join-Path $env:WINOPT_BACKUP_DIR 'recommended-*.json') -ErrorAction SilentlyContinue | Select-String -SimpleMatch $name -Quiet)}
-::HISTPS     if($name -in 'DoNotUpdateToEdgeWithChromium','PreventFirstRunPage'){return -not [IO.File]::Exists((Join-Path ${env:ProgramFiles(x86)} 'Microsoft\Edge\Application\msedge.exe'))}
+::HISTPS     if($name -in 'DoNotUpdateToEdgeWithChromium','PreventFirstRunPage','MicrosoftEdgeUpdateTaskMachineCore','MicrosoftEdgeUpdateTaskMachineUA'){return -not ([IO.File]::Exists((Join-Path ${env:ProgramFiles(x86)} 'Microsoft\Edge\Application\msedge.exe')) -or [IO.File]::Exists((Join-Path $env:ProgramFiles 'Microsoft\Edge\Application\msedge.exe')))}
 ::HISTPS     if($name -eq 'HiberbootEnabled'){return (Get-State 'HKLM\SYSTEM\CurrentControlSet\Control\Power' 'HibernateEnabled') -eq '0'}
 ::HISTPS     return $false
 ::HISTPS }
@@ -6242,6 +6276,7 @@ exit /b 0
 ::HISTPS     'hypervisorlaunchtype'=@('Hyperviseur Windows (VBS/WSL/VM) coup{ea} au d{ea}marrage','Conserv{ea} : g{ea}r{ea} dans Remettre ou changer un r{ea}glage, [K]')
 ::HISTPS     'IcmpRedirects'=@('Redirections r{ea}seau ICMP coup{ea}es (durcissement r{ea}seau)','Conserv{ea} : r{ea}glage r{ea}seau courant')
 ::HISTPS     'SourceRoutingBehavior'=@('Routage source IP coup{ea} (durcissement r{ea}seau)','Conserv{ea} : r{ea}glage r{ea}seau courant')
+::HISTPS     'SearchOrderConfig'=@('T{ea}l{ea}chargement auto de pilotes Windows Update coup{ea} (DDU ou choix Windows)','[Entr{ea}e] Conserver si voulu (DDU), ou [O] pour r{ea}activer')
 ::HISTPS }
 ::HISTPS function Show-Item($r,$explain){
 ::HISTPS     $effet=if($r.Classe -eq 'D' -and !$r.Choix){'conserver'}elseif($r.Cible -eq 'absent'){'supprimer'}else{'remettre {ag} '+$r.Cible}
@@ -6328,7 +6363,7 @@ exit /b 0
 ::HISTPS             Save-Batch
 ::HISTPS         }
 ::HISTPS         if(!($items | Where-Object Etat -in 'applique','enCours')){
-::HISTPS             if($restore -or ($items | Where-Object {$_.Classe -eq 'P' -and $_.Essai})){$key.SetValue($lot+'.termine',$key.GetValue($lot))}
+::HISTPS             if($restore -or ($items | Where-Object {$_.Classe -eq 'P' -and $_.Essai})){$key.SetValue($lot+'.termine',$key.GetValue($lot));@($key.GetValueNames() | Where-Object {$_ -like '*.termine'} | Sort-Object -Descending | Select-Object -Skip 5) | ForEach-Object {$key.DeleteValue($_,$false)}}
 ::HISTPS             $key.DeleteValue($lot)
 ::HISTPS         }elseif($restore){
 ::HISTPS             Write-Host 'Sauvegarde conserv{ea}e pour r{ea}essai.'
@@ -6422,9 +6457,10 @@ exit /b 0
 ::HISTPS     foreach($p in (Get-Paths ('HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\*'))){
 ::HISTPS         foreach($n in 'EnableUlps','EnableUlps_NA','DisableDynamicPstate'){& $add $p $n}
 ::HISTPS     }
+::HISTPS     $physIds=@(Get-Cards | ForEach-Object {[string]$_.InterfaceGuid})
 ::HISTPS     foreach($p in (Get-Paths ('HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e972-e325-11ce-bfc1-08002be10318}\*'))){
 ::HISTPS         $k=(Get-Hive $p).OpenSubKey((Get-Sub $p),$false)
-::HISTPS         if($k){try{$names=@($k.GetValueNames() | Where-Object {$_ -like '[*]*' -and $k.GetValueKind($_) -eq 'String'})}finally{$k.Dispose()};foreach($n in $names){& $add $p $n}}
+::HISTPS         if($k){try{$cid=[string]$k.GetValue('NetCfgInstanceId');$names=if(!$physIds.Count -or $physIds -contains $cid){@($k.GetValueNames() | Where-Object {$_ -like '[*]*' -and $k.GetValueKind($_) -eq 'String'})}else{@()}}finally{$k.Dispose()};foreach($n in $names){& $add $p $n}}
 ::HISTPS     }
 ::HISTPS     'NET\tcp|CongestionProvider'
 ::HISTPS     'PLAN|Plan d alimentation'
@@ -6437,8 +6473,9 @@ exit /b 0
 ::HISTPS function Get-ZoneHash{
 ::HISTPS     $a=[Array]::IndexOf($lignes,':OPTIMISATIONS_SYSTEME');$b=[Array]::IndexOf($lignes,':APPLIQUER_PROFIL_SECURITE')
 ::HISTPS     if($a -lt 0 -or $b -le $a){throw 'Script incomplet'}
+::HISTPS     $eff=@($lignes[$a..$b] | ForEach-Object {$_.Trim()} | Where-Object {$_ -and $_ -notmatch '^(?i)(@?rem\b|::|echo\b|echo\.)'})
 ::HISTPS     $sha=[Security.Cryptography.SHA256]::Create()
-::HISTPS     try{return [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::ASCII.GetBytes(($lignes[$a..$b] -join "`n")))).Replace('-','')}finally{$sha.Dispose()}
+::HISTPS     try{return [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::ASCII.GetBytes(($eff -join "`n")))).Replace('-','')}finally{$sha.Dispose()}
 ::HISTPS }
 ::HISTPS function Save-Profile($nouveau){
 ::HISTPS     $lm=[Microsoft.Win32.Registry]::LocalMachine
@@ -6711,7 +6748,8 @@ exit /b 0
 ::SAFEPS 'privacy|HKCU|Software\Microsoft\Windows\CurrentVersion\SearchSettings|IsDynamicSearchBoxEnabled|0'
 ::SAFEPS 'privacy|HKLM|SOFTWARE\Policies\Microsoft\Edge|DiagnosticData|0'
 ::SAFEPS 'privacy|HKLM|SOFTWARE\Policies\Microsoft\Edge|PersonalizationReportingEnabled|0'
-::SAFEPS 'privacy|HKCU|Software\Policies\Google\Chrome|MetricsReportingEnabled|0'
+::SAFEPS 'privacy|HKCU|Software\Policies\Google\Chrome\Recommended|MetricsReportingEnabled|0'
+::SAFEPS 'legacyPrivacy|HKCU|Software\Policies\Google\Chrome|MetricsReportingEnabled|0'
 ::SAFEPS 'privacy|HKLM|SOFTWARE\Policies\Microsoft\Windows\Explorer|HideRecommendedPersonalizedSites|1'
 ::SAFEPS 'privacy|HKLM|SOFTWARE\Policies\Microsoft\Edge|ShowRecommendationsEnabled|0'
 ::SAFEPS 'legacyEdge|HKLM|SOFTWARE\Policies\Microsoft\Edge|EdgeShoppingAssistantEnabled|0'
@@ -6720,6 +6758,7 @@ exit /b 0
 ::SAFEPS 'privacy|HKLM|SOFTWARE\Policies\Microsoft\Edge|DefaultBrowserSettingsCampaignEnabled|0'
 ::SAFEPS 'legacyEdge|HKLM|SOFTWARE\Policies\Microsoft\Edge|NewTabPageContentEnabled|0'
 ::SAFEPS 'privacy|HKLM|SOFTWARE\Policies\Microsoft\Edge|ShowAcrobatSubscriptionButton|0'
+::SAFEPS 'privacy|HKLM|SOFTWARE\Policies\Microsoft\Edge|MicrosoftEdgeInsiderPromotionEnabled|0'
 ::SAFEPS 'background|HKCU|Software\Policies\Microsoft\Edge\Recommended|StartupBoostEnabled|0'
 ::SAFEPS 'background|HKCU|Software\Policies\Microsoft\Edge\Recommended|BackgroundModeEnabled|0'
 ::SAFEPS 'background|HKCU|Software\Policies\Microsoft\Edge\Recommended|NetworkPredictionOptions|2'
@@ -6736,7 +6775,7 @@ exit /b 0
 ::SAFEPS $defs=@{}
 ::SAFEPS foreach($line in $rows){$x=$line.Split('|');$id=$x[1]+'\'+$x[2]+'\'+$x[3];$defs[$id]=@{Group=$x[0];Hive=$x[1];Path=$x[2];Name=$x[3];Target=$x[4]}}
 ::SAFEPS $action=$env:WINOPT_SAFE_ACTION
-::SAFEPS if($action-notin @('apply','restore','edge')){throw 'Action invalide'}
+::SAFEPS if($action-notin @('apply','capture','restore','edge')){throw 'Action invalide'}
 ::SAFEPS $sid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 ::SAFEPS $machine=(Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Cryptography' -Name MachineGuid).MachineGuid
 ::SAFEPS $dir=$env:WINOPT_BACKUP_DIR
@@ -6761,7 +6800,7 @@ exit /b 0
 ::SAFEPS             $seen[$r.Id]=$true
 ::SAFEPS             $records+=$r
 ::SAFEPS         }
-::SAFEPS     } elseif($action-ne'apply'){throw 'Aucune sauvegarde du parcours recommande pour cet utilisateur'}
+::SAFEPS     } elseif($action-notin @('apply','capture')){throw 'Aucune sauvegarde du parcours recommande pour cet utilisateur'}
 ::SAFEPS     $bases=@{HKLM=[Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine','Registry64');HKCU=[Microsoft.Win32.RegistryKey]::OpenBaseKey('CurrentUser','Registry64')}
 ::SAFEPS     function Read-Value($d){
 ::SAFEPS         $k=$bases[$d.Hive].OpenSubKey($d.Path,$false)
@@ -6771,7 +6810,7 @@ exit /b 0
 ::SAFEPS             return @{Present=$true;Value=[int]$k.GetValue($d.Name)}
 ::SAFEPS         } finally {if($k){$k.Dispose()}}
 ::SAFEPS     }
-::SAFEPS     if($action-eq'apply'){
+::SAFEPS     if($action-in @('apply','capture')){
 ::SAFEPS         $groups=@(([string]$env:WINOPT_SAFE_GROUPS).Trim().Split(' ',[StringSplitOptions]::RemoveEmptyEntries))
 ::SAFEPS         $build=[int](Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').CurrentBuildNumber
 ::SAFEPS         if($build-lt 22000){$groups=@($groups|ForEach-Object{if($_-eq'widgets'){'feeds'}else{$_}})}
@@ -6786,6 +6825,7 @@ exit /b 0
 ::SAFEPS         [IO.File]::WriteAllText($tmp,($b|ConvertTo-Json -Depth 5),[Text.UTF8Encoding]::new($false))
 ::SAFEPS         if(Test-Path -LiteralPath $file){[IO.File]::Replace($tmp,$file,[NullString]::Value)}else{[IO.File]::Move($tmp,$file)}
 ::SAFEPS         $tmp=$null
+::SAFEPS         if($action-eq'capture'){exit 0}
 ::SAFEPS         $edition=(Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').EditionID
 ::SAFEPS         $minimum=1
 ::SAFEPS         if($edition-match'Enterprise|Education'){$minimum=0}
@@ -6819,7 +6859,7 @@ exit /b 0
 ::SAFEPS } finally {
 ::SAFEPS     if($bases){foreach($k in $bases.Values){$k.Dispose()}}
 ::SAFEPS     if($tmp-and(Test-Path -LiteralPath $tmp)){Remove-Item -LiteralPath $tmp -Force -EA SilentlyContinue}
-::SAFEPS     if($lock){$lock.Dispose()}
+::SAFEPS     if($lock){$lock.Dispose();Remove-Item -LiteralPath ($file+'.lock') -Force -EA SilentlyContinue}
 ::SAFEPS }
 
 ::TRIMPS $folder = Join-Path $env:ProgramData 'WindowsOptimizer'
@@ -7639,7 +7679,28 @@ exit /b 0
 ::NICPS             $cpu = @(Get-CimInstance Win32_Processor -Property NumberOfCores,NumberOfLogicalProcessors -ErrorAction Stop)
 ::NICPS             $cores = ($cpu | Measure-Object NumberOfCores -Sum).Sum
 ::NICPS             $logical = ($cpu | Measure-Object NumberOfLogicalProcessors -Sum).Sum
-::NICPS             $rssBase = if ($logical -gt $cores -and $logical -ge 4) { 2 } elseif ($logical -ge 2) { 1 }
+::NICPS             $pinned = @()
+::NICPS             foreach ($pKey in @(Get-ChildItem -Path 'HKLM:\SYSTEM\CurrentControlSet\Enum\PCI\*\*' -ErrorAction SilentlyContinue)) {
+::NICPS                 try {
+::NICPS                     if ([string]$pKey.GetValue('ClassGUID') -ne '{36fc9e60-c465-11cf-8056-444553540000}') { continue }
+::NICPS                     $ap = $pKey.OpenSubKey('Device Parameters\Interrupt Management\Affinity Policy', $false)
+::NICPS                     if (-not $ap) { continue }
+::NICPS                     try {
+::NICPS                         if ($ap.GetValue('DevicePolicy') -ne 4) { continue }
+::NICPS                         $raw = $ap.GetValue('AssignmentSetOverride')
+::NICPS                         [uint64]$mask = 0
+::NICPS                         if ($raw -is [byte[]]) { for ($i = 0; $i -lt [math]::Min($raw.Length, 8); $i++) { $mask = $mask -bor ([uint64]$raw[$i] -shl (8 * $i)) } }
+::NICPS                         elseif ($null -ne $raw) { $mask = [uint64]$raw }
+::NICPS                         for ($b = 0; $b -lt [math]::Min($logical, 64); $b++) { if ($mask -band ([uint64]1 -shl $b)) { $pinned += $b } }
+::NICPS                     } finally { $ap.Dispose() }
+::NICPS                 } catch {}
+::NICPS             }
+::NICPS             $step = if ($logical -gt $cores -and $logical -ge 4) { 2 } elseif ($logical -ge 2) { 1 } else { 0 }
+::NICPS             $rssBase = $null
+::NICPS             if ($step -gt 0) {
+::NICPS                 for ($c = $step; $c -lt $logical; $c += $step) { if ($pinned -notcontains $c) { $rssBase = $c; break } }
+::NICPS                 if ($null -eq $rssBase) { $rssBase = $step }
+::NICPS             }
 ::NICPS             $supported = @(Get-NetAdapterRss -Name '*' -ErrorAction Stop)
 ::NICPS             $dirty = $null -eq $state
 ::NICPS             foreach ($adapter in $adapters) {
@@ -8154,6 +8215,8 @@ exit /b 0
 ::PSHOST     if ([string]$savedProfile.Choix -cmatch '^[ABC][AB][AB][ABC][ABN]?$') {
 ::PSHOST         $choice = [string]$savedProfile.Choix
 ::PSHOST         $noCopilot = (Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsCopilot' -EA SilentlyContinue).TurnOffWindowsCopilot
+::PSHOST         $noWidgets = (Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Dsh' -EA SilentlyContinue).AllowNewsAndInterests
+::PSHOST         if ($choice[0] -eq 'A' -and $noWidgets -ne 0) { $choice = 'B' + $choice.Substring(1) }
 ::PSHOST         if ($choice[0] -ne 'C' -and $noCopilot -ne 1) { $choice = 'C' + $choice.Substring(1) }
 ::PSHOST         $motion = (Get-ItemProperty 'HKCU:\Control Panel\Desktop\WindowMetrics' -EA SilentlyContinue).MinAnimate
 ::PSHOST         $secu = [string]$choice[3]
@@ -8441,8 +8504,8 @@ exit /b 0
 ::PSHOST             if ($a) {
 ::PSHOST                 $data = $a[1]; if ($a[0] -eq 'MultiString') { $data = [string[]]@($data) } elseif ($a[0] -in 'Binary','None') { $data = [byte[]]@($data) }
 ::PSHOST                 $key = $hkcu.CreateSubKey($path); $key.SetValue($n, $data, [Microsoft.Win32.RegistryValueKind]$a[0])
-::PSHOST             } else { $key = $hkcu.OpenSubKey($path, $true); $key.DeleteValue($n, $false) }
-::PSHOST             $key.Dispose()
+::PSHOST             } else { $key = $hkcu.OpenSubKey($path, $true); if ($key) { $key.DeleteValue($n, $false) } }
+::PSHOST             if ($key) { $key.Dispose() }
 ::PSHOST         } catch {}
 ::PSHOST     }
 ::PSHOST }
@@ -8464,7 +8527,7 @@ exit /b 0
 ::PSHOST             if ($new -le $last) { return 1 }
 ::PSHOST             try {
 ::PSHOST                 [void][IO.Directory]::CreateDirectory($env:WINOPT_BACKUP_DIR)
-::PSHOST                 Remove-Item -Path (Join-Path $env:WINOPT_BACKUP_DIR 'Retour-*.xml') -ErrorAction SilentlyContinue
+::PSHOST                 $validSeq = @(Get-ComputerRestorePoint -EA SilentlyContinue | ForEach-Object { [int]$_.SequenceNumber }); Get-ChildItem -LiteralPath $env:WINOPT_BACKUP_DIR -Filter 'Retour-*.xml' -EA SilentlyContinue | Where-Object { $_.BaseName -match '^Retour-(\d+)$' -and $validSeq -notcontains [int]$Matches[1] } | Remove-Item -Force -EA SilentlyContinue
 ::PSHOST                 if ($avant) { Export-Clixml -InputObject $avant -LiteralPath (Join-Path $env:WINOPT_BACKUP_DIR "Retour-$new.xml") -Depth 4 }
 ::PSHOST             } catch {}
 ::PSHOST         } finally { if ($null -ne $old) { Set-ItemProperty -LiteralPath $key -Name $name -Value $old } else { Remove-ItemProperty -LiteralPath $key -Name $name } }
@@ -8603,9 +8666,85 @@ exit /b 0
 ::PSHOST     return $rc
 ::PSHOST }
 ::PSHOST 
+::PSHOST $sbCleanAio = {
+::PSHOST     param($workDir, $selfSrc)
+::PSHOST     $ErrorActionPreference = 'SilentlyContinue'
+::PSHOST     try {
+::PSHOST         $boot = (Get-CimInstance Win32_OperatingSystem -Property LastBootUpTime -ErrorAction Stop).LastBootUpTime
+::PSHOST     } catch { $boot = (Get-Date).AddDays(-1) }
+::PSHOST     $now = Get-Date
+::PSHOST     $limit = $now.AddDays(-1); if ($boot -lt $limit) { $limit = $boot }
+::PSHOST     $week = $now.AddDays(-7)
+::PSHOST     $month = $now.AddDays(-30)
+::PSHOST     $st = @{ Freed = [long]0 }
+::PSHOST     $keep = @($selfSrc, $workDir) | Where-Object { $_ } | ForEach-Object { [IO.Path]::GetFullPath($_) }
+::PSHOST     $sweep = {
+::PSHOST         param($folder, $before, $mask, $rmEmpty)
+::PSHOST         if (-not $folder -or -not [IO.Directory]::Exists($folder)) { return }
+::PSHOST         try { $items = (New-Object IO.DirectoryInfo $folder).GetFileSystemInfos() } catch { return }
+::PSHOST         foreach ($item in $items) {
+::PSHOST             $p = $item.FullName
+::PSHOST             if ($item.Name -like 'winopt_ps_*' -or $item.Name -like 'WinOpt_Runtimes_*' -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { continue }
+::PSHOST             $protected = $false
+::PSHOST             foreach ($k in $keep) { if ($k -eq $p -or $k.StartsWith($p + '\', [StringComparison]::OrdinalIgnoreCase)) { $protected = $true; break } }
+::PSHOST             if ($protected) { continue }
+::PSHOST             if ($item -is [IO.DirectoryInfo]) {
+::PSHOST                 & $sweep $p $before $mask $rmEmpty
+::PSHOST                 if ($rmEmpty) { try { if ($item.CreationTime -lt $before -and -not $item.GetFileSystemInfos().Count) { $item.Delete() } } catch {} }
+::PSHOST             } elseif ($item.CreationTime -lt $before -and $item.LastWriteTime -lt $before) {
+::PSHOST                 if ($mask -and ($item.Name -notlike $mask)) { continue }
+::PSHOST                 $sz = $item.Length
+::PSHOST                 try { $item.Delete(); $st.Freed += $sz } catch {}
+::PSHOST             }
+::PSHOST         }
+::PSHOST     }
+::PSHOST     $win = $env:SystemRoot; $la = $env:LOCALAPPDATA; $pd = $env:ProgramData
+::PSHOST     foreach ($d in @($env:TEMP, ($win + '\Temp') | Select-Object -Unique)) { & $sweep $d $limit $null $true }
+::PSHOST     & $sweep ($win + '\Servicing\LC') $limit '*.tmp' $false
+::PSHOST     foreach ($d in ($win + '\Minidump'), ($win + '\LiveKernelReports'), ($win + '\System32\Sysdata'), ($la + '\CrashDumps')) { & $sweep $d $month $null $false }
+::PSHOST     try { foreach ($f in (New-Object IO.DirectoryInfo $win).GetFiles('*.dmp')) { if ($f.CreationTime -lt $month -and $f.LastWriteTime -lt $month) { $sz = $f.Length; try { $f.Delete(); $st.Freed += $sz } catch {} } } } catch {}
+::PSHOST     foreach ($r in ($pd + '\Microsoft\Windows\WER'), ($la + '\Microsoft\Windows\WER')) {
+::PSHOST         foreach ($sub in 'ReportArchive','ReportQueue') { & $sweep (Join-Path $r $sub) $month $null $true }
+::PSHOST         & $sweep (Join-Path $r 'Temp') $limit $null $true
+::PSHOST     }
+::PSHOST     foreach ($d in ($win + '\Logs\CBS'), ($win + '\Logs\DISM')) { & $sweep $d $limit '*.cab' $false; & $sweep $d $limit '*.log' $false }
+::PSHOST     foreach ($d in ($win + '\Logs'), ($win + '\System32\LogFiles'), ($win + '\Panther')) { & $sweep $d $limit '*.log' $false }
+::PSHOST     & $sweep ($win + '\System32\winevt\Logs') $limit 'Archive-*.evtx' $false
+::PSHOST     & $sweep ($win + '\System32\config\systemprofile\AppData\Local') $limit '*.tmp' $false
+::PSHOST     & $sweep ($win + '\System32\config\systemprofile\AppData\Local\Microsoft\Windows\INetCache') $limit $null $true
+::PSHOST     & $sweep ($win + '\System32\config\systemprofile\AppData\LocalLow') $limit '*.tmp' $false
+::PSHOST     foreach ($d in @(Get-ChildItem -LiteralPath (Join-Path $la 'Packages') -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -notmatch 'Edge|WebView|Microsoft\.Windows' })) {
+::PSHOST         foreach ($sub in 'AC\INetCache','AC\Temp','LocalState\Cache') { & $sweep (Join-Path $d.FullName $sub) $limit $null $true }
+::PSHOST     }
+::PSHOST     foreach ($pat in 'MicrosoftWindows.Client.CBS_*','MicrosoftWindows.Client.WebExperience_*','Microsoft.Windows.Copilot_*') {
+::PSHOST         foreach ($d in @(Get-ChildItem -Path (Join-Path $la ('Packages\' + $pat)) -Directory -ErrorAction SilentlyContinue)) {
+::PSHOST             foreach ($sub in 'AC\INetCache','LocalCache') { & $sweep (Join-Path $d.FullName $sub) $limit $null $true }
+::PSHOST         }
+::PSHOST     }
+::PSHOST     foreach ($d in @(Get-ChildItem -Path (Join-Path $la 'Packages\Microsoft.Windows.AI.Explorer_*') -Directory -ErrorAction SilentlyContinue)) { & $sweep (Join-Path $d.FullName 'AC\Temp') $limit $null $true }
+::PSHOST     & $sweep ($la + '\Microsoft\Windows\Notifications') $limit '*.log' $false
+::PSHOST     & $sweep ($la + '\Microsoft\OneDrive\logs') $limit $null $true
+::PSHOST     & $sweep ($la + '\Microsoft\OneDrive\setup\logs') $limit $null $true
+::PSHOST     & $sweep ($la + '\Microsoft\OneDrive') $limit '*.tmp' $false
+::PSHOST     & $sweep ($pd + '\Microsoft\Windows Defender\Support') $limit '*.log' $false
+::PSHOST     & $sweep ($pd + '\Microsoft\Windows Defender\Support') $limit '*.cab' $false
+::PSHOST     & $sweep ($pd + '\Microsoft\Windows Defender\Support') $limit '*.tmp' $false
+::PSHOST     & $sweep ($pd + '\Microsoft\Windows Defender\Scans') $limit '*.tmp' $false
+::PSHOST     & $sweep ($la + '\Microsoft\TerminalServerClient\Cache') $limit $null $false
+::PSHOST     & $sweep ($la + '\Microsoft\Office') $limit '*.tmp' $false
+::PSHOST     if (-not (Test-Path -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired')) {
+::PSHOST         & $sweep ($win + '\SoftwareDistribution\Download') $week $null $true
+::PSHOST     }
+::PSHOST     try { $st.Freed += [long](Get-DeliveryOptimizationPerfSnap -ErrorAction Stop).CacheSizeBytes; Delete-DeliveryOptimizationCache -Force -ErrorAction Stop } catch {}
+::PSHOST     $mb = [int]($st.Freed / 1MB)
+::PSHOST     $txt = if ($mb -ge 1024) { ('{0:N1} Go' -f ($st.Freed / 1GB)) } elseif ($mb -gt 1) { [string]$mb + ' Mo' } else { '' }
+::PSHOST     $winOld = if ([IO.Directory]::Exists($env:SystemDrive + '\Windows.old')) { '1' } else { '0' }
+::PSHOST     [IO.File]::WriteAllText((Join-Path $workDir 'clean.txt'), ([string]$mb + '|' + $txt + '|' + $winOld), [Text.Encoding]::ASCII)
+::PSHOST     return 0
+::PSHOST }
 ::PSHOST $sbCleanMgr = {
 ::PSHOST     $root = 'SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\VolumeCaches'
-::PSHOST     $names = 'Active Setup Temp Folders','BranchCache','Content Indexer Cleaner','Delivery Optimization Files','Device Driver Packages','Diagnostic Data Viewer database files','Downloaded Program Files','GameNewsFiles','GameStatisticsFiles','GameUpdateFiles','Language Pack','Memory Dump Files','Offline Pages Files','Old ChkDsk Files','RetailDemo Offline Content','Service Pack Cleanup','Setup Log Files','System error memory dump files','Temporary Files','Temporary Setup Files','Temporary Sync Files','Thumbnail Cache','Update Cleanup','Upgrade Discarded Files','Windows Defender','Windows Error Reporting Archive Files','Windows Error Reporting Files','Windows Error Reporting Queue Files','Windows Error Reporting System Archive Files','Windows Error Reporting System Queue Files','Windows Error Reporting Temp Files','Windows Upgrade Log Files'
+::PSHOST     $names = 'Active Setup Temp Folders','BranchCache','Content Indexer Cleaner','Delivery Optimization Files','Device Driver Packages','Diagnostic Data Viewer database files','Downloaded Program Files','GameNewsFiles','GameStatisticsFiles','GameUpdateFiles','Language Pack','Offline Pages Files','Old ChkDsk Files','RetailDemo Offline Content','Service Pack Cleanup','Setup Log Files','Temporary Files','Temporary Setup Files','Temporary Sync Files','Thumbnail Cache','Upgrade Discarded Files','Windows Defender','Windows Upgrade Log Files'
 ::PSHOST     $hklm = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Default'); $flag = $null; $keys = @()
 ::PSHOST     try {
 ::PSHOST         $top = $hklm.OpenSubKey($root, $false)
@@ -8884,7 +9023,7 @@ exit /b 0
 ::PSHOST             $ErrorActionPreference = 'SilentlyContinue'
 ::PSHOST             $want = ($v['ARG1'] -eq '1')
 ::PSHOST             $filter = if ($want) { 'Enable=false' } else { 'Enable=true' }
-::PSHOST             $usb = (Get-PNPDevice -Class USB -ErrorAction SilentlyContinue).InstanceId
+::PSHOST             $usb = @((Get-PNPDevice -Class USB -ErrorAction SilentlyContinue).InstanceId) + @((Get-PNPDevice -Class HIDClass -ErrorAction SilentlyContinue | Where-Object { $_.InstanceId -like 'USB\*' }).InstanceId)
 ::PSHOST             Get-CimInstance -ClassName MSPower_DeviceEnable -Namespace root\wmi -Filter $filter -ErrorAction SilentlyContinue | Where-Object { $_.InstanceName -replace '_0$' -in $usb } | Set-CimInstance -Property @{Enable = $want} -ErrorAction SilentlyContinue
 ::PSHOST             return 0
 ::PSHOST         }
@@ -9376,6 +9515,7 @@ exit /b 0
 ::PSHOST             return 0
 ::PSHOST         }
 ::PSHOST         'DISQUE_WINDOWS' {
+::PSHOST             $ProgressPreference = 'SilentlyContinue'
 ::PSHOST             try {
 ::PSHOST                 $disk = @(Get-Partition -DriveLetter $env:SystemDrive[0] -ErrorAction Stop | Get-Disk -ErrorAction Stop)
 ::PSHOST                 if ($disk.Count -ne 1 -or !$disk[0].BusType) { return 1 }
@@ -9398,7 +9538,10 @@ exit /b 0
 ::PSHOST         'POINT_DATE' {
 ::PSHOST             $p = @(Get-ComputerRestorePoint -ErrorAction Stop | Where-Object { $_.Description -match '^(WindowsOptimizer|Optimizations)_' } | Sort-Object SequenceNumber)
 ::PSHOST             if (-not $p.Count) { return 1 }
-::PSHOST             [IO.File]::WriteAllText($outFile, [Management.ManagementDateTimeConverter]::ToDateTime($p[-1].CreationTime).ToString('dd/MM/yyyy HH:mm'), [Text.Encoding]::ASCII)
+::PSHOST             $seq = [uint32]$p[-1].SequenceNumber
+::PSHOST             $dt = [Management.ManagementDateTimeConverter]::ToDateTime($p[-1].CreationTime).ToString('dd/MM/yyyy HH:mm')
+::PSHOST             $has = if ($env:WINOPT_BACKUP_DIR -and [IO.File]::Exists((Join-Path $env:WINOPT_BACKUP_DIR "Retour-$seq.xml"))) { '1' } else { '0' }
+::PSHOST             [IO.File]::WriteAllText($outFile, "$dt|$has", [Text.Encoding]::ASCII)
 ::PSHOST             return 0
 ::PSHOST         }
 ::PSHOST         'POINT_RESTAURER' {
@@ -9429,38 +9572,55 @@ exit /b 0
 ::PSHOST         }
 ::PSHOST         'RETIRER_APPLIS' {
 ::PSHOST             $ProgressPreference = 'SilentlyContinue'; $bad = 0; $lines = @()
-::PSHOST             foreach ($n in @(if ($v['ARG1'] -eq 'A') { $extras.Keys } else { 'Microsoft.Copilot' })) {
+::PSHOST             $targets = if ($v['ARG1'] -eq 'A') { @($extras.Keys) + 'Microsoft.Windows.Ai.Copilot.Provider' } else { @('Microsoft.Copilot', 'Microsoft.Windows.Ai.Copilot.Provider') }
+::PSHOST             foreach ($n in $targets) {
+::PSHOST                 $label = if ($extras.Contains($n)) { $extras[$n] } else { 'Copilot' }
 ::PSHOST                 try {
 ::PSHOST                     $mask = if ($n.EndsWith('.')) { $n + '*' } else { $n }
-::PSHOST                     foreach ($p in @(Get-AppxPackage -Name $mask -ErrorAction Stop)) { Remove-AppxPackage -Package $p.PackageFullName -ErrorAction Stop; $lines += '[FAIT] ' + $extras[$n] + ' desinstalle.' }
-::PSHOST                 } catch { $bad = 1; $lines += '[AVERTISSEMENT] ' + $extras[$n] + ' : ' + $_.Exception.Message }
+::PSHOST                     foreach ($p in @(Get-AppxPackage -Name $mask -ErrorAction Stop)) { Remove-AppxPackage -Package $p.PackageFullName -ErrorAction Stop; $lines += '[FAIT] ' + $label + ' desinstalle.' }
+::PSHOST                 } catch { $bad = 1; $lines += '[AVERTISSEMENT] ' + $label + ' : ' + $_.Exception.Message }
 ::PSHOST             }
 ::PSHOST             if ($lines.Count) { [IO.File]::WriteAllLines($outFile, [string[]]$lines, [Console]::OutputEncoding) }
 ::PSHOST             return $bad
 ::PSHOST         }
-::PSHOST         'CLEAN_LIGHT' {
-::PSHOST             $boot = (Get-CimInstance Win32_OperatingSystem -Property LastBootUpTime -ErrorAction Stop).LastBootUpTime
-::PSHOST             $limit = (Get-Date).AddDays(-1); if ($boot -lt $limit) { $limit = $boot }
-::PSHOST             $month = (Get-Date).AddDays(-30); $script:freed = [long]0
-::PSHOST             $keep = @($env:WINOPT_SELF_BACKUP_SOURCE, $dir) | Where-Object { $_ } | ForEach-Object { [IO.Path]::GetFullPath($_) }
-::PSHOST             $sweep = {
-::PSHOST                 param($folder, $before)
+::PSHOST         'CLEAN_AIO' { return (& $sbCleanAio $dir $env:WINOPT_SELF_BACKUP_SOURCE) }
+::PSHOST         'CLEAN_DUMPS' {
+::PSHOST             $ErrorActionPreference = 'SilentlyContinue'
+::PSHOST             $month = (Get-Date).AddDays(-30)
+::PSHOST             $sweepD = {
+::PSHOST                 param($folder, $mask)
+::PSHOST                 if (-not [IO.Directory]::Exists($folder)) { return }
 ::PSHOST                 try { $items = (New-Object IO.DirectoryInfo $folder).GetFileSystemInfos() } catch { return }
-::PSHOST                 foreach ($item in $items) {
-::PSHOST                     if ($item.Name -like 'winopt_ps_*' -or $keep -contains $item.FullName -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { continue }
-::PSHOST                     if ($item -is [IO.DirectoryInfo]) {
-::PSHOST                         & $sweep $item.FullName $before
-::PSHOST                         try { if ($item.CreationTime -lt $before -and -not $item.GetFileSystemInfos().Count) { $item.Delete() } } catch {}
-::PSHOST                     } elseif ($item.CreationTime -lt $before -and $item.LastWriteTime -lt $before) {
-::PSHOST                         $size = $item.Length
-::PSHOST                         try { $item.Delete(); $script:freed += $size } catch {}
-::PSHOST                     }
+::PSHOST                 foreach ($it in $items) {
+::PSHOST                     if ($it.Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
+::PSHOST                     if ($it -is [IO.DirectoryInfo]) { & $sweepD $it.FullName $mask }
+::PSHOST                     elseif ($it.CreationTime -lt $month -and $it.LastWriteTime -lt $month -and (-not $mask -or $it.Name -like $mask)) { try { $it.Delete() } catch {} }
 ::PSHOST                 }
 ::PSHOST             }
-::PSHOST             foreach ($d in @($env:TEMP, ($env:SystemRoot + '\Temp') | Select-Object -Unique)) { & $sweep $d $limit }
-::PSHOST             foreach ($d in ($env:SystemRoot + '\Minidump'), ($env:SystemRoot + '\LiveKernelReports'), ($env:LOCALAPPDATA + '\CrashDumps'), ($env:ProgramData + '\Microsoft\Windows\WER\ReportArchive'), ($env:LOCALAPPDATA + '\Microsoft\Windows\WER\ReportArchive')) { & $sweep $d $month }
-::PSHOST             try { $script:freed += [long](Get-DeliveryOptimizationPerfSnap -ErrorAction Stop).CacheSizeBytes; Delete-DeliveryOptimizationCache -Force -ErrorAction Stop } catch {}
-::PSHOST             [IO.File]::WriteAllText($outFile, [string][int]($script:freed / 1MB), [Text.Encoding]::ASCII)
+::PSHOST             foreach ($d in ($env:SystemRoot + '\Minidump'), ($env:SystemRoot + '\LiveKernelReports'), ($env:SystemRoot + '\System32\Sysdata')) { & $sweepD $d '*.dmp' }
+::PSHOST             & $sweepD ($env:LOCALAPPDATA + '\CrashDumps') $null
+::PSHOST             try { foreach ($f in (New-Object IO.DirectoryInfo $env:SystemRoot).GetFiles('*.dmp')) { if ($f.CreationTime -lt $month -and $f.LastWriteTime -lt $month) { try { $f.Delete() } catch {} } } } catch {}
+::PSHOST             return 0
+::PSHOST         }
+::PSHOST         'CLEAN_WER' {
+::PSHOST             $ErrorActionPreference = 'SilentlyContinue'
+::PSHOST             $month = (Get-Date).AddDays(-30); $day = (Get-Date).AddDays(-1)
+::PSHOST             $sweepW = {
+::PSHOST                 param($folder, $before)
+::PSHOST                 if (-not [IO.Directory]::Exists($folder)) { return }
+::PSHOST                 try { $items = (New-Object IO.DirectoryInfo $folder).GetFileSystemInfos() } catch { return }
+::PSHOST                 foreach ($it in $items) {
+::PSHOST                     if ($it.Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
+::PSHOST                     if ($it -is [IO.DirectoryInfo]) {
+::PSHOST                         & $sweepW $it.FullName $before
+::PSHOST                         try { if ($it.CreationTime -lt $before -and -not $it.GetFileSystemInfos().Count) { $it.Delete() } } catch {}
+::PSHOST                     } elseif ($it.CreationTime -lt $before -and $it.LastWriteTime -lt $before) { try { $it.Delete() } catch {} }
+::PSHOST                 }
+::PSHOST             }
+::PSHOST             foreach ($r in ($env:ProgramData + '\Microsoft\Windows\WER'), ($env:LOCALAPPDATA + '\Microsoft\Windows\WER')) {
+::PSHOST                 foreach ($sub in 'ReportArchive','ReportQueue') { & $sweepW (Join-Path $r $sub) $month }
+::PSHOST                 & $sweepW (Join-Path $r 'Temp') $day
+::PSHOST             }
 ::PSHOST             return 0
 ::PSHOST         }
 ::PSHOST         'FREE_SPACE' {
@@ -9623,6 +9783,7 @@ exit /b 0
 ::PSHOST         }
 ::PSHOST         'NETSH_TCP' { [void]$ps.AddScript($sbTcp.ToString(), $true).AddArgument((Get-Payload 'TCPPS')).AddArgument($v['PROFIL_POWER']).AddArgument($v['PROFIL_USAGE']).AddArgument($v['IS_NORMAL_ECO_LAPTOP']).AddArgument($false) }
 ::PSHOST         'RECALL_OFF' { [void]$ps.AddScript($sbRecallOff.ToString()).AddArgument($shared) }
+::PSHOST         'CLEAN_AIO' { [void]$ps.AddScript($sbCleanAio.ToString()).AddArgument($dir).AddArgument($env:WINOPT_SELF_BACKUP_SOURCE) }
 ::PSHOST         'CLEAN_STOP' { [void]$ps.AddScript($sbCleanStop.ToString()).AddArgument((Join-Path $dir 'services.txt')) }
 ::PSHOST         'CLEAN_START' { [void]$ps.AddScript($sbCleanStart.ToString()).AddArgument((Join-Path $dir 'services.txt')) }
 ::PSHOST         'CLEAN_MANAGER' { [void]$ps.AddScript($sbCleanMgr.ToString()) }
