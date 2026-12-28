@@ -76,6 +76,8 @@ Il efface les fichiers temporaires de Windows et de votre compte qui datent d'av
 
 ### Vérifier ou annuler — [V]
 
+Les réglages dont l’origine est incertaine restent en place, même avec **Tout corriger**. Vous pouvez les examiner dans **[D] Détails**.
+
 Après une mise à jour de Windows, ouvrez cet écran pour voir ce qui a changé. L’analyse ne modifie aucun réglage. Si des valeurs sont illisibles, le script le signale.
 
 La ligne **Disque Windows** indique le type de disque qui contient Windows. Sur un SSD NVMe, elle distingue le pilote natif actif (`nvmedisk.sys`) du pilote standard (`disk.sys`) quand Windows permet de les identifier.

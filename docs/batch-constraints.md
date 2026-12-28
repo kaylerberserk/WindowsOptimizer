@@ -104,6 +104,8 @@
 
 ## History engine
 
+- A Windows 11 lab image already contained the machine-wide privacy value `TailoredExperiencesWithDiagnosticDataEnabled=0` and both `explorer.exe` connection limits (4 for HTTP 1.0, 2 for HTTP 1.1) before any optimization. These values alone cannot identify a previous installation. Keep them in D for explicit review only. The active per-user privacy setting is a separate address.
+
 - The `::HISTPS` catalogue must not match a clean Windows or a setting that the current script enables. Removed on 2026-12-22: `RPSessionInterval=1`, which `Enable-ComputerRestore` itself writes (observed in the VM, 26100.9949; restoration of an older cleanup still accepts that row), `StoragePolicy\01=1`, present on a clean Windows, and `ssh-agent\Start=4`, whose target deleted the start type of the service. Removed on 2026-12-25: `StoragePolicy\04=1` and `StoragePolicy\08=1` (standard Windows 11 Storage Sense values whose absence falls back to enabled via `StorageUsage.dll!GetStoragePolicyDefaultValue`; kept in `$annulables`). `HiberbootEnabled=0` is skipped when `HibernateEnabled=0` because Fast Startup is a no-op without hibernation.
 - Leftovers of the 423 published versions since 2025-12-13 were injected in a VM and compared with a new user (2026-12-23, 26100.9949). Facts behind the special rows:
   - `CacheIsPowerProtected=1` under the disk's device parameters makes Windows report the disk as power protected after a restart (`Get-StorageAdvancedProperty`), so a power cut can lose data. A disk with `UserWriteCacheSetting` is only listed as D: Device Manager writes both.
