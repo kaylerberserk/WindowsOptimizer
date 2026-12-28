@@ -3724,11 +3724,11 @@ for %%V in (HubsSidebarEnabled StandaloneHubsSidebarEnabled CopilotPageContext E
     call :DELETE_REG_VALUE_IF_PRESENT "HKLM\SOFTWARE\Policies\Microsoft\Edge" "%%V"
 )
 call :DELETE_REG_VALUE_IF_PRESENT "HKLM\SOFTWARE\Policies\WindowsNotepad" "DisableAIFeatures"
-if not "!AIO_MODE!"=="1" ipconfig /flushdns >nul 2>&1
 set "HOSTS=%SystemRoot%\System32\drivers\etc\hosts"
 call :PS_CALL HOSTS_COPILOT
 set "COPILOT_HOSTS_RC=!errorlevel!"
 set "HOSTS="
+if not "!AIO_MODE!"=="1" ipconfig /flushdns >nul 2>&1
 if "!COPILOT_HOSTS_RC!"=="3" exit /b 0
 exit /b !COPILOT_HOSTS_RC!
 
