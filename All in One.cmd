@@ -56,10 +56,10 @@ if not defined ESC (
 if not defined ESC set "ESC="
 
 if not "%ESC%"=="" (
-    set "COLOR_GREEN=%ESC%[92m" & set "COLOR_YELLOW=%ESC%[93m" & set "COLOR_RED=%ESC%[91m"
-    set "COLOR_CYAN=%ESC%[96m"  & set "COLOR_WHITE=%ESC%[97m"  & set "COLOR_BLUE=%ESC%[96m"
+    set "COLOR_GREEN=%ESC%[92m" & set "COLOR_YELLOW=%ESC%[38;2;255;184;64m" & set "COLOR_RED=%ESC%[91m"
+    set "COLOR_CYAN=%ESC%[96m"  & set "COLOR_WHITE=%ESC%[97m"  & set "COLOR_BLUE=%ESC%[38;2;120;175;220m"
     set "COLOR_MAGENTA=%ESC%[95m" & set "COLOR_RESET=%ESC%[0m" & set "STYLE_BOLD=%ESC%[1m"
-    set "STYLE_GRIS=%ESC%[37m" & set "STYLE_TITRE=%ESC%[1;97;48;2;24;64;93m" & set "STYLE_TOUCHE=%ESC%[1;96m"
+    set "STYLE_GRIS=%ESC%[38;2;177;187;198m" & set "STYLE_TITRE=%ESC%[1;97;48;2;24;64;93m" & set "STYLE_TOUCHE=%ESC%[1;96m"
 ) else (
     set "COLOR_GREEN=" & set "COLOR_YELLOW=" & set "COLOR_RED="
     set "COLOR_CYAN="  & set "COLOR_WHITE="  & set "COLOR_BLUE="
@@ -165,7 +165,7 @@ call :REPONSE B "L'IA uniquement" "Conserve les widgets et les autres applis."
 echo.
 call :REPONSE C "Ne rien retirer" "En cas de doute, choisissez cette option."
 echo.
-echo   %COLOR_YELLOW%Avec A ou B, les captures de Recall seront effac%EA%es.%COLOR_RESET%
+echo   %COLOR_YELLOW%Attention - Avec A ou B, les captures de Recall seront effac%EA%es.%COLOR_RESET%
 echo.
 echo   %STYLE_TOUCHE%[M]%COLOR_RESET% Annuler
 echo.
@@ -222,7 +222,7 @@ echo       %STYLE_GRIS%Garde ce que demandent les anti-triche r%EA%cents.%COLOR_
 echo.
 call :REPONSE C "R%EA%duire et couper l'antivirus Defender" "Seulement si un autre antivirus prot%EG%ge d%EA%j%AG% ce PC."
 echo.
-echo   %COLOR_YELLOW%B et C exposent davantage le PC. Pour revenir en arri%EG%re, choisissez A.%COLOR_RESET%
+echo   %COLOR_YELLOW%Attention - B et C exposent davantage le PC. Pour revenir en arri%EG%re, choisissez A.%COLOR_RESET%
 echo.
 echo   %STYLE_TOUCHE%[M]%COLOR_RESET% Annuler
 echo.
@@ -360,7 +360,7 @@ if not "!PROFIL_USAGE!!PROFIL_POWER!"=="11" (
 )
 if "!PROFIL_USAGE!!HW_VALORANT!"=="01" (
     set "AIO_TOUCHES=!AIO_TOUCHES!V"
-    set "AIO_LIGNE=Mes graphismes gardes"
+    set "AIO_LIGNE=Mes graphismes gard%EA%s"
     if "!AIO_VALORANT!"=="B" set "AIO_LIGNE=Maximum d'images par seconde"
     echo !AIO_T5!Valorant         %COLOR_WHITE%!AIO_LIGNE!%COLOR_RESET%
 )
@@ -525,18 +525,22 @@ set "WINOPT_PS_ARG2="
 set "AIO_RUNTIME_LOG="
 call :NOMMER_PROFIL
 call :SCREEN_HEADER " TOUT OPTIMISER  /  TERMIN%EM%"
-echo   %STYLE_BOLD%%COLOR_GREEN%Votre PC est optimis%EA%.%COLOR_RESET%
+if "!AIO_ALERTES!"=="0" (
+    echo   %STYLE_BOLD%%COLOR_GREEN%[ OK ] Optimisation termin%EA%e.%COLOR_RESET%
+) else (
+    echo   %COLOR_YELLOW%Certaines %EA%tapes sont %AG% v%EA%rifier. Voir les alertes ci-dessous.%COLOR_RESET%
+)
 echo.
 echo   %COLOR_BLUE%CE QUI A %EM%T%EM% FAIT%COLOR_RESET%
-set "AIO_LIGNE=D%EA%j%AG% propre (temporaires, logs et caches v%EA%rifi%EA%s)"
+set "AIO_LIGNE=Espace lib%EA%r%EA% non mesur%EA%"
+if not "!AIO_CLEAN_RC!"=="0" set "AIO_LIGNE=Nettoyage incomplet"
+if defined AIO_LIBERE_TXT set "AIO_LIGNE=!AIO_LIBERE_TXT! lib%EA%r%EA%s"
 if defined AIO_LIBERE_TXT if !AIO_LIBERE! GTR 1 set "AIO_LIGNE=!AIO_LIBERE_TXT! lib%EA%r%EA%s (caches, logs, mises %AG% jour)"
 echo       Nettoyage        %COLOR_WHITE%!AIO_LIGNE!%COLOR_RESET%
 if !AIO_PRECLEAN_RC! GEQ 100 (
     set /a "AIO_ANCIENS=(AIO_PRECLEAN_RC-100)%%1000"
-    set "AIO_LIGNE=Aucun reste %AG% corriger"
-    if !AIO_ANCIENS! EQU 1 set "AIO_LIGNE=1 ancien r%EA%glage remis %AG% niveau"
-    if !AIO_ANCIENS! GTR 1 set "AIO_LIGNE=!AIO_ANCIENS! anciens r%EA%glages remis %AG% niveau"
-    echo       Remise %AG% niveau  %COLOR_WHITE%!AIO_LIGNE!%COLOR_RESET%
+    if !AIO_ANCIENS! EQU 1 echo       Remise %AG% niveau  %COLOR_WHITE%1 ancien r%EA%glage remis %AG% niveau%COLOR_RESET%
+    if !AIO_ANCIENS! GTR 1 echo       Remise %AG% niveau  %COLOR_WHITE%!AIO_ANCIENS! anciens r%EA%glages remis %AG% niveau%COLOR_RESET%
 )
 if defined AIO_NB echo       Windows          %COLOR_WHITE%!AIO_NB! r%EA%glages contr%OX%l%EA%s et enregistr%EA%s%COLOR_RESET%
 set "AIO_LIGNE=R%EA%glages de Windows"
@@ -656,21 +660,21 @@ if defined AIO_PREFS (
     set "AIO_SECU_AVANT=!AIO_SECURITE!"
     set "AIO_PREFS=!AIO_EXTRAS!!AIO_ALLURE!!AIO_VALORANT!!AIO_SECURITE!!AIO_NVME!"
 )
-call :SCREEN_HEADER " REMETTRE OU CHANGER UN R%EM%GLAGE"
+call :SCREEN_HEADER " R%EM%GLAGES RAPIDES"
 echo   %STYLE_GRIS%Tout optimiser r%EG%gle d%EA%j%AG% tout. Ici, une lettre change une seule chose.%COLOR_RESET%
 echo.
-echo   %COLOR_BLUE%WINDOWS%COLOR_RESET%
+echo   %COLOR_BLUE%WINDOWS ET IA%COLOR_RESET%
 echo    %STYLE_TOUCHE%[B]%COLOR_RESET% !ETAT_ANIMATIONS!  Animations et transparence
 echo    %STYLE_TOUCHE%[C]%COLOR_RESET% !ETAT_COPILOT!  Copilot
 echo    %STYLE_TOUCHE%[G]%COLOR_RESET% !ETAT_IANAV!  IA d'Edge et de Chrome
 echo    %STYLE_TOUCHE%[L]%COLOR_RESET% !ETAT_RECALL!  Recall
 echo    %STYLE_TOUCHE%[W]%COLOR_RESET% !ETAT_WIDGETS!  Widgets
 echo    %STYLE_TOUCHE%[P]%COLOR_RESET% !ETAT_ENERGIE!  %EM%nergie
-if defined HW_NVME echo    %STYLE_TOUCHE%[N]%COLOR_RESET% !ETAT_NVME! Pilote du SSD NVMe
+if defined HW_NVME echo    %STYLE_TOUCHE%[N]%COLOR_RESET% !ETAT_NVME!  Pilote du SSD NVMe
 echo.
 echo   %COLOR_BLUE%S%EM%CURIT%EM%%COLOR_RESET%
 echo    %STYLE_TOUCHE%[D]%COLOR_RESET% !ETAT_DEFENDER!  Antivirus Defender
-echo    %STYLE_TOUCHE%[K]%COLOR_RESET% !ETAT_CPU! Protections du processeur
+echo    %STYLE_TOUCHE%[K]%COLOR_RESET% !ETAT_CPU!  Protections du processeur
 echo    %STYLE_TOUCHE%[U]%COLOR_RESET% !ETAT_UAC!  Confirmations administrateur
 echo.
 echo   %COLOR_BLUE%%AM% REMETTRE COMME AVANT%COLOR_RESET%
@@ -699,11 +703,11 @@ goto :MENU_PRINCIPAL
 
 :MENU_OUTILS
 set "AIO_MODE=0"
-call :SCREEN_HEADER " AUTRES OUTILS"
+call :SCREEN_HEADER " NETTOYAGE ET OUTILS"
 echo   %STYLE_GRIS%Ce que Tout optimiser ne fait pas sans vous le demander.%COLOR_RESET%
 echo.
 echo   %COLOR_BLUE%FAIRE DE LA PLACE%COLOR_RESET%
-echo    %STYLE_TOUCHE%[N]%COLOR_RESET% %COLOR_WHITE%Nettoyer en profondeur%COLOR_RESET%      %STYLE_GRIS%Caches, corbeille, ancien Windows%COLOR_RESET%
+echo    %STYLE_TOUCHE%[N]%COLOR_RESET% %COLOR_WHITE%Nettoyer en profondeur%COLOR_RESET%      %STYLE_GRIS%Corbeille, ancien Windows, composants%COLOR_RESET%
 echo    %STYLE_TOUCHE%[A]%COLOR_RESET% %COLOR_WHITE%D%EA%sinstaller des applis%COLOR_RESET%     %STYLE_GRIS%Teams, Outlook, Clipchamp...%COLOR_RESET%
 echo    %STYLE_TOUCHE%[O]%COLOR_RESET% %COLOR_WHITE%D%EA%sinstaller OneDrive%COLOR_RESET%
 echo    %STYLE_TOUCHE%[E]%COLOR_RESET% %COLOR_WHITE%D%EA%sinstaller Edge%COLOR_RESET%
@@ -738,20 +742,20 @@ if "!ETAT_IANAV:COUP%EM%=!"=="!ETAT_IANAV!" call :ETAT ETAT_IANAV "HKLM\SOFTWARE
 call :ETAT ETAT_WIDGETS "HKLM\SOFTWARE\Policies\Microsoft\Dsh" AllowNewsAndInterests "0x0"
 call :ETAT ETAT_RECALL "HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsAI" AllowRecallEnablement "0x0"
 call :ETAT ETAT_UAC "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System" EnableLUA "0x0"
-if not "!ETAT_UAC:COUP%EM%=!"=="!ETAT_UAC!" set "ETAT_UAC=%COLOR_RED%COUP%EM%%COLOR_RESET%"
+if not "!ETAT_UAC:COUP%EM%=!"=="!ETAT_UAC!" set "ETAT_UAC=%COLOR_RED%COUP%EM% %COLOR_RESET%"
 set "ETAT_CPU=%COLOR_GREEN%NORMAL%COLOR_RESET%"
 reg query "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management" /v FeatureSettingsOverride 2>nul | findstr /I /C:"0x2000003" >nul && set "ETAT_CPU=%COLOR_YELLOW%R%EM%DUIT%COLOR_RESET%"
-set "ETAT_DEFENDER=%COLOR_RED%COUP%EM%%COLOR_RESET%"
-sc query WinDefend 2>nul | findstr /C:"RUNNING" >nul && set "ETAT_DEFENDER=%COLOR_GREEN%ACTIF%COLOR_RESET%"
+set "ETAT_DEFENDER=%COLOR_RED%COUP%EM% %COLOR_RESET%"
+sc query WinDefend 2>nul | findstr /C:"RUNNING" >nul && set "ETAT_DEFENDER=%COLOR_GREEN%ACTIF %COLOR_RESET%"
 set "ETAT_NVME=%COLOR_GREEN%NORMAL%COLOR_RESET%"
 reg query "HKLM\SYSTEM\CurrentControlSet\Policies\Microsoft\FeatureManagement\Overrides" /v 3244671118 2>nul | findstr /C:"0x1" >nul && set "ETAT_NVME=%COLOR_CYAN%RAPIDE%COLOR_RESET%"
-set "ETAT_ENERGIE=%COLOR_GREEN%ECO  %COLOR_RESET%"
-powercfg /getactivescheme 2>nul | findstr /C:"99999999-9999-9999-9999-999999999999" >nul && set "ETAT_ENERGIE=%COLOR_CYAN%MAXI %COLOR_RESET%"
+set "ETAT_ENERGIE=%COLOR_GREEN%ECO   %COLOR_RESET%"
+powercfg /getactivescheme 2>nul | findstr /C:"99999999-9999-9999-9999-999999999999" >nul && set "ETAT_ENERGIE=%COLOR_CYAN%MAXI  %COLOR_RESET%"
 exit /b 0
 
 :ETAT
-set "%~1=%COLOR_GREEN%ACTIF%COLOR_RESET%"
-reg query "%~2" /v %~3 2>nul | findstr /R /C:"%~4 *$" >nul && set "%~1=%STYLE_GRIS%COUP%EM%%COLOR_RESET%"
+set "%~1=%COLOR_GREEN%ACTIF %COLOR_RESET%"
+reg query "%~2" /v %~3 2>nul | findstr /R /C:"%~4 *$" >nul && set "%~1=%STYLE_GRIS%COUP%EM% %COLOR_RESET%"
 exit /b 0
 
 :BASCULE_ANIMATIONS
@@ -939,7 +943,7 @@ call :PS_CALL SUIVI_PROFIL
 exit /b !errorlevel!
 
 :VERIFIER_PC
-call :SCREEN_HEADER " V%EM%RIFIER OU REVENIR EN ARRI%EN%RE"
+call :SCREEN_HEADER " V%EM%RIFIER OU ANNULER"
 echo   %STYLE_GRIS%Cette analyse ne modifie aucun r%EA%glage.%COLOR_RESET%
 echo.
 set "WINOPT_HISTORY_MODE=bilan"
@@ -1039,8 +1043,8 @@ if "!VERIF_POINT_COMPTE!"=="1" (
     echo   %COLOR_YELLOW%Vos r%EA%glages d'apparence et de souris resteront comme maintenant.%COLOR_RESET%
 )
 echo   %COLOR_WHITE%Vos documents, photos et musiques ne changent pas.%COLOR_RESET%
-echo   %COLOR_YELLOW%Les programmes install%EA%s depuis cette date seront retir%EA%s.%COLOR_RESET%
-echo   %COLOR_YELLOW%Le PC red%EA%marre tout seul et travaille quelques minutes.%COLOR_RESET%
+echo   %COLOR_YELLOW%Attention - Les programmes install%EA%s depuis cette date seront retir%EA%s.%COLOR_RESET%
+echo   %COLOR_YELLOW%Attention - Le PC red%EA%marre tout seul et travaille quelques minutes.%COLOR_RESET%
 echo.
 echo   %STYLE_TOUCHE%[O]%COLOR_RESET% %STYLE_BOLD%%COLOR_WHITE%Revenir %AG% cette date%COLOR_RESET%
 echo   %STYLE_TOUCHE%[D]%COLOR_RESET% %COLOR_WHITE%Choisir une autre date%COLOR_RESET%
@@ -1178,17 +1182,16 @@ call :INIT_PROFILS
 call :NOMMER_PROFIL
 set "AIO_EDITION=1"
 call :SCREEN_HEADER " TOUT OPTIMISER  /  AVANT DE LANCER"
-echo   %COLOR_BLUE%VOS CHOIX%COLOR_RESET%   %STYLE_GRIS%Une lettre pour changer la ligne.%COLOR_RESET%
+echo   %COLOR_BLUE%VOS CHOIX%COLOR_RESET%   %STYLE_GRIS%Une lettre pour modifier une ligne.%COLOR_RESET%
 echo.
 call :AIO_CHOIX_LISTE 1
 echo.
-echo   %COLOR_BLUE%LE SCRIPT S'OCCUPE DU RESTE%COLOR_RESET%
-echo   1. Point de restauration, puis nettoyage des fichiers temporaires
-echo   2. Anciens r%EA%glages et restes d'autres versions remis %AG% niveau
-echo   3. Windows, m%EA%moire, disques, graphismes, Internet, souris, %EA%nergie
-echo   4. V%EA%rification et r%EA%capitulatif. Vos documents ne changent pas.
+echo   %COLOR_BLUE%CE QUE LE SCRIPT VA FAIRE%COLOR_RESET%
+echo   %STYLE_GRIS%- Cr%EA%ation d'un point de restauration si Windows le permet.%COLOR_RESET%
+echo   %STYLE_GRIS%- Optimisation Windows, m%EA%moire, disques, graphismes, r%EA%seau, %EA%nergie.%COLOR_RESET%
+echo   %STYLE_GRIS%- Nettoyage des anciens fichiers temporaires et rapports de plantage.%COLOR_RESET%
 echo.
-echo   %COLOR_YELLOW%Enregistrez votre travail.%COLOR_RESET% %STYLE_GRIS%Quelques minutes, Internet peut se couper.%COLOR_RESET%
+echo   %COLOR_YELLOW%Attention - Enregistrez votre travail.%COLOR_RESET% %STYLE_GRIS%Le r%EA%seau peut se couper bri%EG%vement.%COLOR_RESET%
 reg query "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\SessionInfo" >nul 2>&1
 if !errorlevel! NEQ 0 (
     echo.
@@ -1256,7 +1259,7 @@ set "AIO_POWER_PRESELECTED=0"
 call :SELECT_TARGET_POWER_SCHEME !PROFIL_POWER!
 if !errorlevel! NEQ 0 (
     if "!AIO_CLEAN_ASYNC!"=="1" call :PS_AWAIT CLEAN CLEAN_AIO
-    echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Mode d'%EA%nergie refuse. Arr%EX%t apr%EG%s le nettoyage.%COLOR_RESET%
+    echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Mode d'%EA%nergie refus%EA%. Arr%EX%t apr%EG%s le nettoyage.%COLOR_RESET%
     rd /s /q "!AIO_DIR!" >nul 2>&1
     set "AIO_MODE=0"
     set "AIO_POWER_PRESELECTED="
@@ -1533,38 +1536,36 @@ if defined WINOPT_PS_PIPE if exist "!WINOPT_PS_DIR!\online" set "HAS_INTERNET=1"
 call :SCREEN_HEADER " WINDOWS OPTIMIZER"
 set "HW_TYPE=PC fixe"
 if "!DETECTE_PORTABLE!"=="1" set "HW_TYPE=PC portable"
-if not "!HW_RAM!"=="0" set "HW_TYPE=!HW_RAM! Go   !HW_TYPE!"
-echo   %STYLE_GRIS%Windows          %COLOR_RESET%%COLOR_WHITE%!HW_OS:~0,58!%COLOR_RESET%
-if defined HW_CPU echo   %STYLE_GRIS%Processeur       %COLOR_RESET%%COLOR_WHITE%!HW_CPU:~0,58!%COLOR_RESET%
-echo   %STYLE_GRIS%Carte graphique  %COLOR_RESET%%COLOR_WHITE%!HW_GPU:~0,58!%COLOR_RESET%
-echo   %STYLE_GRIS%M%EA%moire          %COLOR_RESET%%COLOR_WHITE%!HW_TYPE!%COLOR_RESET%
-if "!HAS_INTERNET!"=="0" (
-    echo   %STYLE_GRIS%Internet         %COLOR_RESET%%COLOR_YELLOW%Hors ligne. N%EA%cessaire pour les t%EA%l%EA%chargements.%COLOR_RESET%
-) else if "!HAS_INTERNET!"=="1" (
-    echo   %STYLE_GRIS%Internet         %COLOR_RESET%%COLOR_GREEN%Connect%EA%%COLOR_RESET%
-)
+if not "!HW_RAM!"=="0" set "HW_TYPE=!HW_TYPE!  -  !HW_RAM! Go RAM"
+set "HW_NET="
+if "!HAS_INTERNET!"=="1" set "HW_NET=  -  %COLOR_GREEN%En ligne%COLOR_RESET%"
+if "!HAS_INTERNET!"=="0" set "HW_NET=  -  %COLOR_YELLOW%Hors ligne%COLOR_RESET%"
+echo   %STYLE_GRIS%!HW_TYPE!!HW_NET!%COLOR_RESET%
+set "HW_NET="
 if defined AIO_SAVED if defined AIO_DATE (
     call :NOMMER_PROFIL
-    echo   %STYLE_GRIS%Optimis%EA%         %COLOR_RESET%%COLOR_GREEN%!AIO_DATE!%COLOR_RESET%%COLOR_WHITE%, !AIO_USAGE_NAME!%COLOR_RESET%
+    echo   %COLOR_GREEN%Optimis%EA% !AIO_DATE!%COLOR_RESET%  %STYLE_GRIS%-  !AIO_USAGE_NAME!%COLOR_RESET%
 )
 echo.
-echo   %STYLE_TOUCHE%[O]%COLOR_RESET% %STYLE_BOLD%%COLOR_GREEN%Tout optimiser%COLOR_RESET%
+echo   %STYLE_TOUCHE%[O]%COLOR_RESET% %STYLE_BOLD%%COLOR_GREEN%Tout optimiser%COLOR_RESET%   %COLOR_GREEN%^<- Recommand%EA%%COLOR_RESET%
 if defined AIO_PREFS (
     echo       %STYLE_GRIS%Vos choix sont enregistr%EA%s. Relisez-les, puis lancez.%COLOR_RESET%
 ) else (
-    echo       %STYLE_GRIS%Quelques questions, puis le script fait tout.%COLOR_RESET%
+    echo       %STYLE_GRIS%Quelques questions simples, puis le script s'occupe de tout.%COLOR_RESET%
 )
 echo.
-echo   %STYLE_TOUCHE%[V]%COLOR_RESET% %STYLE_BOLD%%COLOR_WHITE%V%EA%rifier ou revenir en arri%EG%re%COLOR_RESET%
-echo       %STYLE_GRIS%Corrige ce qui a chang%EA%, ou remet Windows %AG% une date pass%EA%e.%COLOR_RESET%
+echo   %STYLE_GRIS%-------------------------------------------------------------------------%COLOR_RESET%
 echo.
-echo   %STYLE_TOUCHE%[R]%COLOR_RESET% %STYLE_BOLD%%COLOR_WHITE%Remettre ou changer un r%EA%glage%COLOR_RESET%
-echo       %STYLE_GRIS%Defender, animations, Copilot, widgets, %EA%nergie, jeux...%COLOR_RESET%
+echo   %STYLE_TOUCHE%[V]%COLOR_RESET% %STYLE_BOLD%%COLOR_WHITE%V%EA%rifier ou annuler%COLOR_RESET%
+echo       %STYLE_GRIS%Contr%OX%ler votre PC ou revenir %AG% une date pass%EA%e.%COLOR_RESET%
 echo.
-echo   %STYLE_TOUCHE%[A]%COLOR_RESET% %STYLE_BOLD%%COLOR_WHITE%Autres outils%COLOR_RESET%
-echo       %STYLE_GRIS%Grand nettoyage, applis, OneDrive, Edge, activation.%COLOR_RESET%
+echo   %STYLE_TOUCHE%[R]%COLOR_RESET% %STYLE_BOLD%%COLOR_WHITE%R%EA%glages rapides%COLOR_RESET%
+echo       %STYLE_GRIS%Couper ou remettre une option (IA, Defender, animations, %EA%nergie...).%COLOR_RESET%
 echo.
-echo   %STYLE_TOUCHE%[Q]%COLOR_RESET% Quitter
+echo   %STYLE_TOUCHE%[A]%COLOR_RESET% %STYLE_BOLD%%COLOR_WHITE%Nettoyage et outils%COLOR_RESET%
+echo       %STYLE_GRIS%Grand nettoyage, d%EA%sinstaller des applis, Edge, OneDrive.%COLOR_RESET%
+echo.
+echo   %STYLE_TOUCHE%[Q]%COLOR_RESET% %STYLE_GRIS%Quitter%COLOR_RESET%
 echo.
 call :AZCHOICE OVRAQ "Menu [O/V/R/A/Q] : "
 if !errorlevel! EQU 5 goto :END_SCRIPT
@@ -3392,7 +3393,7 @@ echo.
 echo   %STYLE_TOUCHE%[A]%COLOR_RESET% %STYLE_BOLD%%COLOR_WHITE%Protection compl%EG%te%COLOR_RESET%   %COLOR_GREEN%^<-- conseill%EA%%COLOR_RESET%
 echo       %STYLE_GRIS%Remet Defender, SmartScreen et les analyses normales.%COLOR_RESET%
 echo.
-echo   %STYLE_TOUCHE%[B]%COLOR_RESET% %STYLE_BOLD%%COLOR_WHITE%Alleger les analyses%COLOR_RESET%
+echo   %STYLE_TOUCHE%[B]%COLOR_RESET% %STYLE_BOLD%%COLOR_WHITE%All%EA%ger les analyses%COLOR_RESET%
 echo       %STYLE_GRIS%Reste prot%EA%g%EA%. L'analyse planifi%EA%e ralentit moins le PC.%COLOR_RESET%
 echo.
 echo   %STYLE_TOUCHE%[C]%COLOR_RESET% %STYLE_BOLD%%COLOR_RED%Couper Defender%COLOR_RESET%
@@ -3886,7 +3887,7 @@ call :SCREEN_HEADER " D%EM%SINSTALLER ONEDRIVE"
 echo   %COLOR_WHITE%Vos fichiers en ligne restent sur onedrive.com.%COLOR_RESET%
 echo   %COLOR_YELLOW%Le dossier OneDrive de ce PC est supprim%EA%. Un fichier pas encore%COLOR_RESET%
 echo   %COLOR_YELLOW%envoy%EA% en ligne serait perdu.%COLOR_RESET%
-echo   %STYLE_GRIS%Garde si Bureau, Documents ou Images y sont ranges.%COLOR_RESET%
+echo   %STYLE_GRIS%Gard%EA% si Bureau, Documents ou Images y sont rang%EA%s.%COLOR_RESET%
 echo.
 call :ASK_CONFIRM "D%EA%sinstaller OneDrive ? [O/N] : "
 if !errorlevel! NEQ 0 goto :MENU_OUTILS
@@ -4678,7 +4679,7 @@ echo   %COLOR_WHITE%Actualit%EA%s, Solitaire, Skype, Contacts, Famille, Candy Cr
 echo   %COLOR_WHITE%Obtenir de l'aide, Assistance rapide, Astuces, Office Hub,%COLOR_RESET%
 echo   %COLOR_WHITE%R%EA%alit%EA% mixte, Hub de commentaires, Forfaits mobiles.%COLOR_RESET%
 echo.
-echo   %STYLE_BOLD%%COLOR_WHITE%Gardees%COLOR_RESET%
+echo   %STYLE_BOLD%%COLOR_WHITE%Gard%EA%es%COLOR_RESET%
 echo   %COLOR_WHITE%Courrier, M%EA%t%EA%o, Musique, Films, Calculatrice, Store, Photos, Notes.%COLOR_RESET%
 echo.
 call :ASK_CONFIRM "D%EA%sinstaller cette liste ? [O/N] : "
