@@ -61,18 +61,20 @@ Le script regarde seulement si le PC est portable ou fixe, sa carte graphique, s
 
 - **A et B** : Copilot (dont l'application et l'aide du Bloc-notes), l'IA d'Edge et de Chrome, et Recall. **Les captures d'écran déjà prises par Recall sont effacées, sans retour possible.**
 - **A seulement** : les Widgets et les applications Actualités, Solitaire, Hub de commentaires, Astuces, Skype, Forfaits mobiles, Réalité mixte, Contacts et les jeux King, si elles sont présentes, pour votre compte. Edge et Chrome s'arrêtent vraiment quand vous les fermez : plus de notifications ensuite.
-- Repasser à **C** remet Copilot, les Widgets et l'IA des navigateurs. Les applications se réinstallent depuis le Microsoft Store. Recall se réactive dans [Remettre ou changer un réglage](#reglages--r).
+- Repasser à **C** remet Copilot, les Widgets et l'IA des navigateurs. Les applications se réinstallent depuis le Microsoft Store. Recall se réactive dans [Réglages rapides](#reglages--r).
 
 </details>
 
 <details>
 <summary>Ce que le nettoyage automatique efface, et ce qu'il garde</summary>
 
-Il efface les fichiers temporaires de Windows et de votre compte qui datent d'avant le dernier démarrage et de plus d'un jour, les rapports de plantage de plus de 30 jours et le cache de partage des mises à jour. Il ne touche ni à la corbeille, ni à `Windows.old`, ni à vos dossiers. Le nettoyage complet reste dans [Autres outils](#autres-outils--a).
+Il efface les fichiers temporaires de Windows et de votre compte qui datent d'avant le dernier démarrage et de plus d'un jour, les rapports de plantage de plus de 30 jours et le cache de partage des mises à jour. Il ne touche ni à la corbeille, ni à `Windows.old`, ni à vos dossiers. Le nettoyage complet reste dans [Nettoyage et outils](#autres-outils--a).
 
 </details>
 
-### Vérifier mon PC — [V]
+<a id="vérifier-mon-pc--v"></a>
+
+### Vérifier ou annuler — [V]
 
 Après une mise à jour de Windows, ouvrez cet écran pour voir ce qui a changé. L’analyse ne modifie aucun réglage. Si des valeurs sont illisibles, le script le signale.
 
@@ -149,7 +151,7 @@ Changer de réponse annule seulement les réglages propres à l'ancien usage : W
 
 <a id="reglages--r"></a>
 
-### Remettre ou changer un réglage — [R]
+### Réglages rapides — [R]
 
 **Tout optimiser** s'occupe déjà de tout. Cet écran sert à revenir sur une seule chose. Il montre l'état actuel (**ACTIF** ou **COUPÉ**) et la même lettre fait l'inverse.
 
@@ -168,7 +170,7 @@ Changer de réponse annule seulement les réglages propres à l'ancien usage : W
 
 <a id="autres-outils--a"></a>
 
-### Autres outils — [A]
+### Nettoyage et outils — [A]
 
 Ce que **Tout optimiser** ne fait pas sans vous le demander. Le résultat tient en une phrase ; le détail est dans `%ProgramData%\WindowsOptimizer\Journal.txt`. Toutes les touches sont des lettres : pas de touche Maj sur un clavier AZERTY.
 
