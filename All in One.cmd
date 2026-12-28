@@ -8532,12 +8532,17 @@ exit /b 0
 ::PSHOST         try {
 ::PSHOST             $last = [int]@(Get-ComputerRestorePoint | Sort-Object SequenceNumber)[-1].SequenceNumber
 ::PSHOST             Checkpoint-Computer -Description ('WindowsOptimizer_' + (Get-Date -Format 'yyyy-MM-dd_HH-mm')) -RestorePointType MODIFY_SETTINGS -WarningAction SilentlyContinue
-::PSHOST             $new = [int]@(Get-ComputerRestorePoint | Sort-Object SequenceNumber)[-1].SequenceNumber
+::PSHOST             $validSeq = @(Get-ComputerRestorePoint -ErrorAction Stop | ForEach-Object { [int]$_.SequenceNumber } | Sort-Object)
+::PSHOST             $new = [int]$validSeq[-1]
 ::PSHOST             if ($new -le $last) { return 1 }
 ::PSHOST             try {
 ::PSHOST                 [void][IO.Directory]::CreateDirectory($env:WINOPT_BACKUP_DIR)
-::PSHOST                 $validSeq = @(Get-ComputerRestorePoint -EA SilentlyContinue | ForEach-Object { [int]$_.SequenceNumber }); Get-ChildItem -LiteralPath $env:WINOPT_BACKUP_DIR -Filter 'Retour-*.xml' -EA SilentlyContinue | Where-Object { $_.BaseName -match '^Retour-(\d+)$' -and $validSeq -notcontains [int]$Matches[1] } | Remove-Item -Force -EA SilentlyContinue
-::PSHOST                 if ($avant) { Export-Clixml -InputObject $avant -LiteralPath (Join-Path $env:WINOPT_BACKUP_DIR "Retour-$new.xml") -Depth 4 }
+::PSHOST                 if ($avant) {
+::PSHOST                     Export-Clixml -InputObject $avant -LiteralPath (Join-Path $env:WINOPT_BACKUP_DIR "Retour-$new.xml") -Depth 4 -ErrorAction Stop
+::PSHOST                     if ($last -gt 0 -and $validSeq -contains $last) {
+::PSHOST                         Get-ChildItem -LiteralPath $env:WINOPT_BACKUP_DIR -Filter 'Retour-*.xml' -EA SilentlyContinue | Where-Object { $_.BaseName -match '^Retour-(\d+)$' -and $validSeq -notcontains [int]$Matches[1] } | Remove-Item -Force -EA SilentlyContinue
+::PSHOST                     }
+::PSHOST                 }
 ::PSHOST             } catch {}
 ::PSHOST         } finally { if ($null -ne $old) { Set-ItemProperty -LiteralPath $key -Name $name -Value $old } else { Remove-ItemProperty -LiteralPath $key -Name $name } }
 ::PSHOST         return 0
