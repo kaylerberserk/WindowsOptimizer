@@ -8288,46 +8288,57 @@ exit /b 0
 ::PSHOST     $enc = [Text.Encoding]::GetEncoding(28591)
 ::PSHOST     $crlf = [char]13 + [char]10
 ::PSHOST     $s = "# $tag Block Start"; $e = "# $tag Block End"
-::PSHOST     $boundary = '[ \t]*# (?:Telemetry|Copilot) Block (?:Start|End)[ \t]*\r?$'
-::PSHOST     $pat = '(?m)^[ \t]*' + [regex]::Escape($s) + '[ \t]*\r?\n(?:(?!' + $boundary + ')[^\n]*\n)*[ \t]*' + [regex]::Escape($e) + '[ \t]*(?:\r?\n|$)'
-::PSHOST     $cur = $null
-::PSHOST     if ($unblock) {
-::PSHOST         if (-not (Test-Path -LiteralPath $h)) { return 3 }
-::PSHOST         try {
-::PSHOST             $cur = $enc.GetString([IO.File]::ReadAllBytes($h))
-::PSHOST             $next = $cur -creplace $pat, ''
-::PSHOST             if ($next -ceq $cur) { return 3 }
-::PSHOST             $cur = $next
-::PSHOST         } catch { return 1 }
-::PSHOST     }
+::PSHOST     $exists = Test-Path -LiteralPath $h
+::PSHOST     if ($unblock -and -not $exists) { return 3 }
 ::PSHOST     try {
-::PSHOST         if (Test-Path -LiteralPath $h) {
+::PSHOST         $raw = if ($exists) { $enc.GetString([IO.File]::ReadAllBytes($h)) } else { '' }
+::PSHOST         $open = ''
+::PSHOST         foreach ($marker in [regex]::Matches($raw, '(?m)^[ \t]*# (Telemetry|Copilot) Block (Start|End)[ \t]*\r?$')) {
+::PSHOST             $kind = $marker.Groups[1].Value
+::PSHOST             if ($marker.Groups[2].Value -eq 'Start') {
+::PSHOST                 if ($open) { return 1 }
+::PSHOST                 $open = $kind
+::PSHOST             } else {
+::PSHOST                 if ($open -ne $kind) { return 1 }
+::PSHOST                 $open = ''
+::PSHOST             }
+::PSHOST         }
+::PSHOST         if ($open) { return 1 }
+::PSHOST         $pat = '(?ms)^[ \t]*' + [regex]::Escape($s) + '[ \t]*\r?\n.*?^[ \t]*' + [regex]::Escape($e) + '[ \t]*(?:\r?\n|$)'
+::PSHOST         $cur = $raw -creplace $pat, ''
+::PSHOST         if ($unblock -and $cur -ceq $raw) { return 3 }
+::PSHOST     } catch { return 1 }
+::PSHOST     try {
+::PSHOST         if ($exists) {
 ::PSHOST             $bd = Join-Path $backupDir 'Hosts'
 ::PSHOST             New-Item -ItemType Directory -Path $bd -Force | Out-Null
 ::PSHOST             $dst = Join-Path $bd ('hosts_' + [guid]::NewGuid().ToString('N') + '.bak')
-::PSHOST             Copy-Item -LiteralPath $h -Destination $dst -Force
-::PSHOST             if (-not (Test-Path -LiteralPath $dst) -or ((Get-Item -LiteralPath $dst).Length -ne (Get-Item -LiteralPath $h).Length)) { return 2 }
-::PSHOST             # One backup per distinct content: keep the oldest copy of each.
-::PSHOST             try { Get-ChildItem -LiteralPath $bd -Filter 'hosts_*.bak' -Force | Sort-Object CreationTime | Get-FileHash -Algorithm SHA256 | Group-Object Hash | ForEach-Object { $_.Group | Select-Object -Skip 1 | Remove-Item -Force } } catch {}
+::PSHOST             [IO.File]::WriteAllBytes($dst, $enc.GetBytes($raw))
+::PSHOST             if (-not [string]::Equals($enc.GetString([IO.File]::ReadAllBytes($dst)), $raw, [StringComparison]::Ordinal)) { return 2 }
 ::PSHOST         }
 ::PSHOST     } catch { return 2 }
 ::PSHOST     try {
 ::PSHOST         if (-not $unblock) {
 ::PSHOST             $domains = 'vortex.data.microsoft.com','vortex-win.data.microsoft.com','v10.vortex-win.data.microsoft.com','v10.events.data.microsoft.com','telecommand.telemetry.microsoft.com','oca.telemetry.microsoft.com','watson.telemetry.microsoft.com','watsonc.microsoft.com','settings.data.microsoft.com','settings-win.data.microsoft.com','mobile.events.data.microsoft.com','browser.events.data.microsoft.com','self.events.data.microsoft.com','v20.events.data.microsoft.com','telemetry.microsoft.com','telemetrycollector.microsoft.com','pipe.aria.microsoft.com','diagnostics.office.com','activity.windows.com','modern.watson.data.microsoft.com','applicationinsights.microsoft.com','azurewatson.microsoft.com'
-::PSHOST             $cur = if (Test-Path -LiteralPath $h) { $enc.GetString([IO.File]::ReadAllBytes($h)) -creplace $pat, '' } else { '' }
 ::PSHOST             if ($cur.Length -and -not $cur.EndsWith([string][char]10)) { $cur += $crlf }
 ::PSHOST             $cur += $s + $crlf
 ::PSHOST             foreach ($d in $domains) { $cur += '0.0.0.0 ' + $d + $crlf }
 ::PSHOST             $cur += $e + $crlf
 ::PSHOST         }
-::PSHOST         if (Test-Path -LiteralPath $h) { $item = Get-Item -LiteralPath $h -Force; $attrs = $item.Attributes; $item.IsReadOnly = $false }
 ::PSHOST         [IO.File]::WriteAllText($tmp, $cur, $enc)
-::PSHOST         [IO.File]::Copy($tmp, $h, $true)
-::PSHOST         Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
+::PSHOST         if ($exists) {
+::PSHOST             $item = Get-Item -LiteralPath $h -Force
+::PSHOST             $attrs = $item.Attributes
+::PSHOST             if (-not [string]::Equals($enc.GetString([IO.File]::ReadAllBytes($h)), $raw, [StringComparison]::Ordinal)) { return 1 }
+::PSHOST             $item.IsReadOnly = $false
+::PSHOST             $prior = Join-Path $bd ('hosts_' + [guid]::NewGuid().ToString('N') + '.bak')
+::PSHOST             [IO.File]::Replace($tmp, $h, $prior)
+::PSHOST             try { Get-ChildItem -LiteralPath $bd -Filter 'hosts_*.bak' -Force | Sort-Object CreationTime | Get-FileHash -Algorithm SHA256 | Group-Object Hash | ForEach-Object { $_.Group | Select-Object -Skip 1 | Remove-Item -Force } } catch {}
+::PSHOST         } else { [IO.File]::Move($tmp, $h) }
 ::PSHOST     } catch {
-::PSHOST         Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
 ::PSHOST         return 1
 ::PSHOST     } finally {
+::PSHOST         Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
 ::PSHOST         if ($item -ne $null -and $attrs -ne $null) { $item.Attributes = $attrs }
 ::PSHOST     }
 ::PSHOST     return 0
@@ -8849,7 +8860,10 @@ exit /b 0
 ::PSHOST             }
 ::PSHOST         }
 ::PSHOST         'HOSTS_BLOCK' { return (& $sbHosts $v['HOSTS'] $env:WINOPT_BACKUP_DIR) }
-::PSHOST         'HOSTS_COPILOT' { return (& $sbHosts $v['HOSTS'] $env:WINOPT_BACKUP_DIR $true 'Copilot') }
+::PSHOST         'HOSTS_COPILOT' {
+::PSHOST             if ($jobs.ContainsKey('HOSTS_BLOCK') -and -not $shared.HostsEvent.Wait(60000)) { return 1 }
+::PSHOST             return (& $sbHosts $v['HOSTS'] $env:WINOPT_BACKUP_DIR $true 'Copilot')
+::PSHOST         }
 ::PSHOST         'HOSTS_UNBLOCK' { return (& $sbHosts $v['HOSTS'] $env:WINOPT_BACKUP_DIR $true) }
 ::PSHOST         'AWAIT_HOSTS' {
 ::PSHOST             if (-not $jobs.ContainsKey('HOSTS_BLOCK')) { return (& $sbHosts $v['HOSTS'] $env:WINOPT_BACKUP_DIR) }
