@@ -132,10 +132,19 @@ try {
         throw "binaire PE invalide"
     }
     $peOffset = [BitConverter]::ToInt32($timerBytes, 60)
-    if ($peOffset -lt 64 -or $peOffset + 4 -gt $timerBytes.Length -or
-        $timerBytes[$peOffset] -ne 80 -or $timerBytes[$peOffset + 1] -ne 69 -or
-        $timerBytes[$peOffset + 2] -ne 0 -or $timerBytes[$peOffset + 3] -ne 0) {
+    if ($peOffset -lt 64 -or $peOffset + 24 -gt $timerBytes.Length -or [BitConverter]::ToUInt32($timerBytes, $peOffset) -ne 17744) {
         throw "binaire PE invalide"
+    }
+    $secOffset = $peOffset + 24 + [BitConverter]::ToUInt16($timerBytes, $peOffset + 20)
+    $secCount = [BitConverter]::ToUInt16($timerBytes, $peOffset + 6)
+    if (-not $secCount -or $secOffset + 40 * $secCount -gt $timerBytes.Length) {
+        throw "binaire PE invalide"
+    }
+    for ($i = $secCount; $i -gt 0; $i--) {
+        if ([long][BitConverter]::ToUInt32($timerBytes, $secOffset + 16) + [BitConverter]::ToUInt32($timerBytes, $secOffset + 20) -gt $timerBytes.Length) {
+            throw "binaire PE invalide"
+        }
+        $secOffset += 40
     }
     Move-Item -LiteralPath $timerTemp -Destination $timerPath -Force -ErrorAction Stop
 } catch {

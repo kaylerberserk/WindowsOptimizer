@@ -221,6 +221,11 @@ call :REPONSE B "R%EA%duire, mais garder l'antivirus" "Processeur moins prot%EA%
 echo       %STYLE_GRIS%Garde ce que demandent les anti-triche r%EA%cents.%COLOR_RESET%
 echo.
 call :REPONSE C "R%EA%duire et couper l'antivirus Defender" "Seulement si un autre antivirus prot%EG%ge d%EA%j%AG% ce PC."
+if defined HW_AV_TIERS (
+    echo       %COLOR_GREEN%Antivirus tiers actif d%EA%tect%EA% : !HW_AV_TIERS!.%COLOR_RESET%
+) else (
+    echo       %COLOR_RED%Aucun autre antivirus actif d%EA%tect%EA% : ce PC resterait sans antivirus.%COLOR_RESET%
+)
 echo.
 echo   %COLOR_YELLOW%Attention - B et C exposent davantage le PC. Pour revenir en arri%EG%re, choisissez A.%COLOR_RESET%
 echo.
@@ -357,6 +362,7 @@ if not "!PROFIL_USAGE!!PROFIL_POWER!"=="11" (
     if "!AIO_SECURITE!"=="B" set "AIO_LIGNE=%COLOR_YELLOW%Protections r%EA%duites, antivirus gard%EA%%COLOR_RESET%"
     if "!AIO_SECURITE!"=="C" set "AIO_LIGNE=%COLOR_RED%Protections r%EA%duites, antivirus coup%EA%%COLOR_RESET%"
     echo !AIO_T4!S%EA%curit%EA%         !AIO_LIGNE!
+    if "%~1"=="1" if "!AIO_SECURITE!"=="C" if not defined HW_AV_TIERS echo       %COLOR_RED%Attention - Aucun autre antivirus actif d%EA%tect%EA% : PC sans protection.%COLOR_RESET%
 )
 if "!PROFIL_USAGE!!HW_VALORANT!"=="01" (
     set "AIO_TOUCHES=!AIO_TOUCHES!V"
@@ -418,7 +424,7 @@ endlocal
 exit /b
 
 :DETECT_HARDWARE
-for %%V in (AIO_SAVED AIO_DATE AIO_PREFS AIO_EXTRAS AIO_ALLURE AIO_VALORANT AIO_SECURITE AIO_NVME HW_NVME HW_CPU HW_CONSEIL HW_RAISON HW_APPLIS HW_APPLIS_SUITE HW_APPLIS_FIN AIO_TOUCHES) do set "%%V="
+for %%V in (AIO_SAVED AIO_DATE AIO_PREFS AIO_EXTRAS AIO_ALLURE AIO_VALORANT AIO_SECURITE AIO_NVME HW_NVME HW_CPU HW_CONSEIL HW_RAISON HW_APPLIS HW_APPLIS_SUITE HW_APPLIS_FIN HW_AV_TIERS AIO_TOUCHES) do set "%%V="
 set "HW_OS=Windows" & set "HW_GPU=Inconnu" & set "HW_RAM=0" & set "HAS_NVIDIA=0" & set "HW_VALORANT=0"
 set "PROFIL_USAGE=1"
 set "PROFIL_POWER=1"
@@ -452,6 +458,7 @@ if exist "%WINOPT_HW_FILE%" (
         if /i "%%a"=="DATE" set "AIO_DATE=%%b"
         if /i "%%a"=="PREFS" set "AIO_PREFS=%%b"
         if /i "%%a"=="NVME" set "HW_NVME=%%b"
+        if /i "%%a"=="AVTIERS" set "HW_AV_TIERS=%%b"
     )
     del "%WINOPT_HW_FILE%" >nul 2>&1
 )
@@ -533,6 +540,7 @@ if "!AIO_ALERTES!"=="0" (
 echo.
 echo   %COLOR_BLUE%CE QUI A %EM%T%EM% FAIT%COLOR_RESET%
 set "AIO_LIGNE=Espace lib%EA%r%EA% non mesur%EA%"
+if "!AIO_CLEAN_RC!"=="0" set "AIO_LIGNE=D%EA%j%AG% propre"
 if not "!AIO_CLEAN_RC!"=="0" set "AIO_LIGNE=Nettoyage incomplet"
 if defined AIO_LIBERE_TXT set "AIO_LIGNE=!AIO_LIBERE_TXT! lib%EA%r%EA%s"
 if defined AIO_LIBERE_TXT if !AIO_LIBERE! GTR 1 set "AIO_LIGNE=!AIO_LIBERE_TXT! lib%EA%r%EA%s (caches, logs, mises %AG% jour)"
@@ -560,6 +568,10 @@ if "!AIO_POINT_RC!"=="0" (
     call :PS_CALL POINT_DATE
     if !errorlevel! EQU 0 for /f "usebackq tokens=1 delims=|" %%D in ("!WINOPT_PS_DIR!\out.txt") do set "AIO_LIGNE=Point de restauration du %%D"
     echo       Retour arri%EG%re   %COLOR_WHITE%!AIO_LIGNE!%COLOR_RESET%
+) else if "!AIO_POINT_RC!"=="4" (
+    echo       Retour arri%EG%re   %COLOR_YELLOW%Point Windows cr%EA%%EA%, r%EA%glages personnels non sauvegard%EA%s%COLOR_RESET%
+) else (
+    echo       Retour arri%EG%re   %COLOR_YELLOW%Aucun point de restauration cr%EA%%EA%%COLOR_RESET%
 )
 echo.
 echo   %COLOR_BLUE%VOS CHOIX%COLOR_RESET%
@@ -746,7 +758,7 @@ if not "!ETAT_UAC:COUP%EM%=!"=="!ETAT_UAC!" set "ETAT_UAC=%COLOR_RED%COUP%EM% %C
 set "ETAT_CPU=%COLOR_GREEN%NORMAL%COLOR_RESET%"
 reg query "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management" /v FeatureSettingsOverride 2>nul | findstr /I /C:"0x2000003" >nul && set "ETAT_CPU=%COLOR_YELLOW%R%EM%DUIT%COLOR_RESET%"
 set "ETAT_DEFENDER=%COLOR_RED%COUP%EM% %COLOR_RESET%"
-sc query WinDefend 2>nul | findstr /C:"RUNNING" >nul && set "ETAT_DEFENDER=%COLOR_GREEN%ACTIF %COLOR_RESET%"
+sc query WinDefend 2>nul | findstr /R /I ": 4  *[^0-9(]" >nul && set "ETAT_DEFENDER=%COLOR_GREEN%ACTIF %COLOR_RESET%"
 set "ETAT_NVME=%COLOR_GREEN%NORMAL%COLOR_RESET%"
 reg query "HKLM\SYSTEM\CurrentControlSet\Policies\Microsoft\FeatureManagement\Overrides" /v 3244671118 2>nul | findstr /C:"0x1" >nul && set "ETAT_NVME=%COLOR_CYAN%RAPIDE%COLOR_RESET%"
 set "ETAT_ENERGIE=%COLOR_GREEN%ECO   %COLOR_RESET%"
@@ -1197,7 +1209,7 @@ echo.
 echo   %COLOR_BLUE%CE QUE LE SCRIPT VA FAIRE%COLOR_RESET%
 echo   %STYLE_GRIS%- Cr%EA%ation d'un point de restauration si Windows le permet.%COLOR_RESET%
 echo   %STYLE_GRIS%- Optimisation Windows, m%EA%moire, disques, graphismes, r%EA%seau, %EA%nergie.%COLOR_RESET%
-echo   %STYLE_GRIS%- Nettoyage des anciens fichiers temporaires et rapports de plantage.%COLOR_RESET%
+echo   %STYLE_GRIS%- Nettoyage : temporaires, journaux, caches, plantages et mises %AG% jour.%COLOR_RESET%
 echo.
 echo   %COLOR_YELLOW%Attention - Enregistrez votre travail.%COLOR_RESET% %STYLE_GRIS%Le r%EA%seau peut se couper bri%EG%vement.%COLOR_RESET%
 reg query "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\SessionInfo" >nul 2>&1
@@ -1264,6 +1276,20 @@ if "!AIO_POINT_RC!"=="3" (
 if "!AIO_POINT_RC!"=="4" (
     call :AIO_FIN 4 "Point Windows cr%EA%%EA%, mais vos r%EA%glages personnels ne sont pas sauvegard%EA%s."
 ) else call :AIO_FIN !AIO_POINT_RC! "Windows n'a pas cr%EA%%EA% de point de restauration."
+if not "!AIO_POINT_RC!"=="0" if not "!AIO_POINT_RC!"=="4" (
+    echo.
+    echo   %COLOR_YELLOW%Attention - Aucun point de restauration n'a %EA%t%EA% cr%EA%%EA%.%COLOR_RESET%
+    echo   %STYLE_GRIS%Sans point de restauration, seul le retour manuel reste possible.%COLOR_RESET%
+    call :ASK_CONFIRM "Continuer sans point de restauration ? [O/N] : "
+    if !errorlevel! NEQ 0 (
+        if "!AIO_CLEAN_ASYNC!"=="1" call :PS_AWAIT CLEAN CLEAN_AIO
+        rd /s /q "!AIO_DIR!" >nul 2>&1
+        for %%V in (AIO_ETAPE AIO_ALERTES AIO_DIR AIO_LOG AIO_TITRE AIO_POINT_ASYNC AIO_POINT_RC AIO_CLEAN_ASYNC AIO_LIBERE AIO_LIBERE_TXT AIO_WINOLD DESACTIVER_IA DESACTIVER_ANIMATIONS) do set "%%V="
+        set "AIO_MODE=0"
+        goto :MENU_PRINCIPAL
+    )
+    echo.
+)
 
 set "AIO_POWER_PRESELECTED=0"
 call :SELECT_TARGET_POWER_SCHEME !PROFIL_POWER!
@@ -1287,11 +1313,6 @@ if !AIO_PRECLEAN_RC! LSS 100 set "AIO_PRECLEAN_KO=1"
 if !AIO_PRECLEAN_RC! GEQ 1000000 set "AIO_PRECLEAN_KO=1"
 call :AIO_FIN !AIO_PRECLEAN_KO! "Certains anciens r%EA%glages restent : menu [V] pour les revoir."
 
-set "WINOPT_SAFE_GROUPS=privacy"
-if "!AIO_EXTRAS!"=="A" set "WINOPT_SAFE_GROUPS=privacy background"
-call :SAFE_SETTINGS capture >nul 2>&1
-set "WINOPT_SAFE_GROUPS="
-
 call :AIO_DEBUT "Nettoyage intelligent (caches, logs, temporaires)"
 if "!AIO_CLEAN_ASYNC!"=="1" (call :PS_AWAIT CLEAN CLEAN_AIO) else (call :PS_CALL CLEAN_AIO)
 set "AIO_CLEAN_RC=!errorlevel!"
@@ -1302,6 +1323,7 @@ if "!AIO_CLEAN_RC!"=="0" if exist "!WINOPT_PS_DIR!\clean.txt" (
         set "AIO_WINOLD=%%c"
     )
 )
+if "!AIO_LIBERE_TXT!"=="-" set "AIO_LIBERE_TXT="
 if defined AIO_LIBERE_TXT set "AIO_TITRE=Nettoyage intelligent (!AIO_LIBERE_TXT!)"
 call :AIO_FIN !AIO_CLEAN_RC! "Des fichiers temporaires n'ont pas pu %EX%tre effac%EA%s."
 
@@ -1462,6 +1484,8 @@ if "!AIO_EXTRAS!"=="A" set "WINOPT_SAFE_GROUPS=privacy background"
 call :SAFE_SETTINGS apply
 if !errorlevel! NEQ 0 set /a "AIO_PREF_ERREURS+=1"
 set "WINOPT_SAFE_GROUPS="
+call :SET_BROWSER_POLICIES setup
+if !errorlevel! NEQ 0 set /a "AIO_PREF_ERREURS+=1"
 if not "!AIO_EXTRAS!"=="C" (
     set "WINOPT_PS_ARG1=!AIO_EXTRAS!"
     call :PS_CALL RETIRER_APPLIS SHOW
@@ -1656,7 +1680,6 @@ REM WINOPT_REG_START RBLK_21
 reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v "ShowTaskViewButton" /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v "TaskbarMn" /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v "HideFileExt" /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v "ShowSyncProviderNotifications" /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v "DontPrettyPath" /t REG_DWORD /d 1 /f >nul 2>&1
 reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v "IconsOnly" /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v "SeparateProcess" /t REG_DWORD /d 1 /f >nul 2>&1
@@ -1693,7 +1716,6 @@ reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\W
 reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\SystemSettings\AccountNotifications" /v EnableAccountNotifications /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v Start_AccountNotifications /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v Start_RecoPersonalizedSites /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\UserProfileEngagement" /v ScoobeSystemSettingEnabled /t REG_DWORD /d 0 /f >nul 2>&1
 
 reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer" /v "Max Cached Icons" /t REG_DWORD /d 8192 /f >nul 2>&1
 reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer" /v DisableThumbsDBOnNetworkFolders /t REG_DWORD /d 1 /f >nul 2>&1
@@ -1707,18 +1729,12 @@ REM  1.5 - Telemetrie systeme et vie privee approfondie
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%D%EA%sactivation de la t%EA%l%EA%m%EA%trie et des traceurs...%COLOR_RESET%
 call :REG_BLOCK RBLK_5 && goto :REG_DONE_RBLK_5
 REM WINOPT_REG_START RBLK_5
-reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\DataCollection" /v "AllowTelemetry" /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\DataCollection" /v "MaxTelemetryAllowed" /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\DataCollection" /v "DoNotShowFeedbackNotifications" /t REG_DWORD /d 1 /f >nul 2>&1
 reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\DataCollection" /v "AllowTelemetry" /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\AdvertisingInfo" /v "Enabled" /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\AdvertisingInfo" /v "Enabled" /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\AdvertisingInfo" /v "DisabledByGroupPolicy" /t REG_DWORD /d 1 /f >nul 2>&1
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\CloudContent" /v "DisableWindowsConsumerFeatures" /t REG_DWORD /d 1 /f >nul 2>&1
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\CloudContent" /v "DisableConsumerAccountStateContent" /t REG_DWORD /d 1 /f >nul 2>&1
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\CloudContent" /v "DisableSoftLanding" /t REG_DWORD /d 1 /f >nul 2>&1
-reg add "HKCU\SOFTWARE\Policies\Microsoft\Windows\CloudContent" /v "DisableTailoredExperiencesWithDiagnosticData" /t REG_DWORD /d 1 /f >nul 2>&1
-reg add "HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\Privacy" /v "TailoredExperiencesWithDiagnosticDataEnabled" /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKCU\SOFTWARE\Microsoft\Siuf\Rules" /v "NumberOfSIUFInPeriod" /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\Windows Error Reporting" /v "Disabled" /t REG_DWORD /d 1 /f >nul 2>&1
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\Feedback" /v "AllowTelemetry" /t REG_DWORD /d 0 /f >nul 2>&1
@@ -1726,7 +1742,7 @@ reg add "HKCU\Software\Microsoft\Input\TIPC" /v "Enabled" /t REG_DWORD /d 0 /f >
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\Device Metadata" /v "PreventDeviceMetadataFromNetwork" /t REG_DWORD /d 1 /f >nul 2>&1
 reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer" /v "ShowSyncProviderNotifications" /t REG_DWORD /d 0 /f >nul 2>&1
 
-for %%V in (ContentDeliveryAllowed FeatureManagementEnabled OemPreInstalledAppsEnabled PreInstalledAppsEnabled PreInstalledAppsEverEnabled RemediationRequired RotatingLockScreenEnabled RotatingLockScreenOverlayEnabled SilentInstalledAppsEnabled SoftLandingEnabled SubscribedContentEnabled SystemPaneSuggestionsEnabled SubscribedContent-310093Enabled SubscribedContent-314563Enabled SubscribedContent-338380Enabled SubscribedContent-338381Enabled SubscribedContent-338387Enabled SubscribedContent-338388Enabled SubscribedContent-338389Enabled SubscribedContent-338393Enabled SubscribedContent-353694Enabled SubscribedContent-353696Enabled SubscribedContent-353698Enabled) do (
+for %%V in (ContentDeliveryAllowed FeatureManagementEnabled OemPreInstalledAppsEnabled PreInstalledAppsEnabled PreInstalledAppsEverEnabled RemediationRequired RotatingLockScreenEnabled RotatingLockScreenOverlayEnabled SoftLandingEnabled SubscribedContentEnabled SubscribedContent-310093Enabled SubscribedContent-314563Enabled SubscribedContent-338380Enabled SubscribedContent-338381Enabled SubscribedContent-338387Enabled SubscribedContent-338393Enabled SubscribedContent-353694Enabled SubscribedContent-353696Enabled SubscribedContent-353698Enabled) do (
   reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager" /v %%V /t REG_DWORD /d 0 /f >nul 2>&1
 )
 
@@ -1746,7 +1762,6 @@ reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\Windows Search" /v "AllowSearc
 reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\SearchSettings" /v "SafeSearchMode" /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\SearchSettings" /v "IsAADCloudSearchEnabled" /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\SearchSettings" /v "IsMSACloudSearchEnabled" /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\SearchSettings" /v "IsDynamicSearchBoxEnabled" /t REG_DWORD /d 0 /f >nul 2>&1
 
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\System" /v "EnableActivityFeed" /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\System" /v "PublishUserActivities" /t REG_DWORD /d 0 /f >nul 2>&1
@@ -1899,9 +1914,6 @@ call :PS_CALL COINSTALLERS_CAPTURE
 reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Device Installer" /v DisableCoInstallers /t REG_DWORD /d 1 /f >nul 2>&1
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Co-installateurs tiers d%EA%sactiv%EA%s.%COLOR_RESET%
 
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Application des r%EA%glages de confidentialit%EA% compl%EA%mentaires...%COLOR_RESET%
-reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\DataCollection" /v AllowDeviceNameInTelemetry /t REG_DWORD /d 0 /f >nul 2>&1
-
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Application des r%EA%glages de confidentialit%EA% avances...%COLOR_RESET%
 call :REG_BLOCK RBLK_8 && goto :REG_DONE_RBLK_8
 REM WINOPT_REG_START RBLK_8
@@ -1918,8 +1930,6 @@ echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Optimisation navigateurs
 call :REG_BLOCK RBLK_9 && goto :REG_DONE_RBLK_9
 REM WINOPT_REG_START RBLK_9
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v HideFirstRunExperience /t REG_DWORD /d 1 /f >nul 2>&1
-reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v DiagnosticData /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v PersonalizationReportingEnabled /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKCU\Software\Policies\Microsoft\Edge" /v UserFeedbackAllowed /t REG_DWORD /d 0 /f >nul 2>&1
 REM WINOPT_REG_END RBLK_9
 :REG_DONE_RBLK_9
@@ -1927,11 +1937,19 @@ for %%B in ("Microsoft\Edge" "Google\Chrome") do (
     reg query "HKCU\Software\Policies\%%~B" /v DnsOverHttpsTemplates 2>nul | findstr /i /r /c:"REG_SZ  *https://cloudflare-dns\.com/dns-query$" >nul 2>&1
     if !errorlevel! EQU 0 reg delete "HKCU\Software\Policies\%%~B" /v DnsOverHttpsTemplates /f >nul 2>&1
 )
-call :SET_BROWSER_POLICIES setup
-if !errorlevel! EQU 0 (
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Optimisation des navigateurs demand%EA%e.%COLOR_RESET%
+if not "!AIO_MODE!"=="1" (
+    set "WINOPT_SAFE_GROUPS=privacy"
+    call :SAFE_SETTINGS apply
+    if !errorlevel! NEQ 0 set "SYSTEM_SECTION_ERROR=1"
+    set "WINOPT_SAFE_GROUPS="
+    call :SET_BROWSER_POLICIES setup
+    if !errorlevel! EQU 0 (
+        echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Optimisation des navigateurs demand%EA%e.%COLOR_RESET%
+    ) else (
+        echo %COLOR_YELLOW%[ATTENTION]%COLOR_RESET% %COLOR_WHITE%Strat%EA%gies des navigateurs appliqu%EA%es partiellement.%COLOR_RESET%
+    )
 ) else (
-    echo %COLOR_YELLOW%[ATTENTION]%COLOR_RESET% %COLOR_WHITE%Strat%EA%gies des navigateurs appliqu%EA%es partiellement.%COLOR_RESET%
+    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Optimisation des navigateurs demand%EA%e.%COLOR_RESET%
 )
 
 REM  1.10 - Desactivation du stockage reserve
@@ -2140,9 +2158,36 @@ exit /b 0
 :PREPARER_NPI
 set "NPI_DIR=%SystemRoot%\Temp\NPI_%~1%RANDOM%_%RANDOM%"
 if not exist "!NPI_DIR!" mkdir "!NPI_DIR!" >nul 2>&1
-powershell -NoProfile -Command "try{$b=Join-Path $env:WINOPT_SOURCE_DIR 'Tools\NVIDIA Inspector';$d=$env:NPI_DIR;$e=Join-Path $d 'nvidiaProfileInspector.exe';$p=Join-Path $d 'Kaylers_profile.nip';if(-not([IO.File]::Exists($e))){$s=Join-Path $b 'nvidiaProfileInspector.exe';if([IO.File]::Exists($s)){Copy-Item -LiteralPath $s -Destination $e -Force}};if(-not([IO.File]::Exists($p))){$s2=Join-Path $b 'Kaylers_profile.nip';if([IO.File]::Exists($s2)){Copy-Item -LiteralPath $s2 -Destination $p -Force}}}catch{}"
-if not exist "!NPI_DIR!\nvidiaProfileInspector.exe" curl.exe -fsSL --retry 2 --connect-timeout 15 "!WINOPT_RELEASE_BASE_URL!/Tools/NVIDIA%%20Inspector/nvidiaProfileInspector.exe" -o "!NPI_DIR!\nvidiaProfileInspector.exe" >nul 2>&1
-if not exist "!NPI_DIR!\Kaylers_profile.nip" curl.exe -fsSL --retry 2 --connect-timeout 15 "!WINOPT_RELEASE_BASE_URL!/Tools/NVIDIA%%20Inspector/Kaylers_profile.nip" -o "!NPI_DIR!\Kaylers_profile.nip" >nul 2>&1
+set "NPI_TMP=!NPI_DIR!\nvidiaProfileInspector.exe.tmp"
+set "NPI_NIP_TMP=!NPI_DIR!\Kaylers_profile.nip.tmp"
+powershell -NoProfile -Command "try{$b=Join-Path $env:WINOPT_SOURCE_DIR 'Tools\NVIDIA Inspector';$s=Join-Path $b 'nvidiaProfileInspector.exe';if([IO.File]::Exists($s)){Copy-Item -LiteralPath $s -Destination $env:NPI_TMP -Force};$s2=Join-Path $b 'Kaylers_profile.nip';if([IO.File]::Exists($s2)){Copy-Item -LiteralPath $s2 -Destination $env:NPI_NIP_TMP -Force}}catch{}"
+if exist "!NPI_TMP!" (
+    set "WINOPT_PS_ARG1=!NPI_TMP!"
+    call :PS_CALL NPI_VALIDATE
+    if !errorlevel! EQU 0 (
+        move /y "!NPI_TMP!" "!NPI_DIR!\nvidiaProfileInspector.exe" >nul 2>&1
+    ) else del /f /q "!NPI_TMP!" >nul 2>&1
+)
+if not exist "!NPI_DIR!\nvidiaProfileInspector.exe" (
+    curl.exe -fsSL --retry 2 --connect-timeout 15 --max-time 60 "!WINOPT_RELEASE_BASE_URL!/Tools/NVIDIA%%20Inspector/nvidiaProfileInspector.exe" -o "!NPI_TMP!" >nul 2>&1
+    if !errorlevel! EQU 0 if exist "!NPI_TMP!" (
+        set "WINOPT_PS_ARG1=!NPI_TMP!"
+        call :PS_CALL NPI_VALIDATE
+        if !errorlevel! EQU 0 (
+            move /y "!NPI_TMP!" "!NPI_DIR!\nvidiaProfileInspector.exe" >nul 2>&1
+        ) else del /f /q "!NPI_TMP!" >nul 2>&1
+    ) else if exist "!NPI_TMP!" del /f /q "!NPI_TMP!" >nul 2>&1
+)
+if exist "!NPI_NIP_TMP!" move /y "!NPI_NIP_TMP!" "!NPI_DIR!\Kaylers_profile.nip" >nul 2>&1
+if not exist "!NPI_DIR!\Kaylers_profile.nip" (
+    curl.exe -fsSL --retry 2 --connect-timeout 15 --max-time 60 "!WINOPT_RELEASE_BASE_URL!/Tools/NVIDIA%%20Inspector/Kaylers_profile.nip" -o "!NPI_NIP_TMP!" >nul 2>&1
+    if !errorlevel! EQU 0 if exist "!NPI_NIP_TMP!" (
+        move /y "!NPI_NIP_TMP!" "!NPI_DIR!\Kaylers_profile.nip" >nul 2>&1
+    ) else if exist "!NPI_NIP_TMP!" del /f /q "!NPI_NIP_TMP!" >nul 2>&1
+)
+set "WINOPT_PS_ARG1="
+set "NPI_TMP="
+set "NPI_NIP_TMP="
 exit /b 0
 
 :NETTOYER_NPI
@@ -2156,6 +2201,11 @@ setlocal
 set "NPI_MODE=%~1"
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Examen du profil de base NVIDIA...%COLOR_RESET%
 call :PREPARER_NPI ""
+if not exist "!NPI_DIR!\nvidiaProfileInspector.exe" (
+    echo [ERREUR] NVIDIA : nvidiaProfileInspector.exe absent ou integrite invalide.
+    call :NETTOYER_NPI
+    endlocal & exit /b 1
+)
 powershell -NoProfile -Command "$ErrorActionPreference='Stop';try{$c=@([IO.File]::ReadAllLines($env:WINOPT_SELF_BACKUP_SOURCE)|Where-Object{$_.StartsWith('::NPIPS ')}|ForEach-Object{$_.Substring(8)});& ([scriptblock]::Create($c-join[Environment]::NewLine))}catch{Write-Host ('[ERREUR] NVIDIA : '+$_.Exception.GetBaseException().Message);exit 1}"
 set "NPI_RC=!errorlevel!"
 call :NETTOYER_NPI
@@ -3436,7 +3486,12 @@ goto :TOGGLE_DEFENDER
 
 :COUPER_DEFENDER
 call :SCREEN_HEADER " COUPER DEFENDER"
-echo   %COLOR_YELLOW%Ce PC n'aura plus d'antivirus, sauf si un autre est d%EA%j%AG% install%EA%.%COLOR_RESET%
+if defined HW_AV_TIERS (
+    echo   %COLOR_GREEN%Antivirus tiers actif d%EA%tect%EA% : !HW_AV_TIERS!.%COLOR_RESET%
+) else (
+    echo   %COLOR_RED%[ATTENTION] Aucun autre antivirus actif n'a %EA%t%EA% d%EA%tect%EA% sur ce PC.%COLOR_RESET%
+    echo   %COLOR_YELLOW%Couper Defender laisse ce PC sans protection antivirus en temps r%EA%el.%COLOR_RESET%
+)
 echo   %COLOR_WHITE%Vous pourrez le remettre ici, avec [A].%COLOR_RESET%
 echo.
 call :ASK_CONFIRM "Couper Defender ? [O/N] : "
@@ -3787,6 +3842,8 @@ for %%V in (GeminiSettings AIModeSettings SearchContentSharingSettings SmartTabS
     call :DELETE_REG_VALUE_IF_PRESENT "HKLM\SOFTWARE\Policies\Google\Chrome" "%%V"
 )
 reg query "HKLM\SOFTWARE\Policies\Google\Chrome" /v GeminiSettings >nul 2>&1
+if not errorlevel 1 exit /b 1
+reg query "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v GenAILocalFoundationalModelSettings >nul 2>&1
 if not errorlevel 1 exit /b 1
 exit /b 0
 
@@ -4676,7 +4733,7 @@ call :SUBMENU_CHOICE "Applis [A-F, T, M] : " ABCDEFTM
 set "APP_CHOICE=!errorlevel!"
 if !APP_CHOICE! GEQ 8 goto :MENU_OUTILS
 if !APP_CHOICE! EQU 7 goto :SUPPRIMER_BLOATWARES_AVANCE
-if !APP_CHOICE! EQU 1 set "WINOPT_OPTIONAL_APP=Microsoft.Copilot" & set "APP_NOM=Copilot"
+if !APP_CHOICE! EQU 1 set "WINOPT_OPTIONAL_APP=Microsoft.Copilot;Microsoft.Windows.Ai.Copilot.Provider" & set "APP_NOM=Copilot"
 if !APP_CHOICE! EQU 2 set "WINOPT_OPTIONAL_APP=Clipchamp.Clipchamp" & set "APP_NOM=Clipchamp"
 if !APP_CHOICE! EQU 3 set "WINOPT_OPTIONAL_APP=MSTeams" & set "APP_NOM=Microsoft Teams"
 if !APP_CHOICE! EQU 4 set "WINOPT_OPTIONAL_APP=Microsoft.OutlookForWindows" & set "APP_NOM=Nouvel Outlook"
@@ -4686,7 +4743,7 @@ echo.
 call :ASK_CONFIRM "D%EA%sinstaller !APP_NOM! ? [O/N] : "
 if !errorlevel! NEQ 0 goto :SUPPRIMER_BLOATWARES
 call :OUTIL_DEBUT "D%EM%SINSTALLER DES APPLIS" "!APP_NOM!"
-powershell -NoProfile -Command "$ErrorActionPreference='Stop';try{$n=$env:WINOPT_OPTIONAL_APP;$a=@(Get-AppxPackage -Name $n -EA Stop);if(-not$a.Count){exit 2};foreach($p in $a){Remove-AppxPackage -Package $p.PackageFullName -EA Stop};if(@(Get-AppxPackage -Name $n -EA Stop).Count){throw 'Application encore presente'};Write-Host ('[OK] Application absente pour cet utilisateur : '+$n);exit 0}catch{Write-Host ('[ERREUR] '+$_.Exception.Message);exit 1}" >"!AIO_LOG!" 2>&1
+powershell -NoProfile -Command "$ErrorActionPreference='Stop';try{$ns=@($env:WINOPT_OPTIONAL_APP.Split(';',[StringSplitOptions]::RemoveEmptyEntries));$a=@(foreach($n in $ns){Get-AppxPackage -Name $n -EA Stop});if(-not$a.Count){exit 2};foreach($p in $a){Remove-AppxPackage -Package $p.PackageFullName -EA Stop};if(@(foreach($n in $ns){Get-AppxPackage -Name $n -EA Stop}).Count){throw 'Application encore presente'};Write-Host ('[OK] Application absente pour cet utilisateur : '+($ns -join ', '));exit 0}catch{Write-Host ('[ERREUR] '+$_.Exception.Message);exit 1}" >"!AIO_LOG!" 2>&1
 set "OUTIL_RC=!errorlevel!"
 if "!OUTIL_RC!"=="2" (
     call :OUTIL_FIN 0 "Cette appli n'est pas install%EA%e : rien %AG% faire."
@@ -5328,20 +5385,17 @@ if not exist "%WINOPT_PS_DIR%\" (
     mkdir "%WINOPT_PS_DIR%" >nul 2>&1
 )
 start "" /b "%WINOPT_PS_EXE%" -NoProfile -ExecutionPolicy Bypass -Command "$c=@(foreach($line in [IO.File]::ReadAllLines($env:WINOPT_SELF_BACKUP_SOURCE)){if($line.StartsWith('::PSHOST ')){$line.Substring(9)}});if($c[-1] -ne '#PSHOST_END'){exit 1};& ([scriptblock]::Create($c-join[Environment]::NewLine))" <nul >nul 2>&1
-set "WINOPT_PS_WAIT=0"
-:PS_START_WAIT
-if exist "%WINOPT_PS_DIR%\ready" goto :PS_START_READY
-set /a "WINOPT_PS_WAIT+=1"
-if !WINOPT_PS_WAIT! LSS 6000 goto :PS_START_WAIT
-if !WINOPT_PS_WAIT! LSS 6008 (
-    ping -n 2 127.0.0.1 >nul
-    goto :PS_START_WAIT
+for /l %%W in (1,1,80) do (
+    if exist "%WINOPT_PS_DIR%\ready" goto :PS_START_READY
+    ping -n 1 127.0.0.1 >nul
 )
-set "WINOPT_PS_WAIT="
+for /l %%W in (1,1,10) do (
+    if exist "%WINOPT_PS_DIR%\ready" goto :PS_START_READY
+    ping -n 2 127.0.0.1 >nul
+)
 exit /b 1
 
 :PS_START_READY
-set "WINOPT_PS_WAIT="
 set "WINOPT_PS_PIPE=\\.\pipe\winopt_ps_%WINOPT_PS_ID%"
 if exist "%WINOPT_PS_DIR%\startup.txt" (
     for /f "usebackq tokens=1* delims==" %%a in ("%WINOPT_PS_DIR%\startup.txt") do (
@@ -5745,7 +5799,7 @@ exit /b 0
 ::HISTPS 'D|HKLM\SYSTEM\CurrentControlSet\Control|SvcHostSplitThresholdInKB|*|3670016'
 ::HISTPS 'R|BCD\current|bootuxdisabled|*|absent'
 ::HISTPS 'R|HKCU\Control Panel\Mouse|MouseDelay|0|absent'
-::HISTPS 'R|HKCU\Control Panel\Mouse|RawMouseThrottleEnabled|0|absent'
+::HISTPS 'D|HKCU\Control Panel\Mouse|RawMouseThrottleEnabled|0|absent'
 ::HISTPS 'R|HKCU\Software\Microsoft\Windows\CurrentVersion\Policies\Attachments|SaveZoneInformation|2,1|absent'
 ::HISTPS 'P|HKCU\Software\Microsoft\Windows\CurrentVersion\Policies\Explorer|NoRecentDocsHistory|1|absent'
 ::HISTPS 'P|HKCU\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy|2048|7|0'
@@ -6280,6 +6334,7 @@ exit /b 0
 ::HISTPS     'IcmpRedirects'=@('Redirections r{ea}seau ICMP coup{ea}es (durcissement r{ea}seau)','Conserv{ea} : r{ea}glage r{ea}seau courant')
 ::HISTPS     'SourceRoutingBehavior'=@('Routage source IP coup{ea} (durcissement r{ea}seau)','Conserv{ea} : r{ea}glage r{ea}seau courant')
 ::HISTPS     'SearchOrderConfig'=@('T{ea}l{ea}chargement auto de pilotes Windows Update coup{ea} (DDU ou choix Windows)','[Entr{ea}e] Conserver si voulu (DDU), ou [O] pour r{ea}activer')
+::HISTPS     'RawMouseThrottleEnabled'=@('Limitation Windows du taux de rafra{ix}chissement souris coup{ea}e (souris haute fr{ea}quence)','[Entr{ea}e] Conserver si voulu (souris 1000+ Hz), ou [O] pour revenir au d{ea}faut Windows')
 ::HISTPS }
 ::HISTPS function Show-Item($r,$explain){
 ::HISTPS     $effet=if($r.Classe -eq 'D' -and !$r.Choix){'conserver'}elseif($r.Cible -eq 'absent'){'supprimer'}else{'remettre {ag} '+$r.Cible}
@@ -6767,6 +6822,7 @@ exit /b 0
 ::SAFEPS 'background|HKCU|Software\Policies\Microsoft\Edge\Recommended|NetworkPredictionOptions|2'
 ::SAFEPS 'background|HKCU|Software\Policies\Microsoft\Edge\Recommended|NewTabPagePrerenderEnabled|0'
 ::SAFEPS 'background|HKCU|Software\Policies\Google\Chrome\Recommended|BackgroundModeEnabled|0'
+::SAFEPS 'background|HKCU|Software\Policies\Google\Chrome\Recommended|NetworkPredictionOptions|2'
 ::SAFEPS 'legacyBackground|HKCU|Software\Policies\Microsoft\Edge|StartupBoostEnabled|0'
 ::SAFEPS 'legacyBackground|HKCU|Software\Policies\Microsoft\Edge|BackgroundModeEnabled|0'
 ::SAFEPS 'legacyBackground|HKCU|Software\Policies\Microsoft\Edge|NetworkPredictionOptions|2'
@@ -7698,11 +7754,14 @@ exit /b 0
 ::NICPS                     } finally { $ap.Dispose() }
 ::NICPS                 } catch {}
 ::NICPS             }
-::NICPS             $step = if ($logical -gt $cores -and $logical -ge 4) { 2 } elseif ($logical -ge 2) { 1 } else { 0 }
+::NICPS             $cap = [math]::Min([int]$logical, 64)
+::NICPS             $step = if ($logical -gt $cores -and $cap -ge 4) { 2 } elseif ($cap -ge 2) { 1 } else { 0 }
 ::NICPS             $rssBase = $null
 ::NICPS             if ($step -gt 0) {
-::NICPS                 for ($c = $step; $c -lt $logical; $c += $step) { if ($pinned -notcontains $c) { $rssBase = $c; break } }
-::NICPS                 if ($null -eq $rssBase) { $rssBase = $step }
+::NICPS                 $top = if ($step -eq 2) { ($cap - 1) - (($cap - 1) % 2) } else { $cap - 1 }
+::NICPS                 for ($c = $top; $c -ge $step; $c -= $step) { if ($pinned -notcontains $c -and ($step -eq 1 -or $pinned -notcontains ($c + 1))) { $rssBase = $c; break } }
+::NICPS                 if ($null -eq $rssBase) { for ($c = $top; $c -ge $step; $c -= $step) { if ($pinned -notcontains $c) { $rssBase = $c; break } } }
+::NICPS                 if ($null -eq $rssBase) { $rssBase = $top }
 ::NICPS             }
 ::NICPS             $supported = @(Get-NetAdapterRss -Name '*' -ErrorAction Stop)
 ::NICPS             $dirty = $null -eq $state
@@ -7718,12 +7777,14 @@ exit /b 0
 ::NICPS                 }
 ::NICPS                 $rssTargets[$id] = [pscustomobject]@{ Enabled = $true }
 ::NICPS             }
-::NICPS             if ($dirty) {
-::NICPS                 $baseline = if ($null -ne $state) { $state.RssBase } else { Get-RssBaseCpu }
-::NICPS                 $state = [pscustomobject]@{ Version = 1; RssBasePresent = $null -ne $baseline; RssBase = $baseline; Adapters = @($saved.Values) }
-::NICPS                 Save-NetState 'NicRss' $state
+::NICPS             if ($rssTargets.Count -gt 0) {
+::NICPS                 if ($dirty) {
+::NICPS                     $baseline = if ($null -ne $state) { $state.RssBase } else { Get-RssBaseCpu }
+::NICPS                     $state = [pscustomobject]@{ Version = 1; RssBasePresent = $null -ne $baseline; RssBase = $baseline; Adapters = @($saved.Values) }
+::NICPS                     Save-NetState 'NicRss' $state
+::NICPS                 }
+::NICPS                 if ($null -ne $rssBase) { Set-RssBaseCpu $rssBase }
 ::NICPS             }
-::NICPS             if ($null -ne $rssBase) { Set-RssBaseCpu $rssBase }
 ::NICPS         }
 ::NICPS         foreach ($adapter in $adapters) {
 ::NICPS             try { Set-AdapterRssProfile $adapter } catch { $script:failed = $true }
@@ -8211,6 +8272,10 @@ exit /b 0
 ::PSHOST     $res += 'CONSEIL:' + $advice
 ::PSHOST     $res += 'RAISON:' + ($why -replace '[^\w ,.-]', '')
 ::PSHOST     if (Test-Path -LiteralPath ($env:LOCALAPPDATA + '\VALORANT\Saved\Config')) { $res += 'VALORANT:1' }
+::PSHOST     try {
+::PSHOST         $av = @(Get-CimInstance -Namespace root/SecurityCenter2 -ClassName AntiVirusProduct -EA SilentlyContinue | Where-Object { $_.instanceGuid -ne '{D68DDC3A-831F-4fae-9E44-DA132C1ACF46}' -and $_.displayName -and $_.displayName -notmatch 'Windows Defender|Microsoft Defender' -and (([int]$_.productState -band 0x1000) -ne 0) } | ForEach-Object { ($_.displayName -replace '[^\w ,.-]', '').Trim() } | Where-Object { $_ } | Select-Object -Unique)
+::PSHOST         if ($av.Count) { $res += 'AVTIERS:' + ($av -join ', ') }
+::PSHOST     } catch {}
 ::PSHOST     $names = @(foreach ($k in $extras.Keys) { if ($k -ne 'Microsoft.Copilot') { $extras[$k] } })
 ::PSHOST     for ($i = 0; $i -lt $names.Count; $i += 3) {
 ::PSHOST         $res += @('APPLIS:', 'APPLIS2:', 'APPLIS3:')[$i / 3] + ($names[$i..($i+2)] -join ', ')
@@ -8218,9 +8283,10 @@ exit /b 0
 ::PSHOST     if ([string]$savedProfile.Choix -cmatch '^[ABC][AB][AB][ABC][ABN]?$') {
 ::PSHOST         $choice = [string]$savedProfile.Choix
 ::PSHOST         $noCopilot = (Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsCopilot' -EA SilentlyContinue).TurnOffWindowsCopilot
+::PSHOST         $noIaNav = ((Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Google\Chrome' -EA SilentlyContinue).GeminiSettings -eq 1) -or ((Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' -EA SilentlyContinue).GenAILocalFoundationalModelSettings -eq 1)
 ::PSHOST         $noWidgets = (Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Dsh' -EA SilentlyContinue).AllowNewsAndInterests
 ::PSHOST         if ($choice[0] -eq 'A' -and $noWidgets -ne 0) { $choice = 'B' + $choice.Substring(1) }
-::PSHOST         if ($choice[0] -ne 'C' -and $noCopilot -ne 1) { $choice = 'C' + $choice.Substring(1) }
+::PSHOST         if ($choice[0] -ne 'C' -and $noCopilot -ne 1 -and -not $noIaNav) { $choice = 'C' + $choice.Substring(1) }
 ::PSHOST         $motion = (Get-ItemProperty 'HKCU:\Control Panel\Desktop\WindowMetrics' -EA SilentlyContinue).MinAnimate
 ::PSHOST         $secu = [string]$choice[3]
 ::PSHOST         if ($secu -ne 'A' -and (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management' -EA SilentlyContinue).FeatureSettingsOverride -ne 33554435) { $secu = 'A' }
@@ -8731,7 +8797,7 @@ exit /b 0
 ::PSHOST         try { $items = (New-Object IO.DirectoryInfo $folder).GetFileSystemInfos() } catch { return }
 ::PSHOST         foreach ($item in $items) {
 ::PSHOST             $p = $item.FullName
-::PSHOST             if ($item.Name -like 'winopt_ps_*' -or $item.Name -like 'WinOpt_Runtimes_*' -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { continue }
+::PSHOST             if ($item.Name -like 'WinOpt_Runtimes_*' -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { continue }
 ::PSHOST             $protected = $false
 ::PSHOST             foreach ($k in $keep) { if ($k -eq $p -or $k.StartsWith($p + '\', [StringComparison]::OrdinalIgnoreCase)) { $protected = $true; break } }
 ::PSHOST             if ($protected) { continue }
@@ -8746,7 +8812,7 @@ exit /b 0
 ::PSHOST         }
 ::PSHOST     }
 ::PSHOST     $win = $env:SystemRoot; $la = $env:LOCALAPPDATA; $pd = $env:ProgramData
-::PSHOST     foreach ($d in @($env:TEMP, ($win + '\Temp') | Select-Object -Unique)) { & $sweep $d $limit $null $true }
+::PSHOST     foreach ($d in @($env:TEMP, ($win + '\Temp'), ($pd + '\WindowsOptimizer\tmp') | Select-Object -Unique)) { & $sweep $d $limit $null $true }
 ::PSHOST     & $sweep ($win + '\Servicing\LC') $limit '*.tmp' $false
 ::PSHOST     foreach ($d in ($win + '\Minidump'), ($win + '\LiveKernelReports'), ($win + '\System32\Sysdata'), ($la + '\CrashDumps')) { & $sweep $d $month $null $false }
 ::PSHOST     try { foreach ($f in (New-Object IO.DirectoryInfo $win).GetFiles('*.dmp')) { if ($f.CreationTime -lt $month -and $f.LastWriteTime -lt $month) { $sz = $f.Length; try { $f.Delete(); $st.Freed += $sz } catch {} } } } catch {}
@@ -8784,7 +8850,7 @@ exit /b 0
 ::PSHOST     }
 ::PSHOST     try { $st.Freed += [long](Get-DeliveryOptimizationPerfSnap -ErrorAction Stop).CacheSizeBytes; Delete-DeliveryOptimizationCache -Force -ErrorAction Stop } catch {}
 ::PSHOST     $mb = [int]($st.Freed / 1MB)
-::PSHOST     $txt = if ($mb -ge 1024) { ('{0:N1} Go' -f ($st.Freed / 1GB)) } elseif ($mb -gt 1) { [string]$mb + ' Mo' } else { '' }
+::PSHOST     $txt = if ($mb -ge 1024) { ('{0:N1} Go' -f ($st.Freed / 1GB)) } elseif ($mb -gt 1) { [string]$mb + ' Mo' } else { '-' }
 ::PSHOST     $winOld = if ([IO.Directory]::Exists($env:SystemDrive + '\Windows.old')) { '1' } else { '0' }
 ::PSHOST     [IO.File]::WriteAllText((Join-Path $workDir 'clean.txt'), ([string]$mb + '|' + $txt + '|' + $winOld), [Text.Encoding]::ASCII)
 ::PSHOST     return 0
@@ -9090,6 +9156,15 @@ exit /b 0
 ::PSHOST         'STR_VALIDATE' {
 ::PSHOST             try {
 ::PSHOST                 return (Test-PeFile $v['STR_TMP'])
+::PSHOST             } catch { return 1 }
+::PSHOST         }
+::PSHOST         'NPI_VALIDATE' {
+::PSHOST             try {
+::PSHOST                 $p = $v['ARG1']
+::PSHOST                 if (-not $p -or -not [IO.File]::Exists($p)) { return 1 }
+::PSHOST                 if ((Test-PeFile $p) -ne 0) { return 1 }
+::PSHOST                 if ((Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash -ine '8B9F830BD8D68EDE4D54E5959DA33CACFD8A2A475ED348F21A0A2E319E3AC806') { return 1 }
+::PSHOST                 return 0
 ::PSHOST             } catch { return 1 }
 ::PSHOST         }
 ::PSHOST         'REG_BLOCK' {
@@ -9770,7 +9845,7 @@ exit /b 0
 ::PSHOST                     if (-not (Test-Path -LiteralPath $exe) -and (Test-Path -LiteralPath (Join-Path $oldDir 'SetTimerResolution.exe'))) {
 ::PSHOST                         Move-Item -LiteralPath (Join-Path $oldDir 'SetTimerResolution.exe') -Destination $exe -Force -EA SilentlyContinue
 ::PSHOST                     }
-::PSHOST                     if ((Test-Path -LiteralPath $exe) -and (Get-Item -LiteralPath $exe).Length -lt 10000) { Remove-Item -LiteralPath $exe -Force -EA SilentlyContinue }
+::PSHOST                     if ((Test-Path -LiteralPath $exe) -and (& ([scriptblock]::Create($verify)) $exe) -ne 0) { Remove-Item -LiteralPath $exe -Force -EA SilentlyContinue }
 ::PSHOST                     if (-not (Test-Path -LiteralPath $exe)) {
 ::PSHOST                         $tmp = $exe + '.download'
 ::PSHOST                         $localSrc = Join-Path $srcDir 'Tools\Timer & Interrupt\SetTimerResolution.exe'

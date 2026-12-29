@@ -68,7 +68,7 @@ Le script regarde seulement si le PC est portable ou fixe, sa carte graphique, s
 <details>
 <summary>Ce que le nettoyage automatique efface, et ce qu'il garde</summary>
 
-Il efface les fichiers temporaires de Windows et de votre compte qui datent d'avant le dernier démarrage et de plus d'un jour, les rapports de plantage de plus de 30 jours et le cache de partage des mises à jour. Il ne touche ni à la corbeille, ni à `Windows.old`, ni à vos dossiers. Le nettoyage complet reste dans [Nettoyage et outils](#autres-outils--a).
+Il efface les fichiers temporaires de Windows et de votre compte, les journaux (CBS, DISM, OneDrive, Defender) et caches d'applications qui datent d'avant le dernier démarrage et de plus d'un jour, les rapports de plantage et vidages mémoire de plus de 30 jours, les téléchargements Windows Update de plus de 7 jours (hors redémarrage en attente) et le cache d'optimisation de livraison. Il ne touche ni à la corbeille, ni à `Windows.old`, ni à vos dossiers. Le nettoyage complet reste dans [Nettoyage et outils](#autres-outils--a).
 
 </details>
 
@@ -262,7 +262,7 @@ Un redémarrage est recommandé après un parcours complet et nécessaire quand 
 <details>
 <summary><strong>Le nettoyage supprime-t-il mes documents ?</strong></summary>
 
-Non. Celui de **Tout optimiser** n'efface que d'anciens fichiers temporaires. Le nettoyage en profondeur, **[A] → [N]**, vide en plus la corbeille, des caches et des fichiers de diagnostic. La suppression de `Windows.old`, proposée séparément, peut effacer d'anciennes données et retire la possibilité de revenir à la précédente installation de Windows par ce dossier.
+Non. Celui de **Tout optimiser** n'efface que d'anciens fichiers temporaires, journaux et caches. Le nettoyage en profondeur, **[A] → [N]**, vide en plus la corbeille, des caches et des fichiers de diagnostic. La suppression de `Windows.old`, proposée séparément, peut effacer d'anciennes données et retire la possibilité de revenir à la précédente installation de Windows par ce dossier.
 
 </details>
 
