@@ -2615,12 +2615,16 @@ REM  6.3 - Win8 Scaling (Profil GAMING uniquement)
 echo %COLOR_CYAN%[IGNORE]%COLOR_RESET% %COLOR_WHITE%Mise %AG% l'%EA%chelle Windows conserv%EA%e.%COLOR_RESET%
 
 REM  6.4 - MSI Mode Universel (Latence Peripheriques)
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%R%EA%glage des interruptions USB...%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%R%EA%glage des interruptions USB, Audio HD et affinit%EA% IRQ...%COLOR_RESET%
 set "STEP_ERRORS=0"
 call :SET_DEVICE_MSI_PROFILE USB !PROFIL_USAGE!
 if !errorlevel! NEQ 0 set /a "STEP_ERRORS+=1"
+call :SET_DEVICE_MSI_PROFILE Audio !PROFIL_USAGE!
+if !errorlevel! NEQ 0 set /a "STEP_ERRORS+=1"
+call :SET_IRQ_AFFINITY_PROFILE !PROFIL_USAGE!
+if !errorlevel! NEQ 0 set /a "STEP_ERRORS+=1"
 if not "!STEP_ERRORS!"=="0" set "PERIPH_SECTION_ERROR=1"
-call :STEP_RESULT "Interruptions USB reglees" "" "Reglage MSI USB applique partiellement"
+call :STEP_RESULT "Interruptions USB, Audio HD et affinite IRQ reglees" "" "Reglage MSI/IRQ applique partiellement"
 
 
 
@@ -5257,6 +5261,11 @@ set "WINOPT_PS_ARG2=%~2"
 call :PS_CALL MSI_PROFILE
 exit /b !errorlevel!
 
+:SET_IRQ_AFFINITY_PROFILE
+set "WINOPT_PS_ARG1=%~1"
+call :PS_CALL IRQ_AFFINITY
+exit /b !errorlevel!
+
 :SET_TCP_PROFILE
 setlocal
 call :PS_CALL NETSH_TCP "%~1"
@@ -6477,6 +6486,8 @@ exit /b 0
 ::HISTPS     if($okCi){try{if($okCi.GetValue('Captured') -eq 1){$notes+='Votre ancien reglage DisableCoInstallers est sauvegarde. [D] le remet.'}}finally{$okCi.Dispose()}}
 ::HISTPS     $okSvc=$lm.OpenSubKey('SOFTWARE\WindowsOptimizer\Services',$false)
 ::HISTPS     if($okSvc){try{if($okSvc.ValueCount -gt 0){$notes+=('L''etat d''origine de '+$okSvc.ValueCount+' services est sauvegarde. [D] le remet.')}}finally{$okSvc.Dispose()}}
+::HISTPS     $okIrq=$lm.OpenSubKey('SOFTWARE\WindowsOptimizer\IrqAffinity',$false)
+::HISTPS     if($okIrq){try{if($okIrq.SubKeyCount -gt 0){$notes+=('Affinit{ea} IRQ d''origine de '+$okIrq.SubKeyCount+' p{ea}riph{ea}rique(s) sauvegard{ea}e. [D] la remet.')}}finally{$okIrq.Dispose()}}
 ::HISTPS     foreach($v in 'useplatformclock','useplatformtick','tscsyncpolicy'){if($bcd -match ('(?im)^'+$v+'\s')){$legacy+=('BCD '+$v)}}
 ::HISTPS     if($legacy.Count){$notes+=('Anciens elements du timer : '+($legacy -join ', ')+'. Tout optimiser les retire.')}
 ::HISTPS     if($env:WINOPT_HISTORY_NV -and $null -eq $cache.Nvc){$notes+='Profil NVIDIA non lu : verifiez le pilote et Profile Inspector.'}
@@ -6493,6 +6504,108 @@ exit /b 0
 ::HISTPS     if($gaming -notcontains $false){Show-Line '[OK] NTFS : r{ea}glages du profil Jouer en place.'}
 ::HISTPS     elseif($stock -notcontains $false){Show-Line '[INFO] NTFS : valeurs de Windows, comme hors du profil Jouer. Le profil Jouer les accelere.'}
 ::HISTPS     else{Show-Line ('[A VERIFIER] NTFS : ni profil Jouer ni Windows ('+($now -join ', ')+'). Relancez Tout optimiser.')}
+::HISTPS }
+::HISTPS function Write-GamingHealth{
+::HISTPS     $lm=[Microsoft.Win32.Registry]::LocalMachine
+::HISTPS     $cu=[Microsoft.Win32.Registry]::CurrentUser
+::HISTPS     $hints=@()
+::HISTPS     $biosModel=''
+::HISTPS     $bk=$lm.OpenSubKey('HARDWARE\DESCRIPTION\System\BIOS',$false)
+::HISTPS     if($bk){try{$biosModel=([string]$bk.GetValue('SystemProductName')+' '+[string]$bk.GetValue('SystemManufacturer'))}finally{$bk.Dispose()}}
+::HISTPS     $isVm=$biosModel -match 'Virtual|VMware|VirtualBox|KVM|QEMU|Xen|Parallels|Bochs|Hyper-V'
+::HISTPS     $isLaptop=$false
+::HISTPS     $ak=$lm.OpenSubKey('SYSTEM\CurrentControlSet\Enum\ACPI\PNP0C0A',$false)
+::HISTPS     if($ak){$isLaptop=$true;$ak.Dispose()}
+::HISTPS     try{
+::HISTPS         if(Get-Process -Name 'flux' -ErrorAction SilentlyContinue){
+::HISTPS             $fk=$cu.OpenSubKey('Software\Michael Herf\flux\Preferences',$false)
+::HISTPS             if($fk){
+::HISTPS                 try{
+::HISTPS                     $ws=$fk.GetValue('WideSlider',$null);$late=$fk.GetValue('Late',$null);$fix=$fk.GetValue('fix1803',$null)
+::HISTPS                     $night=($ws -eq 1) -or ($null -ne $late -and [int]$late -gt 0 -and [int]$late -lt 1900)
+::HISTPS                     if($night -and $fix -ne 1){$hints+='[A VERIFIER] f.lux nuit force DWM (+10 ms) ; excluez le plein {ea}cran.'}
+::HISTPS                 }finally{$fk.Dispose()}
+::HISTPS             }
+::HISTPS         }
+::HISTPS     }catch{}
+::HISTPS     if(!$isVm){
+::HISTPS         try{
+::HISTPS             $hdaIntx=$false;$gpuOn0=$false;$nicOn0=$false
+::HISTPS             foreach($pk in @(Get-ChildItem -Path 'HKLM:\SYSTEM\CurrentControlSet\Enum\PCI\*\*' -ErrorAction SilentlyContinue)){
+::HISTPS                 try{
+::HISTPS                     $svc=[string]$pk.GetValue('Service');$cls=[string]$pk.GetValue('ClassGUID')
+::HISTPS                     if($svc -ieq 'HDAudBus' -or $cls -ieq '{4d36e96c-e325-11ce-bfc1-08002be10318}'){
+::HISTPS                         $mp=$pk.OpenSubKey('Device Parameters\Interrupt Management\MessageSignaledInterruptProperties',$false)
+::HISTPS                         if($mp){try{if($mp.GetValue('MSISupported',$null) -ne 1){$hdaIntx=$true}}finally{$mp.Dispose()}}
+::HISTPS                     }elseif($cls -ieq '{4d36e968-e325-11ce-bfc1-08002be10318}'){
+::HISTPS                         $ap=$pk.OpenSubKey('Device Parameters\Interrupt Management\Affinity Policy',$false)
+::HISTPS                         $pol=if($ap){try{$ap.GetValue('DevicePolicy',$null)}finally{$ap.Dispose()}}else{$null}
+::HISTPS                         if($pol -ne 4){$gpuOn0=$true}
+::HISTPS                     }
+::HISTPS                 }catch{}
+::HISTPS             }
+::HISTPS             if($hdaIntx){$hints+='[A VERIFIER] Audio HD PCI sans mode MSI (INTx) ; profil Jeu active MSI.'}
+::HISTPS             if(!$isLaptop -and [Environment]::ProcessorCount -ge 4){
+::HISTPS                 $mouseOn0=$false
+::HISTPS                 foreach($m in @(Get-PnpDevice -Class Mouse -Status OK -ErrorAction SilentlyContinue | Where-Object {$_.InstanceId -like 'HID\*'})){
+::HISTPS                     $cur=$m.InstanceId
+::HISTPS                     for($hop=0;$hop -lt 8 -and $cur -and $cur -notlike 'PCI\*';$hop++){
+::HISTPS                         $cur=[string](Get-PnpDeviceProperty -InstanceId $cur -KeyName 'DEVPKEY_Device_Parent' -ErrorAction SilentlyContinue).Data
+::HISTPS                     }
+::HISTPS                     if($cur -like 'PCI\*'){
+::HISTPS                         $ap=$lm.OpenSubKey('SYSTEM\CurrentControlSet\Enum\'+$cur+'\Device Parameters\Interrupt Management\Affinity Policy',$false)
+::HISTPS                         $pol=if($ap){try{$ap.GetValue('DevicePolicy',$null)}finally{$ap.Dispose()}}else{$null}
+::HISTPS                         if($pol -ne 4){$mouseOn0=$true;break}
+::HISTPS                     }
+::HISTPS                 }
+::HISTPS                 foreach($na in @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object {$_.Status -eq 'Up' -and $_.PnPDeviceID -like 'PCI\*'})){
+::HISTPS                     $ap=$lm.OpenSubKey('SYSTEM\CurrentControlSet\Enum\'+$na.PnPDeviceID+'\Device Parameters\Interrupt Management\Affinity Policy',$false)
+::HISTPS                     $pol=if($ap){try{$ap.GetValue('DevicePolicy',$null)}finally{$ap.Dispose()}}else{$null}
+::HISTPS                     if($pol -ne 4){$nicOn0=$true;break}
+::HISTPS                 }
+::HISTPS                 if($mouseOn0 -and ($gpuOn0 -or $nicOn0)){$hints+='[A VERIFIER] Souris USB (xHCI) partage CPU 0 avec GPU/r{ea}seau.'}
+::HISTPS             }
+::HISTPS         }catch{}
+::HISTPS     }
+::HISTPS     try{
+::HISTPS         if((Get-Process -Name 'GameInputRawInputProxy' -ErrorAction SilentlyContinue) -and (Get-Service -Name 'GameInputRedistService' -ErrorAction SilentlyContinue | Where-Object Status -eq 'Running') -and (Get-Service -Name 'GameInputSvc' -ErrorAction SilentlyContinue)){
+::HISTPS             $hints+='[A VERIFIER] Double service GameInput actif (proxy Raw Input).'
+::HISTPS         }
+::HISTPS     }catch{}
+::HISTPS     try{
+::HISTPS         $cs=Get-CimInstance Win32_ComputerSystem -Property TotalPhysicalMemory -ErrorAction SilentlyContinue
+::HISTPS         $ramGb=if($cs -and $cs.TotalPhysicalMemory){[math]::Round($cs.TotalPhysicalMemory/1GB,0)}else{0}
+::HISTPS         if($ramGb -gt 0 -and $ramGb -le 16){
+::HISTPS             $mm=Get-MMAgent -ErrorAction SilentlyContinue
+::HISTPS             if($mm -and $mm.MemoryCompression -eq $false){
+::HISTPS                 $mk=$lm.OpenSubKey('SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management',$false)
+::HISTPS                 $pf=if($mk){try{@($mk.GetValue('PagingFiles',$null))}finally{$mk.Dispose()}}else{@()}
+::HISTPS                 if(@($pf | Where-Object {$_ -match '(\?\:\\pagefile\.sys|\s0\s+0\s*$)'}).Count){
+::HISTPS                     $hints+='[A VERIFIER] RAM <= 16 Go sans compression et pagefile dynamique.'
+::HISTPS                 }
+::HISTPS             }
+::HISTPS         }
+::HISTPS     }catch{}
+::HISTPS     try{
+::HISTPS         $evts=@(Get-WinEvent -FilterHashtable @{LogName='System';StartTime=(Get-Date).AddDays(-7);ProviderName=@('Display','nvlddmkm','Microsoft-Windows-WHEA-Logger','Microsoft-Windows-Kernel-Power')} -MaxEvents 200 -ErrorAction SilentlyContinue)
+::HISTPS         $tdr=@($evts | Where-Object {$_.ProviderName -eq 'Display' -and $_.Id -eq 4101}).Count
+::HISTPS         $nv=@($evts | Where-Object {$_.ProviderName -eq 'nvlddmkm' -and $_.Level -in 1,2}).Count
+::HISTPS         $whea=@($evts | Where-Object {$_.ProviderName -eq 'Microsoft-Windows-WHEA-Logger' -and $_.Level -in 1,2,3}).Count
+::HISTPS         $kp41=@($evts | Where-Object {$_.ProviderName -eq 'Microsoft-Windows-Kernel-Power' -and $_.Id -eq 41}).Count
+::HISTPS         $st=@()
+::HISTPS         if($tdr){$st+="TDR=$tdr"};if($nv){$st+="nvlddmkm=$nv"};if($whea){$st+="WHEA=$whea"};if($kp41){$st+="KP41=$kp41"}
+::HISTPS         if($st.Count){$hints+=('[A VERIFIER] Stabilit{ea} 7j - '+($st -join ', ')+'.')}
+::HISTPS     }catch{}
+::HISTPS     if(!$isVm){
+::HISTPS         try{
+::HISTPS             $hi=@()
+::HISTPS             foreach($pr in @(Get-Process -Name 'Discord','msedge','chrome' -ErrorAction SilentlyContinue)){
+::HISTPS                 try{if($pr.PriorityClass -eq 'AboveNormal' -and $hi -notcontains $pr.ProcessName){$hi+=$pr.ProcessName}}catch{}
+::HISTPS             }
+::HISTPS             if($hi.Count){$hints+=('[INFO] Priorit{ea} haute en arri{eg}re-plan ('+($hi -join ', ')+').')}
+::HISTPS         }catch{}
+::HISTPS     }
+::HISTPS     foreach($h in $hints){Show-Line $h}
 ::HISTPS }
 ::HISTPS function Get-Follow{
 ::HISTPS     $seen=@{};$zone=$false
@@ -6723,6 +6836,52 @@ exit /b 0
 ::HISTPS             }
 ::HISTPS         }
 ::HISTPS     }
+::HISTPS     $qk=$lm.OpenSubKey('SOFTWARE\WindowsOptimizer\IrqAffinity',$false)
+::HISTPS     if($qk){
+::HISTPS         $subs=@()
+::HISTPS         try{$subs=@($qk.GetSubKeyNames() | Sort-Object)}finally{$qk.Dispose()}
+::HISTPS         if($subs.Count -eq 0){$lm.DeleteSubKeyTree('SOFTWARE\WindowsOptimizer\IrqAffinity',$false)}
+::HISTPS         elseif((Ask ('Retablir l affinite IRQ d origine de '+$subs.Count+' peripherique(s) ? [O/N]')) -eq 'O'){
+::HISTPS             $irqOk=0;$irqKo=0
+::HISTPS             foreach($sn in $subs){
+::HISTPS                 try{
+::HISTPS                     $ek=$lm.OpenSubKey('SOFTWARE\WindowsOptimizer\IrqAffinity\'+$sn,$false)
+::HISTPS                     if(-not $ek){continue}
+::HISTPS                     try{
+::HISTPS                         $inst=[string]$ek.GetValue('InstanceId','')
+::HISTPS                         $kEx=[int]$ek.GetValue('KeyExisted',0)
+::HISTPS                         $pPr=[int]$ek.GetValue('PolicyPresent',0);$pVal=$ek.GetValue('PolicyValue',$null)
+::HISTPS                         $mPr=[int]$ek.GetValue('MaskPresent',0);$mKd=[string]$ek.GetValue('MaskKind','Binary');$mVal=$ek.GetValue('MaskValue',$null)
+::HISTPS                     }finally{$ek.Dispose()}
+::HISTPS                     if(-not $inst){$irqKo++;continue}
+::HISTPS                     $apSub='SYSTEM\CurrentControlSet\Enum\'+$inst+'\Device Parameters\Interrupt Management\Affinity Policy'
+::HISTPS                     if($kEx -eq 0){
+::HISTPS                         $lm.DeleteSubKeyTree($apSub,$false)
+::HISTPS                         $chk=$lm.OpenSubKey($apSub,$false)
+::HISTPS                         if($chk){$chk.Dispose();throw 'del'}
+::HISTPS                     }else{
+::HISTPS                         $ak=$lm.CreateSubKey($apSub)
+::HISTPS                         if(-not $ak){throw 'open'}
+::HISTPS                         try{
+::HISTPS                             if($pPr -eq 1){$ak.SetValue('DevicePolicy',[int]$pVal,[Microsoft.Win32.RegistryValueKind]::DWord)}else{$ak.DeleteValue('DevicePolicy',$false)}
+::HISTPS                             if($mPr -eq 1){$rk=[Microsoft.Win32.RegistryValueKind]::Parse([Microsoft.Win32.RegistryValueKind],$mKd);$ak.SetValue('AssignmentSetOverride',$mVal,$rk)}else{$ak.DeleteValue('AssignmentSetOverride',$false)}
+::HISTPS                         }finally{$ak.Dispose()}
+::HISTPS                     }
+::HISTPS                     $lm.DeleteSubKeyTree('SOFTWARE\WindowsOptimizer\IrqAffinity\'+$sn,$false)
+::HISTPS                     $irqOk++
+::HISTPS                 }catch{$irqKo++}
+::HISTPS             }
+::HISTPS             $qchk=$lm.OpenSubKey('SOFTWARE\WindowsOptimizer\IrqAffinity',$false)
+::HISTPS             $rem=if($qchk){try{$qchk.SubKeyCount}finally{$qchk.Dispose()}}else{0}
+::HISTPS             if($irqKo -eq 0 -and $rem -eq 0){
+::HISTPS                 $lm.DeleteSubKeyTree('SOFTWARE\WindowsOptimizer\IrqAffinity',$false)
+::HISTPS                 Write-Host ('[OK] Affinit{ea} IRQ r{ea}tablie pour '+$irqOk+' p{ea}riph{ea}rique(s).') -ForegroundColor Green
+::HISTPS             }else{
+::HISTPS                 Write-Host ('[AVERTISSEMENT] Affinit{ea} IRQ partiellement r{ea}tablie ('+$irqOk+' ok, '+$irqKo+' {ea}chec).') -ForegroundColor Yellow
+::HISTPS             }
+::HISTPS             if($irqOk -gt 0){Write-Host 'Red{ea}marrez le PC pour appliquer l''affinit{ea} IRQ r{ea}tablie.'}
+::HISTPS         }
+::HISTPS     }
 ::HISTPS }
 ::HISTPS if($mode -eq 'restore'){Invoke-Batch $true;Restore-SavedOverrides;exit $bilan.Code}
 ::HISTPS $list=@(Find-Old)
@@ -6745,6 +6904,7 @@ exit /b 0
 ::HISTPS     if($n.D){Write-Host ('  [INFO] '+$n.D+' valeur(s) conserv{ea}e(s), peut-{ex}tre choisie(s) par vous. Pour les voir : [D].') -ForegroundColor Cyan}
 ::HISTPS     Write-Host ''
 ::HISTPS     Test-Profile
+::HISTPS     Write-GamingHealth
 ::HISTPS     $bilan.Code+=100
 ::HISTPS }
 ::HISTPS if($mode -eq 'audit'){
@@ -6759,6 +6919,7 @@ exit /b 0
 ::HISTPS     try{Get-Plans}catch{Write-Warning $_}
 ::HISTPS     Write-Checks
 ::HISTPS     Write-Ntfs
+::HISTPS     Write-GamingHealth
 ::HISTPS     Write-Host ''
 ::HISTPS     Test-Profile
 ::HISTPS }
@@ -8491,7 +8652,11 @@ exit /b 0
 ::PSHOST         $gaming = ($usage -eq '0')
 ::PSHOST         $pdir = Join-Path $env:ProgramData 'WindowsOptimizer'
 ::PSHOST         $file = Join-Path $pdir ('msi_' + $class + '_baseline.clixml')
-::PSHOST         $devices = @(Get-PnpDevice -Class $class -ErrorAction Stop)
+::PSHOST         $devices = if ($class -eq 'Audio') {
+::PSHOST             @(Get-PnpDevice -ErrorAction Stop | Where-Object { $_.InstanceId -like 'PCI\*' -and ($_.Service -ieq 'HDAudBus' -or $_.Class -ieq 'MEDIA') })
+::PSHOST         } else {
+::PSHOST             @(Get-PnpDevice -Class $class -ErrorAction Stop)
+::PSHOST         }
 ::PSHOST         if ($gaming) {
 ::PSHOST             New-Item -ItemType Directory -Path $pdir -Force | Out-Null
 ::PSHOST             $items = if (Test-Path -LiteralPath $file) { @(Import-Clixml -LiteralPath $file) } else { @() }
@@ -8503,7 +8668,7 @@ exit /b 0
 ::PSHOST                 $items += [pscustomobject]@{Path=$p;Present=$present;Kind=if($present){[string]$k.GetValueKind('MSISupported')}else{$null};Value=if($present){$k.GetValue('MSISupported',$null,[Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)}else{$null}}
 ::PSHOST                 $known[$p] = $true
 ::PSHOST             }
-::PSHOST             $items | Export-Clixml -LiteralPath $file -Force
+::PSHOST             if ($items.Count -or (Test-Path -LiteralPath $file)) { $items | Export-Clixml -LiteralPath $file -Force }
 ::PSHOST             foreach ($d in $devices) {
 ::PSHOST                 $p = 'HKLM:\SYSTEM\CurrentControlSet\Enum\' + $d.InstanceId + '\Device Parameters\Interrupt Management\MessageSignaledInterruptProperties'
 ::PSHOST                 if (Test-Path -LiteralPath $p) { New-ItemProperty -LiteralPath $p -Name MSISupported -PropertyType DWord -Value 1 -Force | Out-Null }
@@ -8518,6 +8683,160 @@ exit /b 0
 ::PSHOST             else { Remove-ItemProperty -LiteralPath $item.Path -Name MSISupported -ErrorAction SilentlyContinue }
 ::PSHOST         }
 ::PSHOST         Remove-Item -LiteralPath $file -Force
+::PSHOST         return 0
+::PSHOST     } catch { return 1 }
+::PSHOST }
+::PSHOST $sbIrqAffinity = {
+::PSHOST     param($usage)
+::PSHOST     $ErrorActionPreference = 'Stop'
+::PSHOST     $lm = [Microsoft.Win32.Registry]::LocalMachine
+::PSHOST     $bRoot = 'SOFTWARE\WindowsOptimizer\IrqAffinity'
+::PSHOST     try {
+::PSHOST         if ($usage -ne '0') {
+::PSHOST             $rk = $lm.OpenSubKey($bRoot, $false)
+::PSHOST             if (-not $rk) { return 0 }
+::PSHOST             $subs = @(); try { $subs = @($rk.GetSubKeyNames()) } finally { $rk.Dispose() }
+::PSHOST             $ko = 0
+::PSHOST             foreach ($sn in $subs) {
+::PSHOST                 try {
+::PSHOST                     $ek = $lm.OpenSubKey($bRoot + '\' + $sn, $false)
+::PSHOST                     if (-not $ek) { continue }
+::PSHOST                     try {
+::PSHOST                         $inst = [string]$ek.GetValue('InstanceId', '')
+::PSHOST                         $kEx = [int]$ek.GetValue('KeyExisted', 0)
+::PSHOST                         $pPr = [int]$ek.GetValue('PolicyPresent', 0); $pVal = $ek.GetValue('PolicyValue', $null)
+::PSHOST                         $mPr = [int]$ek.GetValue('MaskPresent', 0); $mKd = [string]$ek.GetValue('MaskKind', 'Binary'); $mVal = $ek.GetValue('MaskValue', $null)
+::PSHOST                     } finally { $ek.Dispose() }
+::PSHOST                     if (-not $inst) { $ko++; continue }
+::PSHOST                     $apSub = 'SYSTEM\CurrentControlSet\Enum\' + $inst + '\Device Parameters\Interrupt Management\Affinity Policy'
+::PSHOST                     if ($kEx -eq 0) {
+::PSHOST                         $lm.DeleteSubKeyTree($apSub, $false)
+::PSHOST                     } else {
+::PSHOST                         $ak = $lm.CreateSubKey($apSub)
+::PSHOST                         try {
+::PSHOST                             if ($pPr -eq 1) { $ak.SetValue('DevicePolicy', [int]$pVal, [Microsoft.Win32.RegistryValueKind]::DWord) } else { $ak.DeleteValue('DevicePolicy', $false) }
+::PSHOST                             if ($mPr -eq 1) { $rkKind = [Microsoft.Win32.RegistryValueKind]::Parse([Microsoft.Win32.RegistryValueKind], $mKd); $ak.SetValue('AssignmentSetOverride', $mVal, $rkKind) } else { $ak.DeleteValue('AssignmentSetOverride', $false) }
+::PSHOST                         } finally { $ak.Dispose() }
+::PSHOST                     }
+::PSHOST                     $lm.DeleteSubKeyTree($bRoot + '\' + $sn, $false)
+::PSHOST                 } catch { $ko++ }
+::PSHOST             }
+::PSHOST             $rchk = $lm.OpenSubKey($bRoot, $false)
+::PSHOST             $rem = if ($rchk) { try { $rchk.SubKeyCount } finally { $rchk.Dispose() } } else { 0 }
+::PSHOST             if ($ko -eq 0 -and $rem -eq 0) { $lm.DeleteSubKeyTree($bRoot, $false) }
+::PSHOST             if ($ko -gt 0) { return 1 }; return 0
+::PSHOST         }
+::PSHOST         $biosModel = ''
+::PSHOST         $bk = $lm.OpenSubKey('HARDWARE\DESCRIPTION\System\BIOS', $false)
+::PSHOST         if ($bk) { try { $biosModel = ([string]$bk.GetValue('SystemProductName') + ' ' + [string]$bk.GetValue('SystemManufacturer')) } finally { $bk.Dispose() } }
+::PSHOST         if ($biosModel -match 'Virtual|VMware|VirtualBox|KVM|QEMU|Xen|Parallels|Bochs|Hyper-V') { return 0 }
+::PSHOST         $isLap = $false
+::PSHOST         $akLap = $lm.OpenSubKey('SYSTEM\CurrentControlSet\Enum\ACPI\PNP0C0A', $false)
+::PSHOST         if ($akLap) { $isLap = $true; $akLap.Dispose() }
+::PSHOST         if (-not $isLap) {
+::PSHOST             $enc = Get-CimInstance Win32_SystemEnclosure -Property ChassisTypes -ErrorAction SilentlyContinue
+::PSHOST             if ($enc -and $enc.ChassisTypes) { foreach ($t in $enc.ChassisTypes) { if (@(8,9,10,11,14,30,31,32) -contains $t) { $isLap = $true; break } } }
+::PSHOST         }
+::PSHOST         if ($isLap) { return 0 }
+::PSHOST         $cpu = @(Get-CimInstance Win32_Processor -Property NumberOfCores,NumberOfLogicalProcessors -ErrorAction Stop)
+::PSHOST         $cores = ($cpu | Measure-Object NumberOfCores -Sum).Sum
+::PSHOST         $logical = ($cpu | Measure-Object NumberOfLogicalProcessors -Sum).Sum
+::PSHOST         if ($logical -lt 4) { return 0 }
+::PSHOST         $cap = [math]::Min([int]$logical, 64)
+::PSHOST         $step = if ($logical -gt $cores -and $cap -ge 4) { 2 } else { 1 }
+::PSHOST         $mouseCpu = $step
+::PSHOST         $pinned = @($mouseCpu)
+::PSHOST         $owned = @{}
+::PSHOST         $rk = $lm.OpenSubKey($bRoot, $false)
+::PSHOST         if ($rk) {
+::PSHOST             try {
+::PSHOST                 foreach ($sn in $rk.GetSubKeyNames()) {
+::PSHOST                     $ek = $rk.OpenSubKey($sn, $false)
+::PSHOST                     if ($ek) { try { $id = [string]$ek.GetValue('InstanceId', ''); if ($id) { $owned[$id.ToUpperInvariant()] = $sn } } finally { $ek.Dispose() } }
+::PSHOST                 }
+::PSHOST             } finally { $rk.Dispose() }
+::PSHOST         }
+::PSHOST         foreach ($pKey in @(Get-ChildItem -Path 'HKLM:\SYSTEM\CurrentControlSet\Enum\PCI\*\*' -ErrorAction SilentlyContinue)) {
+::PSHOST             try {
+::PSHOST                 $iid = $pKey.Name -replace '^HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Enum\\', ''
+::PSHOST                 if ($owned.ContainsKey($iid.ToUpperInvariant())) { continue }
+::PSHOST                 $ap = $pKey.OpenSubKey('Device Parameters\Interrupt Management\Affinity Policy', $false)
+::PSHOST                 if (-not $ap) { continue }
+::PSHOST                 try {
+::PSHOST                     if ($ap.GetValue('DevicePolicy') -ne 4) { continue }
+::PSHOST                     $raw = $ap.GetValue('AssignmentSetOverride')
+::PSHOST                     [uint64]$mask = 0
+::PSHOST                     if ($raw -is [byte[]]) { for ($i = 0; $i -lt [math]::Min($raw.Length, 8); $i++) { $mask = $mask -bor ([uint64]$raw[$i] -shl (8 * $i)) } }
+::PSHOST                     elseif ($null -ne $raw) { $mask = [uint64]$raw }
+::PSHOST                     for ($b = 0; $b -lt $cap; $b++) { if ($mask -band ([uint64]1 -shl $b)) { $pinned += $b } }
+::PSHOST                 } finally { $ap.Dispose() }
+::PSHOST             } catch {}
+::PSHOST         }
+::PSHOST         $top = if ($step -eq 2) { ($cap - 1) - (($cap - 1) % 2) } else { $cap - 1 }
+::PSHOST         $nicCpu = $null
+::PSHOST         for ($c = $top; $c -ge $step; $c -= $step) { if ($pinned -notcontains $c -and ($step -eq 1 -or $pinned -notcontains ($c + 1))) { $nicCpu = $c; break } }
+::PSHOST         if ($null -eq $nicCpu) { for ($c = $top; $c -ge $step; $c -= $step) { if ($pinned -notcontains $c) { $nicCpu = $c; break } } }
+::PSHOST         if ($null -eq $nicCpu) { $nicCpu = if ($top -ne $mouseCpu) { $top } else { $cap - 1 } }
+::PSHOST         $targets = @()
+::PSHOST         $seenInst = @{}
+::PSHOST         foreach ($m in @(Get-PnpDevice -Class Mouse -Status OK -ErrorAction SilentlyContinue | Where-Object { $_.InstanceId -like 'HID\*' })) {
+::PSHOST             $cur = $m.InstanceId
+::PSHOST             for ($hop = 0; $hop -lt 8 -and $cur -and $cur -notlike 'PCI\*'; $hop++) {
+::PSHOST                 $cur = [string](Get-PnpDeviceProperty -InstanceId $cur -KeyName 'DEVPKEY_Device_Parent' -ErrorAction SilentlyContinue).Data
+::PSHOST             }
+::PSHOST             if ($cur -like 'PCI\*' -and -not $seenInst.ContainsKey($cur.ToUpperInvariant())) {
+::PSHOST                 $pk = $lm.OpenSubKey('SYSTEM\CurrentControlSet\Enum\' + $cur, $false)
+::PSHOST                 $isUsb = $false
+::PSHOST                 if ($pk) { try { $isUsb = ([string]$pk.GetValue('Service') -match '^(USBXHCI|USBEHCI|USBOHCI|USBUHCI)$') -or ([string]$pk.GetValue('ClassGUID') -ieq '{36fc9e60-c465-11cf-8056-444553540000}') } finally { $pk.Dispose() } }
+::PSHOST                 if ($isUsb) { $seenInst[$cur.ToUpperInvariant()] = $true; $targets += [pscustomobject]@{ Id = $cur; Cpu = $mouseCpu } }
+::PSHOST             }
+::PSHOST         }
+::PSHOST         $rssMap = @{}; foreach ($r in @(Get-NetAdapterRss -Name '*' -ErrorAction SilentlyContinue)) { $rssMap[$r.Name] = $r }
+::PSHOST         foreach ($na in @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' -and $_.PnPDeviceID -like 'PCI\*' })) {
+::PSHOST             $r = $rssMap[$na.Name]
+::PSHOST             $hasRss = ($null -ne $r -and $r.Enabled -and $r.NumberOfReceiveQueues -gt 1)
+::PSHOST             if (-not $hasRss -and -not $seenInst.ContainsKey($na.PnPDeviceID.ToUpperInvariant())) {
+::PSHOST                 $seenInst[$na.PnPDeviceID.ToUpperInvariant()] = $true
+::PSHOST                 $targets += [pscustomobject]@{ Id = $na.PnPDeviceID; Cpu = $nicCpu }
+::PSHOST             }
+::PSHOST         }
+::PSHOST         foreach ($t in $targets) {
+::PSHOST             $imSub = 'SYSTEM\CurrentControlSet\Enum\' + $t.Id + '\Device Parameters\Interrupt Management'
+::PSHOST             $imk = $lm.OpenSubKey($imSub, $false)
+::PSHOST             if (-not $imk) { continue }
+::PSHOST             $imk.Dispose()
+::PSHOST             $apSub = $imSub + '\Affinity Policy'
+::PSHOST             $idUp = $t.Id.ToUpperInvariant()
+::PSHOST             if (-not $owned.ContainsKey($idUp)) {
+::PSHOST                 $ap = $lm.OpenSubKey($apSub, $false)
+::PSHOST                 $kEx = 0; $pPr = 0; $pVal = $null; $mPr = 0; $mKd = ''; $mVal = $null
+::PSHOST                 if ($ap) {
+::PSHOST                     try {
+::PSHOST                         $kEx = 1
+::PSHOST                         $vnames = $ap.GetValueNames()
+::PSHOST                         if ($vnames -contains 'DevicePolicy') { $pPr = 1; $pVal = $ap.GetValue('DevicePolicy') }
+::PSHOST                         if ($vnames -contains 'AssignmentSetOverride') { $mPr = 1; $mKd = [string]$ap.GetValueKind('AssignmentSetOverride'); $mVal = $ap.GetValue('AssignmentSetOverride', $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames) }
+::PSHOST                     } finally { $ap.Dispose() }
+::PSHOST                     if ($pPr -eq 1 -and $pVal -eq 4) { continue }
+::PSHOST                 }
+::PSHOST                 $sn = ($t.Id -replace '[^A-Za-z0-9_-]', '_')
+::PSHOST                 $ek = $lm.CreateSubKey($bRoot + '\' + $sn)
+::PSHOST                 try {
+::PSHOST                     $ek.SetValue('InstanceId', $t.Id, [Microsoft.Win32.RegistryValueKind]::String)
+::PSHOST                     $ek.SetValue('KeyExisted', $kEx, [Microsoft.Win32.RegistryValueKind]::DWord)
+::PSHOST                     $ek.SetValue('PolicyPresent', $pPr, [Microsoft.Win32.RegistryValueKind]::DWord)
+::PSHOST                     if ($pPr -eq 1 -and $null -ne $pVal) { $ek.SetValue('PolicyValue', [int]$pVal, [Microsoft.Win32.RegistryValueKind]::DWord) }
+::PSHOST                     $ek.SetValue('MaskPresent', $mPr, [Microsoft.Win32.RegistryValueKind]::DWord)
+::PSHOST                     if ($mPr -eq 1 -and $null -ne $mVal) { $ek.SetValue('MaskKind', $mKd, [Microsoft.Win32.RegistryValueKind]::String); $ek.SetValue('MaskValue', $mVal, [Microsoft.Win32.RegistryValueKind]::Parse([Microsoft.Win32.RegistryValueKind], $mKd)) }
+::PSHOST                 } finally { $ek.Dispose() }
+::PSHOST                 $owned[$idUp] = $sn
+::PSHOST             }
+::PSHOST             $ak = $lm.CreateSubKey($apSub)
+::PSHOST             try {
+::PSHOST                 $ak.SetValue('DevicePolicy', 4, [Microsoft.Win32.RegistryValueKind]::DWord)
+::PSHOST                 $ak.SetValue('AssignmentSetOverride', [BitConverter]::GetBytes(([uint64]1 -shl [int]$t.Cpu)), [Microsoft.Win32.RegistryValueKind]::Binary)
+::PSHOST             } finally { $ak.Dispose() }
+::PSHOST         }
 ::PSHOST         return 0
 ::PSHOST     } catch { return 1 }
 ::PSHOST }
@@ -9105,6 +9424,7 @@ exit /b 0
 ::PSHOST         'RESV_STORAGE' { return (& $sbResvStorage $shared) }
 ::PSHOST         'MEM_PROFILE' { return (& $sbMemProfile $v['PROFIL_POWER'] $env:WINOPT_FTH_BACKUP $v['RAM_GB']) }
 ::PSHOST         'MSI_PROFILE' { return (& $sbMsi $v['ARG1'] $v['ARG2']) }
+::PSHOST         'IRQ_AFFINITY' { return (& $sbIrqAffinity $v['ARG1']) }
 ::PSHOST         'SELF_BACKUP' { return (& $sbBackup $env:WINOPT_BACKUP_DIR $env:WINOPT_SELF_BACKUP_SOURCE) }
 ::PSHOST         'WAIT_PID' {
 ::PSHOST             try {
