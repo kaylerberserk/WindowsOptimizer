@@ -26,21 +26,19 @@ Le lanceur résout la révision publiée via l’API GitHub, télécharge le scr
 
 ### Tout optimiser — [O]
 
-Appuyez sur **[O]**, puis répondez avec une lettre. Le conseil en vert tient compte de votre PC. Vous gardez la main sur chaque choix.
+Appuyez sur **[O]**, puis choisissez votre usage en **2 écrans**. Le conseil en vert tient compte de votre PC et pré-remplit des réglages par défaut sûrs (extras conservés, protections normales, animations coupées uniquement si `<= 8 Go` de RAM). Vous gardez la main sur chaque ligne depuis l'écran récapitulatif.
 
-| Question | Réponses |
+| Écran | Choix |
 |---|---|
-| À quoi sert surtout ce PC ? | **[A]** Jeux en mode Performance · **[B]** Jeux en mode Équilibré · **[C]** Internet, films et bureautique · **[D]** Montage vidéo et création 3D |
-| Que voulez-vous retirer ? | **[A]** IA, widgets et applications indiquées · **[B]** IA uniquement · **[C]** Ne rien retirer |
-| Comment les fenêtres doivent-elles s’ouvrir ? | **[A]** Avec animations et transparence · **[B]** Sans ces effets |
-| Que faire des protections de Windows ? *(sauf usage Internet)* | **[A]** Ne rien changer, conseillé · **[B]** Les réduire en gardant l'antivirus · **[C]** Les réduire et couper Defender |
+| **1. À quoi sert surtout ce PC ?** | **[A]** Jeux en mode Performance · **[B]** Jeux en mode Équilibré · **[C]** Internet, films et bureautique · **[D]** Montage vidéo et création 3D |
+| **2. Avant de lancer** *(récapitulatif)* | **[O]** Lancer l'optimisation · **[M]** Retour au menu · ou modifier une ligne : **[U]** usage, **[I]** IA et applications, **[F]** fenêtres, **[S]** sécurité *(sauf Internet)*, **[V]** Valorant *(si détecté)*, **[N]** pilote du SSD NVMe *(si présent)* |
 
-Si vous choisissez les jeux et que le script détecte une configuration Valorant, vous pouvez garder vos graphismes ou passer en plein écran avec la qualité minimale.
+**Personnalisation optionnelle depuis l'écran 2 :**
 
-**Avant de lancer**, relisez le récapitulatif. Avec **A ou B à la question sur les applications**, les captures de Recall seront effacées définitivement. Si vous hésitez, choisissez **C**.
-
-- Pour changer une seule ligne, tapez sa lettre : **[U]** usage, **[I]** IA et applications, **[F]** fenêtres, **[S]** sécurité, **[V]** Valorant, **[N]** pilote du SSD NVMe. Une ligne sans objet sur votre PC n'apparaît pas.
-- **[C]** reprend toutes les questions. **[M]** annule vos modifications.
+- **[I] IA et applications** : **[A]** IA, widgets et applications indiquées · **[B]** IA uniquement · **[C]** Ne rien retirer *(par défaut)*. Avec **A ou B**, les captures de Recall seront effacées définitivement.
+- **[F] Fenêtres** : **[A]** Avec animations et transparence · **[B]** Sans ces effets *(par défaut si `<= 8 Go` de RAM)*.
+- **[S] Sécurité** *(sauf usage Internet)* : **[A]** Ne rien changer *(par défaut)* · **[B]** Les réduire en gardant l'antivirus · **[C]** Les réduire et couper Defender.
+- **[V] Valorant** *(si Jeux et jeu détecté)* : garder vos graphismes *(par défaut)* ou passer en plein écran avec la qualité minimale.
 - **[O]** lance l’optimisation. Enregistrez votre travail avant de confirmer. La connexion Internet peut être interrompue brièvement.
 
 Le script tente de créer un point de restauration ou reprend le sien s’il date de moins de 24 heures. Il nettoie les fichiers temporaires et les anciens réglages, configure Windows et les pilotes, puis installe les composants Visual C++ et DirectX manquants. Il enregistre vos réponses.
@@ -162,8 +160,8 @@ Changer de réponse annule seulement les réglages propres à l'ancien usage : W
 
 | Touche | Réglage | Effet |
 |---|---|---|
+| **[I]** | IA, Edge et Widgets | Ouvre le sous-menu dédié : **[C]** Copilot, **[G]** IA d'Edge et de Chrome, **[L]** Recall, **[W]** Widgets, et **[T]** Tout couper / Tout remettre. Couper Recall efface ses captures. |
 | **[B]** | Animations | Les coupe ou les remet. |
-| **[C]** **[G]** **[L]** **[W]** | Copilot, IA d'Edge et de Chrome, Recall, Widgets | Coupe ou remet chacun. Couper Recall efface ses captures. |
 | **[P]** | Énergie | Bascule entre Éco et Performance Max, sans changer d'usage. |
 | **[N]** | Pilote du SSD NVMe | Demande le pilote natif, ou remet le pilote standard. Visible seulement si le PC est concerné. |
 | **[D]** | Antivirus Defender | Protection complète, analyses allégées ou arrêt. |

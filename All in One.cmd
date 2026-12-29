@@ -146,9 +146,24 @@ set "AIO_EDITION="
 if defined AIO_SAVED if defined AIO_PREFS goto :AIO_PRET
 
 :AIO_QUESTIONS
-call :DEMANDER_USAGE "TOUT OPTIMISER  /  QUESTION 1"
-if !errorlevel! NEQ 0 goto :AIO_ANNULER
-if defined AIO_EDITION goto :AIO_PRET
+if defined AIO_EDITION (
+    call :DEMANDER_USAGE "TOUT OPTIMISER  /  MODIFIER L'USAGE"
+) else (
+    call :DEMANDER_USAGE "TOUT OPTIMISER  /  %EM%TAPE 1 SUR 2"
+)
+if !errorlevel! NEQ 0 (
+    if defined AIO_EDITION goto :AIO_PRET
+    goto :AIO_ANNULER
+)
+if not defined AIO_EXTRAS set "AIO_EXTRAS=C"
+if not defined AIO_ALLURE (
+    set "AIO_ALLURE=A"
+    if !RAM_GB! GTR 0 if !RAM_GB! LEQ 8 set "AIO_ALLURE=B"
+)
+if not defined AIO_SECURITE set "AIO_SECURITE=A"
+if not defined AIO_VALORANT set "AIO_VALORANT=A"
+if not defined AIO_NVME set "AIO_NVME=A"
+goto :AIO_PRET
 
 :AIO_EXTRAS_CHOIX
 call :AIO_QUESTION 2
@@ -167,13 +182,13 @@ call :REPONSE C "Ne rien retirer" "En cas de doute, choisissez cette option."
 echo.
 echo   %COLOR_YELLOW%Attention - Avec A ou B, les captures de Recall seront effac%EA%es.%COLOR_RESET%
 echo.
-echo   %STYLE_TOUCHE%[M]%COLOR_RESET% Annuler
+echo   %STYLE_TOUCHE%[M]%COLOR_RESET% Retour
 echo.
 call :AZCHOICE ABCM "Extras [A/B/C/M] : "
 set "AIO_REP=!errorlevel!"
-if !AIO_REP! GEQ 4 goto :AIO_ANNULER
+if !AIO_REP! GEQ 4 goto :AIO_PRET
 for /f "tokens=%AIO_REP%" %%A in ("A B C") do set "AIO_EXTRAS=%%A"
-if defined AIO_EDITION goto :AIO_PRET
+goto :AIO_PRET
 
 :AIO_APPARENCE
 call :AIO_QUESTION 3
@@ -190,15 +205,14 @@ call :REPONSE A "Avec animations" "Transitions et effets de transparence de Wind
 echo.
 call :REPONSE B "Sans animations" "Ouverture directe des fen%EX%tres, sans transparence."
 echo.
-echo   %STYLE_TOUCHE%[M]%COLOR_RESET% Annuler
+echo   %STYLE_TOUCHE%[M]%COLOR_RESET% Retour
 echo.
 call :AZCHOICE ABM "Apparence [A/B/M] : "
 set "AIO_REP=!errorlevel!"
-if !AIO_REP! GEQ 3 goto :AIO_ANNULER
+if !AIO_REP! GEQ 3 goto :AIO_PRET
 if !AIO_REP! EQU 2 set "AIO_ALLURE=B"
 if !AIO_REP! EQU 1 set "AIO_ALLURE=A"
-if defined AIO_EDITION goto :AIO_PRET
-if "!PROFIL_USAGE!!PROFIL_POWER!"=="11" goto :AIO_PRET
+goto :AIO_PRET
 
 :AIO_SECURITE_CHOIX
 call :AIO_QUESTION 4
@@ -229,14 +243,13 @@ if defined HW_AV_TIERS (
 echo.
 echo   %COLOR_YELLOW%Attention - B et C exposent davantage le PC. Pour revenir en arri%EG%re, choisissez A.%COLOR_RESET%
 echo.
-echo   %STYLE_TOUCHE%[M]%COLOR_RESET% Annuler
+echo   %STYLE_TOUCHE%[M]%COLOR_RESET% Retour
 echo.
 call :AZCHOICE ABCM "Protection [A/B/C/M] : "
 set "AIO_REP=!errorlevel!"
-if !AIO_REP! GEQ 4 goto :AIO_ANNULER
+if !AIO_REP! GEQ 4 goto :AIO_PRET
 for /f "tokens=%AIO_REP%" %%A in ("A B C") do set "AIO_SECURITE=%%A"
-if defined AIO_EDITION goto :AIO_PRET
-if not "!PROFIL_USAGE!!HW_VALORANT!"=="01" goto :AIO_PRET
+goto :AIO_PRET
 
 :AIO_JEU
 call :AIO_QUESTION 5
@@ -248,11 +261,11 @@ call :REPONSE A "Garder mes r%EA%glages" "Rien ne change dans le jeu."
 echo.
 call :REPONSE B "Viser le maximum d'images par seconde" "Plein %EA%cran, qualit%EA% minimale. R%EA%solution gard%EA%e, profil sauvegard%EA%."
 echo.
-echo   %STYLE_TOUCHE%[M]%COLOR_RESET% %COLOR_WHITE%Annuler%COLOR_RESET%
+echo   %STYLE_TOUCHE%[M]%COLOR_RESET% %COLOR_WHITE%Retour%COLOR_RESET%
 echo.
 call :AZCHOICE ABM "Valorant [A/B/M] : "
 set "AIO_REP=!errorlevel!"
-if !AIO_REP! GEQ 3 goto :AIO_ANNULER
+if !AIO_REP! GEQ 3 goto :AIO_PRET
 if !AIO_REP! EQU 2 set "AIO_VALORANT=B"
 if !AIO_REP! EQU 1 set "AIO_VALORANT=A"
 goto :AIO_PRET
@@ -268,15 +281,7 @@ if defined HW_APPLIS_FIN echo                %STYLE_GRIS%!HW_APPLIS_FIN!%COLOR_R
 exit /b 0
 
 :AIO_QUESTION
-set "AIO_TOTAL=4"
-if "!PROFIL_USAGE!!PROFIL_POWER!"=="11" set "AIO_TOTAL=3"
-if "!PROFIL_USAGE!!HW_VALORANT!"=="01" set "AIO_TOTAL=5"
-if defined AIO_EDITION (
-    call :SCREEN_HEADER " TOUT OPTIMISER  /  MODIFIER UN CHOIX"
-) else (
-    call :SCREEN_HEADER " TOUT OPTIMISER  /  QUESTION %~1 SUR !AIO_TOTAL!"
-)
-set "AIO_TOTAL="
+call :SCREEN_HEADER " TOUT OPTIMISER  /  MODIFIER UN CHOIX"
 exit /b 0
 
 :AIO_ANNULER
@@ -344,7 +349,7 @@ if "%~1"=="1" (
     set "AIO_T5=  %STYLE_TOUCHE%[V]%COLOR_RESET% "
     set "AIO_T6=  %STYLE_TOUCHE%[N]%COLOR_RESET% "
 )
-set "AIO_TOUCHES=OCUIF"
+set "AIO_TOUCHES=OUIF"
 echo !AIO_T1!Usage            %COLOR_WHITE%!AIO_USAGE_NAME!%COLOR_RESET%
 set "AIO_LIGNE=Tout garder"
 if "!AIO_EXTRAS!"=="B" set "AIO_LIGNE=IA de Windows, d'Edge et de Chrome retir%EA%e"
@@ -676,11 +681,8 @@ call :SCREEN_HEADER " R%EM%GLAGES RAPIDES"
 echo   %STYLE_GRIS%Tout optimiser r%EG%gle d%EA%j%AG% tout. Ici, une lettre change une seule chose.%COLOR_RESET%
 echo.
 echo   %COLOR_BLUE%WINDOWS ET IA%COLOR_RESET%
+echo    %STYLE_TOUCHE%[I]%COLOR_RESET% !ETAT_IA_GROUPE!  IA, Edge et Widgets   %STYLE_GRIS%Copilot, Recall, navigateurs...%COLOR_RESET%
 echo    %STYLE_TOUCHE%[B]%COLOR_RESET% !ETAT_ANIMATIONS!  Animations et transparence
-echo    %STYLE_TOUCHE%[C]%COLOR_RESET% !ETAT_COPILOT!  Copilot
-echo    %STYLE_TOUCHE%[G]%COLOR_RESET% !ETAT_IANAV!  IA d'Edge et de Chrome
-echo    %STYLE_TOUCHE%[L]%COLOR_RESET% !ETAT_RECALL!  Recall
-echo    %STYLE_TOUCHE%[W]%COLOR_RESET% !ETAT_WIDGETS!  Widgets
 echo    %STYLE_TOUCHE%[P]%COLOR_RESET% !ETAT_ENERGIE!  %EM%nergie
 if defined HW_NVME echo    %STYLE_TOUCHE%[N]%COLOR_RESET% !ETAT_NVME!  Pilote du SSD NVMe
 echo.
@@ -696,22 +698,43 @@ echo    %STYLE_TOUCHE%[H]%COLOR_RESET% Store, licences, Edge ou fichier hosts bl
 echo.
 echo   %STYLE_TOUCHE%[M]%COLOR_RESET% Retour au menu
 echo.
-call :AZCHOICE BCGLWPDKUFVHNM "Changer [une lettre] : "
+call :AZCHOICE IBPDKUFVHNM "Changer [une lettre] : "
 set "REGLAGE=!errorlevel!"
-if !REGLAGE! EQU 1 goto :BASCULE_ANIMATIONS
-if !REGLAGE! EQU 2 goto :BASCULE_COPILOT
-if !REGLAGE! EQU 3 goto :BASCULE_IA_NAV
-if !REGLAGE! EQU 4 goto :BASCULE_RECALL
-if !REGLAGE! EQU 5 goto :BASCULE_WIDGETS
-if !REGLAGE! EQU 6 goto :BASCULE_ENERGIE
-if !REGLAGE! EQU 7 goto :TOGGLE_DEFENDER
-if !REGLAGE! EQU 8 goto :TOGGLE_PROTECTIONS_NOYAU
-if !REGLAGE! EQU 9 goto :BASCULE_UAC
-if !REGLAGE! EQU 10 goto :MENU_CONFIDENTIALITE
-if !REGLAGE! EQU 11 goto :MENU_VALORANT
-if !REGLAGE! EQU 12 goto :MENU_RECUPERATION
-if !REGLAGE! EQU 13 goto :BASCULE_NVME
+if !REGLAGE! EQU 1 goto :MENU_IA
+if !REGLAGE! EQU 2 goto :BASCULE_ANIMATIONS
+if !REGLAGE! EQU 3 goto :BASCULE_ENERGIE
+if !REGLAGE! EQU 4 goto :TOGGLE_DEFENDER
+if !REGLAGE! EQU 5 goto :TOGGLE_PROTECTIONS_NOYAU
+if !REGLAGE! EQU 6 goto :BASCULE_UAC
+if !REGLAGE! EQU 7 goto :MENU_CONFIDENTIALITE
+if !REGLAGE! EQU 8 goto :MENU_VALORANT
+if !REGLAGE! EQU 9 goto :MENU_RECUPERATION
+if !REGLAGE! EQU 10 goto :BASCULE_NVME
 goto :MENU_PRINCIPAL
+
+:MENU_IA
+call :LIRE_ETATS
+call :SCREEN_HEADER " IA, EDGE ET WIDGETS"
+echo   %STYLE_GRIS%Une lettre coupe ou remet un %EA%l%EA%ment. Couper Recall efface ses captures.%COLOR_RESET%
+echo.
+echo    %STYLE_TOUCHE%[C]%COLOR_RESET% !ETAT_COPILOT!  Copilot
+echo    %STYLE_TOUCHE%[G]%COLOR_RESET% !ETAT_IANAV!  IA d'Edge et de Chrome
+echo    %STYLE_TOUCHE%[L]%COLOR_RESET% !ETAT_RECALL!  Recall
+echo    %STYLE_TOUCHE%[W]%COLOR_RESET% !ETAT_WIDGETS!  Widgets
+echo.
+if !IA_COUPES! LSS 4 (
+    echo    %STYLE_TOUCHE%[T]%COLOR_RESET% %STYLE_BOLD%%COLOR_WHITE%Tout couper%COLOR_RESET%   %STYLE_GRIS%Copilot, IA navigateurs, Recall et Widgets%COLOR_RESET%
+) else (
+    echo    %STYLE_TOUCHE%[T]%COLOR_RESET% %STYLE_BOLD%%COLOR_WHITE%Tout remettre%COLOR_RESET%   %STYLE_GRIS%Copilot, IA navigateurs, Recall et Widgets%COLOR_RESET%
+)
+call :SUBMENU_CHOICE "IA [C/G/L/W/T/M] : " CGLWTM
+set "IA_CHOIX=!errorlevel!"
+if !IA_CHOIX! EQU 1 goto :BASCULE_COPILOT
+if !IA_CHOIX! EQU 2 goto :BASCULE_IA_NAV
+if !IA_CHOIX! EQU 3 goto :BASCULE_RECALL
+if !IA_CHOIX! EQU 4 goto :BASCULE_WIDGETS
+if !IA_CHOIX! EQU 5 goto :BASCULE_TOUT_IA
+goto :MENU_REGLAGES
 
 :MENU_OUTILS
 set "AIO_MODE=0"
@@ -753,6 +776,14 @@ call :ETAT ETAT_IANAV "HKLM\SOFTWARE\Policies\Google\Chrome" GeminiSettings "0x1
 if "!ETAT_IANAV:COUP%EM%=!"=="!ETAT_IANAV!" call :ETAT ETAT_IANAV "HKLM\SOFTWARE\Policies\Microsoft\Edge" GenAILocalFoundationalModelSettings "0x1"
 call :ETAT ETAT_WIDGETS "HKLM\SOFTWARE\Policies\Microsoft\Dsh" AllowNewsAndInterests "0x0"
 call :ETAT ETAT_RECALL "HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsAI" AllowRecallEnablement "0x0"
+set "IA_COUPES=0"
+if not "!ETAT_COPILOT:COUP%EM%=!"=="!ETAT_COPILOT!" set /a "IA_COUPES+=1"
+if not "!ETAT_IANAV:COUP%EM%=!"=="!ETAT_IANAV!" set /a "IA_COUPES+=1"
+if not "!ETAT_RECALL:COUP%EM%=!"=="!ETAT_RECALL!" set /a "IA_COUPES+=1"
+if not "!ETAT_WIDGETS:COUP%EM%=!"=="!ETAT_WIDGETS!" set /a "IA_COUPES+=1"
+set "ETAT_IA_GROUPE=%COLOR_GREEN%ACTIF %COLOR_RESET%"
+if !IA_COUPES! EQU 4 set "ETAT_IA_GROUPE=%STYLE_GRIS%COUP%EM% %COLOR_RESET%"
+if !IA_COUPES! GTR 0 if !IA_COUPES! LSS 4 set "ETAT_IA_GROUPE=%COLOR_YELLOW%!IA_COUPES!/4   %COLOR_RESET%"
 call :ETAT ETAT_UAC "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System" EnableLUA "0x0"
 if not "!ETAT_UAC:COUP%EM%=!"=="!ETAT_UAC!" set "ETAT_UAC=%COLOR_RED%COUP%EM% %COLOR_RESET%"
 set "ETAT_CPU=%COLOR_GREEN%NORMAL%COLOR_RESET%"
@@ -1193,7 +1224,10 @@ endlocal & exit /b %errorlevel%
 
 :AIO_PRET
 if not defined AIO_EXTRAS set "AIO_EXTRAS=C"
-if not defined AIO_ALLURE set "AIO_ALLURE=A"
+if not defined AIO_ALLURE (
+    set "AIO_ALLURE=A"
+    if !RAM_GB! GTR 0 if !RAM_GB! LEQ 8 set "AIO_ALLURE=B"
+)
 if not defined AIO_VALORANT set "AIO_VALORANT=A"
 if not defined AIO_SECURITE set "AIO_SECURITE=A"
 if not defined AIO_NVME set "AIO_NVME=A"
@@ -1202,7 +1236,7 @@ call :INIT_PROFILS
 call :NOMMER_PROFIL
 set "AIO_EDITION=1"
 call :SCREEN_HEADER " TOUT OPTIMISER  /  AVANT DE LANCER"
-echo   %COLOR_BLUE%VOS CHOIX%COLOR_RESET%   %STYLE_GRIS%Une lettre pour modifier une ligne.%COLOR_RESET%
+echo   %COLOR_BLUE%VOS CHOIX%COLOR_RESET%   %STYLE_GRIS%R%EA%glages par d%EA%faut pr%EX%ts. Une lettre pour modifier une ligne.%COLOR_RESET%
 echo.
 call :AIO_CHOIX_LISTE 1
 echo.
@@ -1219,7 +1253,7 @@ if !errorlevel! NEQ 0 (
     echo   %COLOR_YELLOW%Pour les votres, lancez le script depuis un compte administrateur.%COLOR_RESET%
 )
 echo.
-echo   %STYLE_TOUCHE%[O]%COLOR_RESET% %STYLE_BOLD%%COLOR_GREEN%Lancer l'optimisation%COLOR_RESET%     %STYLE_TOUCHE%[C]%COLOR_RESET% Tout revoir     %STYLE_TOUCHE%[M]%COLOR_RESET% Annuler
+echo   %STYLE_TOUCHE%[O]%COLOR_RESET% %STYLE_BOLD%%COLOR_GREEN%Lancer l'optimisation%COLOR_RESET%     %STYLE_TOUCHE%[M]%COLOR_RESET% Retour au menu
 echo.
 call :AZCHOICE !AIO_TOUCHES! "Votre choix [une lettre] : "
 set "AIO_REP=!errorlevel!"
@@ -1233,10 +1267,6 @@ if "!AIO_REP!"=="V" goto :AIO_JEU
 if "!AIO_REP!"=="N" (
     if "!AIO_NVME!"=="B" (set "AIO_NVME=A") else set "AIO_NVME=B"
     goto :AIO_PRET
-)
-if "!AIO_REP!"=="C" (
-    set "AIO_EDITION="
-    goto :AIO_QUESTIONS
 )
 if not "!AIO_REP!"=="O" goto :AIO_ANNULER
 if "!AIO_EXTRAS!"=="A" if not defined HW_APPLIS goto :AIO_EXTRAS_CHOIX
@@ -3718,7 +3748,7 @@ if "!ETAT_IANAV:COUP%EM%=!"=="!ETAT_IANAV!" (
     call :CORE_ACTIVER_IA_NAVIGATEURS >"!AIO_LOG!" 2>&1
 )
 call :OUTIL_FIN !errorlevel! "Fermez puis rouvrez vos navigateurs. La m%EX%me touche fait l'inverse." "Windows a refus%EA% une partie du changement."
-goto :MENU_REGLAGES
+goto :MENU_IA
 
 :BASCULE_WIDGETS
 if "!ETAT_WIDGETS:COUP%EM%=!"=="!ETAT_WIDGETS!" (
@@ -3729,7 +3759,7 @@ if "!ETAT_WIDGETS:COUP%EM%=!"=="!ETAT_WIDGETS!" (
     call :CORE_ACTIVER_WIDGETS >"!AIO_LOG!" 2>&1
 )
 call :OUTIL_FIN !errorlevel! "Visible apr%EG%s un red%EA%marrage. La m%EX%me touche fait l'inverse." "Windows a refus%EA% une partie du changement."
-goto :MENU_REGLAGES
+goto :MENU_IA
 
 :BASCULE_COPILOT
 if "!ETAT_COPILOT:COUP%EM%=!"=="!ETAT_COPILOT!" (
@@ -3742,7 +3772,7 @@ if "!ETAT_COPILOT:COUP%EM%=!"=="!ETAT_COPILOT!" (
     call :CORE_ACTIVER_COPILOT >"!AIO_LOG!" 2>&1
 )
 call :OUTIL_FIN !errorlevel! "Visible apr%EG%s un red%EA%marrage. L'appli se reprend dans le Microsoft Store." "Windows a refus%EA% une partie du changement."
-goto :MENU_REGLAGES
+goto :MENU_IA
 
 :BASCULE_RECALL
 if not "!ETAT_RECALL:COUP%EM%=!"=="!ETAT_RECALL!" goto :RECALL_ACTIVER
@@ -3751,11 +3781,11 @@ echo   %COLOR_WHITE%Recall prend r%EA%guli%EG%rement des captures de votre %EA%c
 echo   %COLOR_YELLOW%Les captures d%EA%j%AG% prises seront effac%EA%es, sans retour possible.%COLOR_RESET%
 echo.
 call :ASK_CONFIRM "Couper Recall ? [O/N] : "
-if !errorlevel! NEQ 0 goto :MENU_REGLAGES
+if !errorlevel! NEQ 0 goto :MENU_IA
 call :OUTIL_DEBUT "RECALL" "Recall coup%EA%"
 call :CORE_DESACTIVER_RECALL >"!AIO_LOG!" 2>&1
 call :OUTIL_FIN !errorlevel! "Recall ne prend plus de captures." "Windows a refus%EA% une partie du changement."
-goto :MENU_REGLAGES
+goto :MENU_IA
 
 :RECALL_ACTIVER
 call :OUTIL_DEBUT "RECALL" "Recall remis"
@@ -3766,7 +3796,37 @@ if "!OUTIL_RC!"=="2" (
 ) else (
     call :OUTIL_FIN !OUTIL_RC! "Red%EA%marrez, puis activez Recall dans les Param%EG%tres." "Windows a refus%EA% une partie du changement."
 )
-goto :MENU_REGLAGES
+goto :MENU_IA
+
+:BASCULE_TOUT_IA
+if !IA_COUPES! EQU 4 (
+    call :OUTIL_DEBUT "IA, EDGE ET WIDGETS" "Copilot, IA navigateurs, Recall et Widgets remis"
+    set "OUTIL_RC=0"
+    call :CORE_ACTIVER_COPILOT >"!AIO_LOG!" 2>&1 || set "OUTIL_RC=1"
+    call :CORE_ACTIVER_IA_NAVIGATEURS >>"!AIO_LOG!" 2>&1 || set "OUTIL_RC=1"
+    call :CORE_ACTIVER_WIDGETS >>"!AIO_LOG!" 2>&1 || set "OUTIL_RC=1"
+    call :CORE_ACTIVER_RECALL >>"!AIO_LOG!" 2>&1
+    set "RECALL_RC=!errorlevel!"
+    if not "!RECALL_RC!"=="0" if not "!RECALL_RC!"=="2" set "OUTIL_RC=1"
+    call :OUTIL_FIN !OUTIL_RC! "Complet apr%EG%s un red%EA%marrage. L'appli Copilot se reprend dans le Store." "Windows a refus%EA% une partie du changement."
+    goto :MENU_IA
+)
+call :SCREEN_HEADER " IA, EDGE ET WIDGETS"
+echo   %COLOR_WHITE%Coupe Copilot, l'IA d'Edge et de Chrome, Recall et les Widgets.%COLOR_RESET%
+echo   %COLOR_YELLOW%Les captures de Recall d%EA%j%AG% prises seront effac%EA%es, sans retour possible.%COLOR_RESET%
+echo.
+call :ASK_CONFIRM "Tout couper ? [O/N] : "
+if !errorlevel! NEQ 0 goto :MENU_IA
+call :OUTIL_DEBUT "IA, EDGE ET WIDGETS" "Copilot, IA navigateurs, Recall et Widgets coup%EA%s"
+set "OUTIL_RC=0"
+set "WINOPT_PS_ARG1=B"
+call :PS_CALL RETIRER_APPLIS SHOW >"!AIO_LOG!.appli" 2>&1
+call :CORE_DESACTIVER_COPILOT >"!AIO_LOG!" 2>&1 || set "OUTIL_RC=1"
+call :CORE_DESACTIVER_IA_NAVIGATEURS >>"!AIO_LOG!" 2>&1 || set "OUTIL_RC=1"
+call :CORE_DESACTIVER_WIDGETS >>"!AIO_LOG!" 2>&1 || set "OUTIL_RC=1"
+call :CORE_DESACTIVER_RECALL >>"!AIO_LOG!" 2>&1 || set "OUTIL_RC=1"
+call :OUTIL_FIN !OUTIL_RC! "Complet apr%EG%s un red%EA%marrage. La m%EX%me touche remet tout." "Windows a refus%EA% une partie du changement."
+goto :MENU_IA
 
 :CORE_ACTIVER_COPILOT
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Activation de Copilot, int%EA%grations Edge et IA du Bloc-notes...%COLOR_RESET%
