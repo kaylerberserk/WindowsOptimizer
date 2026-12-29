@@ -160,6 +160,9 @@
 - Normal+Eco laptops retain Windows pointer behavior; other historical profiles keep 1:1 motion.
 - Every profile keeps both class-driver input queues at the Windows value, 100. `MouseClassServiceCallback` (`mouclass.sys`) copies events straight into a pending read; the queue only stores what no read is waiting for and drops the excess. A smaller queue (20, 32 and 64 were shipped before) cannot lower latency, it only loses events sooner. Preserve `Win8DpiScaling` and `LogPixels` in both usage profiles. A single observed DPI cannot establish the scaling configuration of every display.
 - Observed stock (not portable defaults): acceleration `1/6/10`, `KeyboardDataQueueSize=100`, `MouseDataQueueSize` absent, absolute-pointer values `0`, `StickyKeys=510`, `ToggleKeys=62`, `FilterKeys` and HID overrides absent.
+- `SET_DEVICE_MSI_PROFILE Audio` enables `MSISupported=1` on PCI HD Audio controllers (`PCI\*` with `Service=HDAudBus` or `Class=MEDIA` and an existing `MessageSignaledInterruptProperties` key) in Gaming, capturing the exact prior state in `msi_Audio_baseline.clixml` and restoring it in Normal.
+- `IRQ_AFFINITY` (`:SET_IRQ_AFFINITY_PROFILE`, Gaming on non-VM desktops with `>= 4` logical CPUs) walks `DEVPKEY_Device_Parent` from active `HID\*` mice to their ancestor `PCI\*` USB controller (assigning the first non-0 physical core, e.g. CPU 2 with SMT) and assigns active non-RSS `PCI\*` NICs to the last unpinned physical core (e.g. `N-2`), avoiding existing custom `Affinity Policy` entries. Prior `Affinity Policy` key existence and values are captured once under `HKLM\SOFTWARE\WindowsOptimizer\IrqAffinity` and restored on Normal or via `[V]` -> `[D]` -> `[D]`.
+- `Write-GamingHealth` in `::HISTPS` runs read-only during `[V]` (`bilan`) and `[V]` -> `[D]` -> `[A]` (`audit`) without modifying `$bilan.Code` and gates hardware/IRQ checks on non-VM systems to avoid false positives in disposable VMs.
 
 ## Energy
 
