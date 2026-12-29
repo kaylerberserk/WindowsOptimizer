@@ -2024,7 +2024,7 @@ if "!PROFIL_POWER!"=="0" (
 ) else (
     echo %COLOR_WHITE%  %EM%nergie active : %STYLE_BOLD%%EM%CO%COLOR_RESET%
 )
-echo %COLOR_WHITE%  Compression m%EA%moire d%EA%sactiv%EA%e si la RAM d%EA%passe 8 Go.%COLOR_RESET%
+echo %COLOR_WHITE%  Compression m%EA%moire d%EA%sactiv%EA%e si la RAM d%EA%passe 16 Go.%COLOR_RESET%
 echo.
 
 REM  2.1 - Memory Management
@@ -6488,6 +6488,8 @@ exit /b 0
 ::HISTPS     if($okSvc){try{if($okSvc.ValueCount -gt 0){$notes+=('L''etat d''origine de '+$okSvc.ValueCount+' services est sauvegarde. [D] le remet.')}}finally{$okSvc.Dispose()}}
 ::HISTPS     $okIrq=$lm.OpenSubKey('SOFTWARE\WindowsOptimizer\IrqAffinity',$false)
 ::HISTPS     if($okIrq){try{if($okIrq.SubKeyCount -gt 0){$notes+=('Affinit{ea} IRQ d''origine de '+$okIrq.SubKeyCount+' p{ea}riph{ea}rique(s) sauvegard{ea}e. [D] la remet.')}}finally{$okIrq.Dispose()}}
+::HISTPS     $okHid=$lm.OpenSubKey('SOFTWARE\WindowsOptimizer\HidUsbPower',$false)
+::HISTPS     if($okHid){try{if($okHid.SubKeyCount -gt 0){$notes+=('Veille USB/HID d''origine de '+$okHid.SubKeyCount+' p{ea}riph{ea}rique(s) sauvegard{ea}e. [D] la remet.')}}finally{$okHid.Dispose()}}
 ::HISTPS     foreach($v in 'useplatformclock','useplatformtick','tscsyncpolicy'){if($bcd -match ('(?im)^'+$v+'\s')){$legacy+=('BCD '+$v)}}
 ::HISTPS     if($legacy.Count){$notes+=('Anciens elements du timer : '+($legacy -join ', ')+'. Tout optimiser les retire.')}
 ::HISTPS     if($env:WINOPT_HISTORY_NV -and $null -eq $cache.Nvc){$notes+='Profil NVIDIA non lu : verifiez le pilote et Profile Inspector.'}
@@ -6880,6 +6882,55 @@ exit /b 0
 ::HISTPS                 Write-Host ('[AVERTISSEMENT] Affinit{ea} IRQ partiellement r{ea}tablie ('+$irqOk+' ok, '+$irqKo+' {ea}chec).') -ForegroundColor Yellow
 ::HISTPS             }
 ::HISTPS             if($irqOk -gt 0){Write-Host 'Red{ea}marrez le PC pour appliquer l''affinit{ea} IRQ r{ea}tablie.'}
+::HISTPS         }
+::HISTPS     }
+::HISTPS     $hk=$lm.OpenSubKey('SOFTWARE\WindowsOptimizer\HidUsbPower',$false)
+::HISTPS     if($hk){
+::HISTPS         $hSubs=@()
+::HISTPS         try{$hSubs=@($hk.GetSubKeyNames() | Sort-Object)}finally{$hk.Dispose()}
+::HISTPS         if($hSubs.Count -eq 0){$lm.DeleteSubKeyTree('SOFTWARE\WindowsOptimizer\HidUsbPower',$false)}
+::HISTPS         elseif((Ask ('Retablir la veille USB/HID d origine de '+$hSubs.Count+' peripherique(s) ? [O/N]')) -eq 'O'){
+::HISTPS             $hidVals=@('EnhancedPowerManagementEnabled','AllowIdleIrpInD3','DeviceSelectiveSuspended')
+::HISTPS             $hidOk=0;$hidKo=0;$hInsts=@()
+::HISTPS             foreach($sn in $hSubs){
+::HISTPS                 try{
+::HISTPS                     $ek=$lm.OpenSubKey('SOFTWARE\WindowsOptimizer\HidUsbPower\'+$sn,$false)
+::HISTPS                     if(-not $ek){continue}
+::HISTPS                     $inst='';$saved=@{}
+::HISTPS                     try{
+::HISTPS                         $inst=[string]$ek.GetValue('InstanceId','')
+::HISTPS                         foreach($vn in $hidVals){
+::HISTPS                             $saved[$vn]=@{Present=[int]$ek.GetValue($vn+'_Present',0);Kind=[string]$ek.GetValue($vn+'_Kind','DWord');Value=$ek.GetValue($vn+'_Value',$null)}
+::HISTPS                         }
+::HISTPS                     }finally{$ek.Dispose()}
+::HISTPS                     if(-not $inst){$hidKo++;continue}
+::HISTPS                     $dp=$lm.OpenSubKey('SYSTEM\CurrentControlSet\Enum\'+$inst+'\Device Parameters',$true)
+::HISTPS                     if($dp){
+::HISTPS                         try{
+::HISTPS                             foreach($vn in $hidVals){
+::HISTPS                                 $st=$saved[$vn]
+::HISTPS                                 if($st.Present -eq 1){$rk=[Microsoft.Win32.RegistryValueKind]::Parse([Microsoft.Win32.RegistryValueKind],$st.Kind);$dp.SetValue($vn,$st.Value,$rk)}
+::HISTPS                                 else{$dp.DeleteValue($vn,$false)}
+::HISTPS                             }
+::HISTPS                         }finally{$dp.Dispose()}
+::HISTPS                     }
+::HISTPS                     $hInsts+=$inst
+::HISTPS                     $lm.DeleteSubKeyTree('SOFTWARE\WindowsOptimizer\HidUsbPower\'+$sn,$false)
+::HISTPS                     $hidOk++
+::HISTPS                 }catch{$hidKo++}
+::HISTPS             }
+::HISTPS             if($hInsts.Count){
+::HISTPS                 try{Get-CimInstance -ClassName MSPower_DeviceEnable -Namespace root\wmi -Filter 'Enable=false' -ErrorAction SilentlyContinue | Where-Object { ($_.InstanceName -replace '_\d+$','') -in $hInsts } | Set-CimInstance -Property @{Enable=$true} -ErrorAction SilentlyContinue}catch{}
+::HISTPS             }
+::HISTPS             $hchk=$lm.OpenSubKey('SOFTWARE\WindowsOptimizer\HidUsbPower',$false)
+::HISTPS             $hrem=if($hchk){try{$hchk.SubKeyCount}finally{$hchk.Dispose()}}else{0}
+::HISTPS             if($hidKo -eq 0 -and $hrem -eq 0){
+::HISTPS                 $lm.DeleteSubKeyTree('SOFTWARE\WindowsOptimizer\HidUsbPower',$false)
+::HISTPS                 Write-Host ('[OK] Veille USB/HID r{ea}tablie pour '+$hidOk+' p{ea}riph{ea}rique(s).') -ForegroundColor Green
+::HISTPS             }else{
+::HISTPS                 Write-Host ('[AVERTISSEMENT] Veille USB/HID partiellement r{ea}tablie ('+$hidOk+' ok, '+$hidKo+' {ea}chec).') -ForegroundColor Yellow
+::HISTPS             }
+::HISTPS             if($hidOk -gt 0){Write-Host 'Rebranchez le p{ea}riph{ea}rique ou red{ea}marrez le PC pour appliquer la veille USB/HID.'}
 ::HISTPS         }
 ::HISTPS     }
 ::HISTPS }
@@ -8639,7 +8690,7 @@ exit /b 0
 ::PSHOST     if ($ram -le 0) { try { $ram = [int][math]::Round(((Get-CimInstance Win32_PhysicalMemory -Property Capacity -ErrorAction Stop | Measure-Object Capacity -Sum).Sum) / 1GB, 0) } catch { $ram = 0 } }
 ::PSHOST     if ($ram -le 0) { $err = 1 }
 ::PSHOST     try {
-::PSHOST         if ($ram -le 8) { Enable-MMAgent -MemoryCompression -ErrorAction Stop }
+::PSHOST         if ($ram -le 16) { Enable-MMAgent -MemoryCompression -ErrorAction Stop }
 ::PSHOST         else { Disable-MMAgent -MemoryCompression -ErrorAction Stop }
 ::PSHOST     } catch { $err = 1 }
 ::PSHOST     return $err
@@ -8839,6 +8890,110 @@ exit /b 0
 ::PSHOST         }
 ::PSHOST         return 0
 ::PSHOST     } catch { return 1 }
+::PSHOST }
+::PSHOST $sbUsbPower = {
+::PSHOST     param($arg1, $usage)
+::PSHOST     $ErrorActionPreference = 'SilentlyContinue'
+::PSHOST     $want = ($arg1 -eq '1')
+::PSHOST     $lm = [Microsoft.Win32.Registry]::LocalMachine
+::PSHOST     $bRoot = 'SOFTWARE\WindowsOptimizer\HidUsbPower'
+::PSHOST     $hidVals = @('EnhancedPowerManagementEnabled','AllowIdleIrpInD3','DeviceSelectiveSuspended')
+::PSHOST     $biosModel = ''
+::PSHOST     $bk = $lm.OpenSubKey('HARDWARE\DESCRIPTION\System\BIOS', $false)
+::PSHOST     if ($bk) { try { $biosModel = ([string]$bk.GetValue('SystemProductName') + ' ' + [string]$bk.GetValue('SystemManufacturer')) } finally { $bk.Dispose() } }
+::PSHOST     $isVm = ($biosModel -match 'Virtual|VMware|VirtualBox|KVM|QEMU|Xen|Parallels|Bochs|Hyper-V')
+::PSHOST     $isLap = $false
+::PSHOST     $akLap = $lm.OpenSubKey('SYSTEM\CurrentControlSet\Enum\ACPI\PNP0C0A', $false)
+::PSHOST     if ($akLap) { $isLap = $true; $akLap.Dispose() }
+::PSHOST     if (-not $isLap) {
+::PSHOST         $enc = Get-CimInstance Win32_SystemEnclosure -Property ChassisTypes -ErrorAction SilentlyContinue
+::PSHOST         if ($enc -and $enc.ChassisTypes) { foreach ($t in $enc.ChassisTypes) { if (@(8,9,10,11,14,30,31,32) -contains $t) { $isLap = $true; break } } }
+::PSHOST     }
+::PSHOST     $desktopGaming = ($usage -eq '0') -and (-not $isVm) -and (-not $isLap)
+::PSHOST     $hidUsb = @(Get-PnpDevice -Class HIDClass,Mouse,Keyboard -ErrorAction SilentlyContinue | Where-Object { $_.InstanceId -like 'USB\VID_*' -or $_.InstanceId -like 'HID\VID_*' } | ForEach-Object { $_.InstanceId } | Sort-Object -Unique)
+::PSHOST     $usb = @((Get-PnpDevice -Class USB -ErrorAction SilentlyContinue).InstanceId) + @((Get-PnpDevice -Class HIDClass -ErrorAction SilentlyContinue | Where-Object { $_.InstanceId -like 'USB\*' }).InstanceId)
+::PSHOST     if ($want -or $desktopGaming) { $usb = @($usb + $hidUsb | Sort-Object -Unique) }
+::PSHOST     $filter = if ($want) { 'Enable=false' } else { 'Enable=true' }
+::PSHOST     Get-CimInstance -ClassName MSPower_DeviceEnable -Namespace root\wmi -Filter $filter -ErrorAction SilentlyContinue | Where-Object { ($_.InstanceName -replace '_\d+$', '') -in $usb } | Set-CimInstance -Property @{Enable = $want} -ErrorAction SilentlyContinue
+::PSHOST     if ((-not $want) -and $desktopGaming) {
+::PSHOST         foreach ($inst in $hidUsb) {
+::PSHOST             $dpSub = 'SYSTEM\CurrentControlSet\Enum\' + $inst + '\Device Parameters'
+::PSHOST             $dp = $lm.OpenSubKey($dpSub, $true)
+::PSHOST             if (-not $dp) { continue }
+::PSHOST             try {
+::PSHOST                 $vNames = @($dp.GetValueNames())
+::PSHOST                 $hasAny = $false
+::PSHOST                 foreach ($vn in $hidVals) { if ($vNames -contains $vn) { $hasAny = $true; break } }
+::PSHOST                 if (-not $hasAny) { continue }
+::PSHOST                 $sn = ($inst -replace '[^A-Za-z0-9_-]', '_')
+::PSHOST                 $ekR = $lm.OpenSubKey($bRoot + '\' + $sn, $false)
+::PSHOST                 if ($ekR) { $ekR.Dispose() } else {
+::PSHOST                     $ekW = $lm.CreateSubKey($bRoot + '\' + $sn)
+::PSHOST                     if ($ekW) {
+::PSHOST                         try {
+::PSHOST                             $ekW.SetValue('InstanceId', $inst, [Microsoft.Win32.RegistryValueKind]::String)
+::PSHOST                             foreach ($vn in $hidVals) {
+::PSHOST                                 $pr = $vNames -contains $vn
+::PSHOST                                 $ekW.SetValue($vn + '_Present', $(if ($pr) { 1 } else { 0 }), [Microsoft.Win32.RegistryValueKind]::DWord)
+::PSHOST                                 if ($pr) {
+::PSHOST                                     $kd = $dp.GetValueKind($vn)
+::PSHOST                                     $vl = $dp.GetValue($vn, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+::PSHOST                                     $ekW.SetValue($vn + '_Kind', [string]$kd, [Microsoft.Win32.RegistryValueKind]::String)
+::PSHOST                                     $ekW.SetValue($vn + '_Value', $vl, $kd)
+::PSHOST                                 }
+::PSHOST                             }
+::PSHOST                         } finally { $ekW.Dispose() }
+::PSHOST                     }
+::PSHOST                 }
+::PSHOST                 foreach ($vn in $hidVals) {
+::PSHOST                     $dp.SetValue($vn, 0, [Microsoft.Win32.RegistryValueKind]::DWord)
+::PSHOST                 }
+::PSHOST             } catch {} finally { $dp.Dispose() }
+::PSHOST         }
+::PSHOST     } else {
+::PSHOST         $rk = $lm.OpenSubKey($bRoot, $false)
+::PSHOST         if ($rk) {
+::PSHOST             $subs = @(); try { $subs = @($rk.GetSubKeyNames()) } finally { $rk.Dispose() }
+::PSHOST             $ko = 0; $restoredInsts = @()
+::PSHOST             foreach ($sn in $subs) {
+::PSHOST                 try {
+::PSHOST                     $ek = $lm.OpenSubKey($bRoot + '\' + $sn, $false)
+::PSHOST                     if (-not $ek) { continue }
+::PSHOST                     $inst = ''; $saved = @{}
+::PSHOST                     try {
+::PSHOST                         $inst = [string]$ek.GetValue('InstanceId', '')
+::PSHOST                         foreach ($vn in $hidVals) {
+::PSHOST                             $saved[$vn] = @{ Present = [int]$ek.GetValue($vn + '_Present', 0); Kind = [string]$ek.GetValue($vn + '_Kind', 'DWord'); Value = $ek.GetValue($vn + '_Value', $null) }
+::PSHOST                         }
+::PSHOST                     } finally { $ek.Dispose() }
+::PSHOST                     if (-not $inst) { $ko++; continue }
+::PSHOST                     $dp = $lm.OpenSubKey('SYSTEM\CurrentControlSet\Enum\' + $inst + '\Device Parameters', $true)
+::PSHOST                     if ($dp) {
+::PSHOST                         try {
+::PSHOST                             foreach ($vn in $hidVals) {
+::PSHOST                                 $st = $saved[$vn]
+::PSHOST                                 if ($st.Present -eq 1) {
+::PSHOST                                     $rkKind = [Microsoft.Win32.RegistryValueKind]::Parse([Microsoft.Win32.RegistryValueKind], $st.Kind)
+::PSHOST                                     $dp.SetValue($vn, $st.Value, $rkKind)
+::PSHOST                                 } else {
+::PSHOST                                     $dp.DeleteValue($vn, $false)
+::PSHOST                                 }
+::PSHOST                             }
+::PSHOST                         } finally { $dp.Dispose() }
+::PSHOST                     }
+::PSHOST                     $restoredInsts += $inst
+::PSHOST                     $lm.DeleteSubKeyTree($bRoot + '\' + $sn, $false)
+::PSHOST                 } catch { $ko++ }
+::PSHOST             }
+::PSHOST             if (-not $want -and $restoredInsts.Count) {
+::PSHOST                 Get-CimInstance -ClassName MSPower_DeviceEnable -Namespace root\wmi -Filter 'Enable=false' -ErrorAction SilentlyContinue | Where-Object { ($_.InstanceName -replace '_\d+$', '') -in $restoredInsts } | Set-CimInstance -Property @{Enable = $true} -ErrorAction SilentlyContinue
+::PSHOST             }
+::PSHOST             $rchk = $lm.OpenSubKey($bRoot, $false)
+::PSHOST             $rem = if ($rchk) { try { $rchk.SubKeyCount } finally { $rchk.Dispose() } } else { 0 }
+::PSHOST             if ($ko -eq 0 -and $rem -eq 0) { $lm.DeleteSubKeyTree($bRoot, $false) }
+::PSHOST         }
+::PSHOST     }
+::PSHOST     return 0
 ::PSHOST }
 ::PSHOST 
 ::PSHOST $sbNative = {
@@ -9456,14 +9611,7 @@ exit /b 0
 ::PSHOST             }
 ::PSHOST             return 0
 ::PSHOST         }
-::PSHOST         'USB_POWER' {
-::PSHOST             $ErrorActionPreference = 'SilentlyContinue'
-::PSHOST             $want = ($v['ARG1'] -eq '1')
-::PSHOST             $filter = if ($want) { 'Enable=false' } else { 'Enable=true' }
-::PSHOST             $usb = @((Get-PNPDevice -Class USB -ErrorAction SilentlyContinue).InstanceId) + @((Get-PNPDevice -Class HIDClass -ErrorAction SilentlyContinue | Where-Object { $_.InstanceId -like 'USB\*' }).InstanceId)
-::PSHOST             Get-CimInstance -ClassName MSPower_DeviceEnable -Namespace root\wmi -Filter $filter -ErrorAction SilentlyContinue | Where-Object { $_.InstanceName -replace '_0$' -in $usb } | Set-CimInstance -Property @{Enable = $want} -ErrorAction SilentlyContinue
-::PSHOST             return 0
-::PSHOST         }
+::PSHOST         'USB_POWER' { return (& $sbUsbPower $v['ARG1'] $v['PROFIL_USAGE']) }
 ::PSHOST         'STR_COPY_VERIFY' {
 ::PSHOST             try {
 ::PSHOST                 $src = Join-Path $env:WINOPT_SOURCE_DIR 'Tools\Timer & Interrupt\SetTimerResolution.exe'
