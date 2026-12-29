@@ -20,7 +20,7 @@ It applies the format contract below to the working copy (same exit codes `44`, 
 
 `check-powershell.ps1` parses `launcher.ps1`, every `::*PS ` payload and every inline `powershell -Command`. The batch discards their error output, so a syntax error there would otherwise look like an ordinary failed setting.
 
-This checker is self-contained and replaces the retired `~/vms/winopt-lab/check.sh --local`, `validate.py`, and `echo_paren.py` scripts. For disposable Windows 11 execution, menu replay, and state comparison on hp-dev, use `winopt-bench` (`./vmlab`, documented in `~/projects/winopt-bench/docs/vm-lab.md`).
+This checker is self-contained; for disposable Windows 11 execution, menu replay, and state comparison on hp-dev, see [Execution methods and traps](#execution-methods-and-traps).
 
 Before publishing batch changes, scan the file in a disposable VM with Defender active and compare it with the published one: `MpCmdRun.exe -Scan -ScanType 3 -File <path> -DisableRemediation` must report `found no threats`. No other check reports a detection, and a blocked file cannot start. Remove the code that causes a detection; never obfuscate it or ask users for an exclusion. `Add-MpPreference -ExclusionPath` on `hosts` in the history engine raised `Trojan:PowerShell/Kimsuky.DA!MTB`.
 
@@ -55,7 +55,7 @@ Run from the repository root with `f="All in One.cmd"`. Strip CR (`tr -d '\r'`) 
 
 ## Execution methods and traps
 
-On hp-dev only, use `winopt-bench` (`./vmlab` for disposable Windows 11 menu replay, state diff, and A/B timing; `./bench` for setting experiments under `winopt-bench/AGENTS.md` guards). The legacy `~/vms/winopt-lab/{vm.sh,lab.sh,suite.sh,drive.py,check.sh}` helpers are retired and replaced by `vmlab`, `bench`, and `.github/check-batch.py`.
+On hp-dev only, use `winopt-bench` (`./vmlab` for disposable Windows 11 menu replay, state diff, and A/B timing, documented in `~/projects/winopt-bench/docs/vm-lab.md`; `./bench` for setting experiments under `winopt-bench/AGENTS.md` guards). The legacy `~/vms/winopt-lab/{vm.sh,lab.sh,suite.sh,drive.py,check.sh}`, `validate.py`, and `echo_paren.py` helpers are retired and replaced by `vmlab`, `bench`, and `.github/check-batch.py`.
 
 - Verify syntax, parentheses, encoding and logic by execution; a scratch-key helper test finds issues parsing cannot. Revalidate established methods; corroborate independent advice, but reproducible defects/costly limits need not recur before correction. Remove advice only with evidence of harm, replacement or uselessness.
 - Drive real console prompts via `vmlab` (`windows/lab/pilot.ps1`): buffered input may be consumed by children; SSH choice.exe rejects digits and NIC restart kills SSH. UI calls such as SystemParametersInfo need interactive sessions (service/SSH error 1459; a temporary `/it` task can test them when authorized).
