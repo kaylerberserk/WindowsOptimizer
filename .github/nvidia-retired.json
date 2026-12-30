@@ -19,5 +19,10 @@
   "nip:6505105": "Author: 2026-12-19 (commit d5e565e), removed 'DLSS Model Preset Profile' (Dword=2) from Kaylers_profile.nip; RTX/DLSS override, manual recovery only (no ownership record).",
   "nip:983226": "Author: 2026-12-19 (commit d5e565e), removed unnamed setting (empty SettingNameInfo since 64bcdcf, Dword=1) from Kaylers_profile.nip; no documented name or binary proof in repo history, manual recovery only (no ownership record).",
   "nip:983227": "Author: 2026-12-19 (commit d5e565e), removed unnamed setting (empty SettingNameInfo since 64bcdcf, Dword=1) from Kaylers_profile.nip; no documented name or binary proof in repo history, manual recovery only (no ownership record).",
-  "nip:983295": "Author: 2026-12-19 (commit d5e565e), removed unnamed setting (empty SettingNameInfo since 64bcdcf, Binary=AAAAQAAAAAA=) from Kaylers_profile.nip; no documented name or binary proof in repo history, manual recovery only (no ownership record)."
+  "nip:983295": "Author: 2026-12-19 (commit d5e565e), removed unnamed setting (empty SettingNameInfo since 64bcdcf, Binary=AAAAQAAAAAA=) from Kaylers_profile.nip; no documented name or binary proof in repo history, manual recovery only (no ownership record).",
+  "nip:390467": "Measured: pc-gaming gpu-nvidia-latency (8 paired rounds, 2026-12-29) proved Low Latency Mode Ultra equivalent (+0.0009 ms display_latency_p50_ms); removed from Kaylers_profile.nip, manual recovery only.",
+  "nip:8102046": "Measured: pc-gaming gpu-nvidia-latency (8 paired rounds, 2026-12-29) proved Low Latency Mode Ultra group (Maximum pre-rendered frames = 1) equivalent (+0.0009 ms display_latency_p50_ms); removed from Kaylers_profile.nip, manual recovery only.",
+  "nip:277041152": "Measured: pc-gaming gpu-nvidia-latency (8 paired rounds, 2026-12-29) proved Low Latency Mode Ultra group (FRL Low Latency = 1) equivalent (+0.0009 ms display_latency_p50_ms); removed from Kaylers_profile.nip, manual recovery only.",
+  "nip:11041231": "Author: 2026-12-30, removed global Vertical Sync = Force Off (138504007) from Kaylers_profile.nip; breaks VRR/G-SYNC frame pacing without proven gain, manual recovery only.",
+  "nip:13510289": "Author: 2026-12-30, removed global Texture filtering - Quality = High Performance (20) from Kaylers_profile.nip; degrades visual quality without proven gain, manual recovery only."
 }
