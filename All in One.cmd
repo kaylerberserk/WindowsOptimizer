@@ -376,12 +376,16 @@ if "!PROFIL_USAGE!!HW_VALORANT!"=="01" (
     echo !AIO_T5!Valorant         %COLOR_WHITE%!AIO_LIGNE!%COLOR_RESET%
 )
 if defined HW_NVME if not "!PROFIL_USAGE!!PROFIL_POWER!"=="11" (
-    set "AIO_TOUCHES=!AIO_TOUCHES!N"
-    set "AIO_LIGNE=Pilote rapide de Windows"
-    if "!AIO_NVME!"=="B" (
-        set "AIO_LIGNE=Pilote standard"
-    ) else if not "!HW_NVME!"=="natif" set "AIO_LIGNE=Pilote rapide de Windows, apr%EG%s le red%EA%marrage"
-    echo !AIO_T6!SSD NVMe         %COLOR_WHITE%!AIO_LIGNE!%COLOR_RESET%
+    if "!HW_NVME!"=="bitlocker" (
+        echo !AIO_T6!SSD NVMe         %COLOR_YELLOW%Pilote standard ^(BitLocker actif sur %SystemDrive%^)%COLOR_RESET%
+    ) else (
+        set "AIO_TOUCHES=!AIO_TOUCHES!N"
+        set "AIO_LIGNE=Pilote rapide de Windows"
+        if "!AIO_NVME!"=="B" (
+            set "AIO_LIGNE=Pilote standard"
+        ) else if not "!HW_NVME!"=="natif" set "AIO_LIGNE=Pilote rapide de Windows, apr%EG%s le red%EA%marrage"
+        echo !AIO_T6!SSD NVMe         %COLOR_WHITE%!AIO_LIGNE!%COLOR_RESET%
+    )
 )
 set "AIO_TOUCHES=!AIO_TOUCHES!M"
 for %%V in (AIO_T1 AIO_T2 AIO_T3 AIO_T4 AIO_T5 AIO_T6 AIO_LIGNE) do set "%%V="
@@ -841,7 +845,12 @@ if not "!ETAT_NVME:RAPIDE=!"=="!ETAT_NVME!" (
     call :REGLER_NVME on >"!AIO_LOG!" 2>&1
     set "AIO_NVME=A"
 )
-call :OUTIL_FIN !NVME_RC! "Complet apr%EG%s un red%EA%marrage. La m%EX%me touche fait l'inverse." "Windows a refus%EA% le changement."
+if "!NVME_RC!"=="4" (
+    set "AIO_NVME=B"
+    call :OUTIL_FIN 1 "" "BitLocker actif sur %SystemDrive% : changement NVMe bloqu%EA% ^(risque de cl%EA% de r%EA%cup%EA%ration^)."
+) else (
+    call :OUTIL_FIN !NVME_RC! "Complet apr%EG%s un red%EA%marrage. La m%EX%me touche fait l'inverse." "Windows a refus%EA% le changement."
+)
 goto :MENU_REGLAGES
 
 :BASCULE_ENERGIE
@@ -1677,13 +1686,11 @@ echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%R%EA%glage de la r%EA%ac
 call :REG_BLOCK RBLK_19 && goto :REG_DONE_RBLK_19
 REM WINOPT_REG_START RBLK_19
 if "!PROFIL_USAGE!"=="0" (
-    reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\csrss.exe\PerfOptions" /v CpuPriorityClass /t REG_DWORD /d 3 /f >nul 2>&1
-    reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\csrss.exe\PerfOptions" /v IoPriority /t REG_DWORD /d 3 /f >nul 2>&1
     reg add "HKLM\SYSTEM\CurrentControlSet\Control\PriorityControl" /v "Win32PrioritySeparation" /t REG_DWORD /d 38 /f >nul 2>&1
 ) else (
     reg add "HKLM\SYSTEM\CurrentControlSet\Control\PriorityControl" /v "Win32PrioritySeparation" /t REG_DWORD /d 2 /f >nul 2>&1
-    for %%V in (CpuPriorityClass IoPriority) do reg delete "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\csrss.exe\PerfOptions" /v "%%V" /f >nul 2>&1
 )
+for %%V in (CpuPriorityClass IoPriority) do reg delete "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\csrss.exe\PerfOptions" /v "%%V" /f >nul 2>&1
 for %%E in (MsMpEng.exe MsMpEngCP.exe) do reg delete "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\%%E\PerfOptions" /v CpuPriorityClass /f >nul 2>&1
 REM WINOPT_REG_END RBLK_19
 :REG_DONE_RBLK_19
@@ -1939,11 +1946,6 @@ if "!RUNAS_CAPTURE_RC!"=="0" (
 set "RUNAS_CAPTURE_RC="
 set "RUNAS_APPLY_RC="
 
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Pr%EA%paration du r%EA%glage des installateurs tiers...%COLOR_RESET%
-call :PS_CALL COINSTALLERS_CAPTURE
-reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Device Installer" /v DisableCoInstallers /t REG_DWORD /d 1 /f >nul 2>&1
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Co-installateurs tiers d%EA%sactiv%EA%s.%COLOR_RESET%
-
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Application des r%EA%glages de confidentialit%EA% avances...%COLOR_RESET%
 call :REG_BLOCK RBLK_8 && goto :REG_DONE_RBLK_8
 REM WINOPT_REG_START RBLK_8
@@ -2094,20 +2096,18 @@ if "!PROFIL_USAGE!"=="0" (
     reg add "HKLM\SYSTEM\CurrentControlSet\Control\FileSystem" /v NtfsDisable8dot3NameCreation /t REG_DWORD /d 1 /f >nul 2>&1 || set "NTFS_RC=1"
     reg add "HKLM\SYSTEM\CurrentControlSet\Control\FileSystem" /v NtfsMemoryUsage /t REG_DWORD /d 2 /f >nul 2>&1 || set "NTFS_RC=1"
     reg add "HKLM\SYSTEM\CurrentControlSet\Control\FileSystem" /v NtfsMftZoneReservation /t REG_DWORD /d 2 /f >nul 2>&1 || set "NTFS_RC=1"
-    reg add "HKLM\SYSTEM\CurrentControlSet\Control\FileSystem" /v NtfsDisableCompression /t REG_DWORD /d 1 /f >nul 2>&1 || set "NTFS_RC=1"
 ) else (
     reg add "HKLM\SYSTEM\CurrentControlSet\Control\FileSystem" /v NtfsDisableLastAccessUpdate /t REG_DWORD /d 0x80000002 /f >nul 2>&1 || set "NTFS_RC=1"
     reg add "HKLM\SYSTEM\CurrentControlSet\Control\FileSystem" /v NtfsDisable8dot3NameCreation /t REG_DWORD /d 2 /f >nul 2>&1 || set "NTFS_RC=1"
     reg add "HKLM\SYSTEM\CurrentControlSet\Control\FileSystem" /v NtfsMemoryUsage /t REG_DWORD /d 0 /f >nul 2>&1 || set "NTFS_RC=1"
     reg add "HKLM\SYSTEM\CurrentControlSet\Control\FileSystem" /v NtfsMftZoneReservation /t REG_DWORD /d 0 /f >nul 2>&1 || set "NTFS_RC=1"
-    reg add "HKLM\SYSTEM\CurrentControlSet\Control\FileSystem" /v NtfsDisableCompression /t REG_DWORD /d 0 /f >nul 2>&1 || set "NTFS_RC=1"
 )
 REM WINOPT_REG_END RBLK_22
 :REG_DONE_RBLK_22
 if not "!NTFS_RC!"=="0" (
     echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Windows a refus%EA% un r%EA%glage NTFS.%COLOR_RESET%
 ) else if "!PROFIL_USAGE!"=="0" (
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%NTFS all%EA%g%EA% pour Gaming : dates d'acc%EG%s, noms courts et compression coup%EA%s, caches doubles%COLOR_RESET%
+    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%NTFS all%EA%g%EA% pour Gaming : dates d'acc%EG%s et noms courts coup%EA%s, caches doubles%COLOR_RESET%
 ) else (
     echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%R%EA%glages NTFS rendus a Windows%COLOR_RESET%
 )
@@ -2141,7 +2141,9 @@ set "DISQUES_RC=0"
 set "NVME_ACTION=off"
 if defined HW_NVME if not "!AIO_NVME!"=="B" if not "!PROFIL_USAGE!!PROFIL_POWER!"=="11" set "NVME_ACTION=on"
 call :REGLER_NVME !NVME_ACTION!
-if !errorlevel! NEQ 0 (
+if !errorlevel! EQU 4 (
+    echo %COLOR_YELLOW%[IGNORE]%COLOR_RESET% %COLOR_WHITE%BitLocker actif sur %SystemDrive% : pilote NVMe natif ignor%EA% ^(risque de cl%EA% de r%EA%cup%EA%ration^).%COLOR_RESET%
+) else if !errorlevel! NEQ 0 (
     echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%Windows a refus%EA% le changement de pilote NVMe.%COLOR_RESET%
     set "DISQUES_RC=1"
 ) else if "!NVME_ACTION!"=="on" (
@@ -2268,12 +2270,7 @@ reg add "HKCU\Software\Microsoft\GameBar" /v AutoGameModeEnabled /t REG_DWORD /d
 reg add "HKCU\Software\Microsoft\GameBar" /v UseNexusForGameBarEnabled /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKCU\Software\Microsoft\GameBar" /v "AllowAutoGameMode" /t REG_DWORD /d 1 /f >nul 2>&1
 reg add "HKCU\Software\Microsoft\GameBar" /v "ShowStartupPanel" /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKCU\System\GameConfigStore" /v GameDVR_DXGIHonorFSEWindowsCompatible /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKCU\System\GameConfigStore" /v GameDVR_EFSEFeatureFlags /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKCU\System\GameConfigStore" /v GameDVR_Enabled /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKCU\System\GameConfigStore" /v GameDVR_FSEBehavior /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKCU\System\GameConfigStore" /v GameDVR_FSEBehaviorMode /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKCU\System\GameConfigStore" /v GameDVR_HonorUserFSEBehaviorMode /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\GameDVR" /v "AllowGameDVR" /t REG_DWORD /d 0 /f >nul 2>&1
 REM WINOPT_REG_END RBLK_13
 :REG_DONE_RBLK_13
@@ -2510,43 +2507,15 @@ if "!USB_POWER_DEFERRED!"=="1" (
 )
 set "USB_POWER_DEFERRED="
 REM  5.9 - QoS Fortnite DSCP 46 (Gaming uniquement)
-if "!PROFIL_USAGE!"=="0" (
-    echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Priorit%EA% r%EA%seau pour Fortnite...%COLOR_RESET%
-) else (
-    echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Suppression de la priorit%EA% Fortnite pour le profil Normal...%COLOR_RESET%
-)
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Nettoyage des anciennes r%EG%gles QoS sp%EA%cifiques...%COLOR_RESET%
 call :REG_BLOCK RBLK_25 && goto :REG_DONE_RBLK_25
 REM WINOPT_REG_START RBLK_25
-if "!PROFIL_USAGE!"=="0" (
-    reg add "HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\QoS" /v "Do not use NLA" /t REG_SZ /d "1" /f >nul 2>&1
-    reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\QoS\Fortnite_UDP" /v "Version" /t REG_SZ /d "1.0" /f >nul 2>&1
-    reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\QoS\Fortnite_UDP" /v "Application Name" /t REG_SZ /d "FortniteClient-Win64-Shipping.exe" /f >nul 2>&1
-    reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\QoS\Fortnite_UDP" /v "Protocol" /t REG_SZ /d "17" /f >nul 2>&1
-    reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\QoS\Fortnite_UDP" /v "Local Port" /t REG_SZ /d "*" /f >nul 2>&1
-    reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\QoS\Fortnite_UDP" /v "Remote Port" /t REG_SZ /d "*" /f >nul 2>&1
-    reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\QoS\Fortnite_UDP" /v "Local IP" /t REG_SZ /d "*" /f >nul 2>&1
-    reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\QoS\Fortnite_UDP" /v "Remote IP" /t REG_SZ /d "*" /f >nul 2>&1
-    reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\QoS\Fortnite_UDP" /v "DSCP Value" /t REG_SZ /d "46" /f >nul 2>&1
-    reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\QoS\Fortnite_TCP" /v "Version" /t REG_SZ /d "1.0" /f >nul 2>&1
-    reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\QoS\Fortnite_TCP" /v "Application Name" /t REG_SZ /d "FortniteClient-Win64-Shipping.exe" /f >nul 2>&1
-    reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\QoS\Fortnite_TCP" /v "Protocol" /t REG_SZ /d "6" /f >nul 2>&1
-    reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\QoS\Fortnite_TCP" /v "Local Port" /t REG_SZ /d "*" /f >nul 2>&1
-    reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\QoS\Fortnite_TCP" /v "Remote Port" /t REG_SZ /d "*" /f >nul 2>&1
-    reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\QoS\Fortnite_TCP" /v "Local IP" /t REG_SZ /d "*" /f >nul 2>&1
-    reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\QoS\Fortnite_TCP" /v "Remote IP" /t REG_SZ /d "*" /f >nul 2>&1
-    reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\QoS\Fortnite_TCP" /v "DSCP Value" /t REG_SZ /d "46" /f >nul 2>&1
-) else (
-    reg delete "HKLM\SOFTWARE\Policies\Microsoft\Windows\QoS\Fortnite_UDP" /f >nul 2>&1
-    reg delete "HKLM\SOFTWARE\Policies\Microsoft\Windows\QoS\Fortnite_TCP" /f >nul 2>&1
-    reg delete "HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\QoS" /v "Do not use NLA" /f >nul 2>&1
-)
+reg delete "HKLM\SOFTWARE\Policies\Microsoft\Windows\QoS\Fortnite_UDP" /f >nul 2>&1
+reg delete "HKLM\SOFTWARE\Policies\Microsoft\Windows\QoS\Fortnite_TCP" /f >nul 2>&1
+reg delete "HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\QoS" /v "Do not use NLA" /f >nul 2>&1
 REM WINOPT_REG_END RBLK_25
 :REG_DONE_RBLK_25
-if "!PROFIL_USAGE!"=="0" (
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Priorit%EA% Fortnite appliqu%EA%e pour le profil Gaming.%COLOR_RESET%
-) else (
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Priorit%EA% Fortnite supprim%EA%e%COLOR_RESET%
-)
+echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Anciennes r%EG%gles QoS nettoy%EA%es.%COLOR_RESET%
 
 REM  5.10 - Nettoyage des protocoles reseau
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Configuration des composants r%EA%seau...%COLOR_RESET%
@@ -5658,6 +5627,15 @@ exit /b 0
 ::HISTPS 'R|HKCU\Software\Microsoft\Windows\CurrentVersion\GameConfigStore|GameDVR_FSEBehaviorMode|0|absent'
 ::HISTPS 'R|HKCU\Software\Microsoft\Windows\CurrentVersion\GameConfigStore|GameDVR_FSEBehavior|2|absent'
 ::HISTPS 'R|HKCU\Software\Microsoft\Windows\CurrentVersion\GameConfigStore|GameDVR_HonorUserFSEBehaviorMode|0|absent'
+::HISTPS 'R|HKCU\System\GameConfigStore|GameDVR_DXGIHonorFSEWindowsCompatible|0|absent'
+::HISTPS 'R|HKCU\System\GameConfigStore|GameDVR_EFSEFeatureFlags|0|absent'
+::HISTPS 'R|HKCU\System\GameConfigStore|GameDVR_FSEBehaviorMode|0|absent'
+::HISTPS 'R|HKCU\System\GameConfigStore|GameDVR_FSEBehavior|0,2|absent'
+::HISTPS 'R|HKCU\System\GameConfigStore|GameDVR_HonorUserFSEBehaviorMode|0|absent'
+::HISTPS 'R|HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Device Installer|DisableCoInstallers|1|absent'
+::HISTPS 'R|HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\csrss.exe\PerfOptions|CpuPriorityClass|3|absent'
+::HISTPS 'R|HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\csrss.exe\PerfOptions|IoPriority|3|absent'
+::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Control\FileSystem|NtfsDisableCompression|1|0'
 ::HISTPS 'R|HKLM\SOFTWARE\Microsoft\DirectStorage|EnableDecompressionInGPU|1|absent'
 ::HISTPS 'R|HKLM\SOFTWARE\Microsoft\DirectStorage|EnableDirectStorage|1|absent'
 ::HISTPS 'R|HKLM\SOFTWARE\Microsoft\DirectX|DirectStorageForceIOPriority|1|absent'
@@ -6558,7 +6536,7 @@ exit /b 0
 ::HISTPS }
 ::HISTPS function Write-Ntfs{
 ::HISTPS     $gaming=@();$stock=@();$now=@()
-::HISTPS     foreach($row in 'NtfsDisableLastAccessUpdate|2147483649|absent,2147483650,2147483651','NtfsDisable8dot3NameCreation|1|absent,2','NtfsDisableCompression|1|absent,0','NtfsMemoryUsage|2|absent,0,1','NtfsMftZoneReservation|2|absent,0,1'){
+::HISTPS     foreach($row in 'NtfsDisableLastAccessUpdate|2147483649|absent,2147483650,2147483651','NtfsDisable8dot3NameCreation|1|absent,2','NtfsMemoryUsage|2|absent,0,1','NtfsMftZoneReservation|2|absent,0,1'){
 ::HISTPS         $name,$fast,$base=$row.Split('|')
 ::HISTPS         $v=Get-State 'HKLM\SYSTEM\CurrentControlSet\Control\FileSystem' $name
 ::HISTPS         $now+="$name=$v";$gaming+=$fast.Split(',') -contains $v;$stock+=$base.Split(',') -contains $v
@@ -6630,8 +6608,15 @@ exit /b 0
 ::HISTPS         }catch{}
 ::HISTPS     }
 ::HISTPS     try{
-::HISTPS         if((Get-Process -Name 'GameInputRawInputProxy' -ErrorAction SilentlyContinue) -and (Get-Service -Name 'GameInputRedistService' -ErrorAction SilentlyContinue | Where-Object Status -eq 'Running') -and (Get-Service -Name 'GameInputSvc' -ErrorAction SilentlyContinue)){
-::HISTPS             $hints+='[A VERIFIER] Double service GameInput actif (proxy Raw Input).'
+::HISTPS         $giProxy=@(Get-Process -Name 'GameInputRawInputProxy' -ErrorAction SilentlyContinue)
+::HISTPS         if($giProxy.Count){
+::HISTPS             $xboxSvc=@(Get-Process -Name 'XboxService' -ErrorAction SilentlyContinue)
+::HISTPS             $dbl=(Get-Service -Name 'GameInputRedistService' -ErrorAction SilentlyContinue | Where-Object Status -eq 'Running') -and (Get-Service -Name 'GameInputSvc' -ErrorAction SilentlyContinue)
+::HISTPS             if($dbl){
+::HISTPS                 $hints+=if($xboxSvc.Count){'[A VERIFIER] Double service GameInput + GameInputRawInputProxy.exe actif (XboxService.exe).'}else{'[A VERIFIER] Double service GameInput actif (proxy Raw Input).'}
+::HISTPS             }else{
+::HISTPS                 $hints+=if($xboxSvc.Count){'[INFO] GameInputRawInputProxy.exe actif (parent XboxService.exe) : {ea}coute Raw Input en arri{eg}re-plan.'}else{'[INFO] GameInputRawInputProxy.exe actif : {ea}coute Raw Input en arri{eg}re-plan.'}
+::HISTPS             }
 ::HISTPS         }
 ::HISTPS     }catch{}
 ::HISTPS     try{
@@ -6657,6 +6642,13 @@ exit /b 0
 ::HISTPS         $st=@()
 ::HISTPS         if($tdr){$st+="TDR=$tdr"};if($nv){$st+="nvlddmkm=$nv"};if($whea){$st+="WHEA=$whea"};if($kp41){$st+="KP41=$kp41"}
 ::HISTPS         if($st.Count){$hints+=('[A VERIFIER] Stabilit{ea} 7j - '+($st -join ', ')+'.')}
+::HISTPS     }catch{}
+::HISTPS     try{
+::HISTPS         $appEvts=@(Get-WinEvent -FilterHashtable @{LogName='Application';ProviderName='Application Error';Id=1000;StartTime=(Get-Date).AddDays(-7)} -MaxEvents 200 -ErrorAction SilentlyContinue)
+::HISTPS         if($appEvts.Count -ge 10){
+::HISTPS             $top=$appEvts | ForEach-Object {if($_.Properties.Count -gt 0){[string]$_.Properties[0].Value}} | Where-Object {$_} | Group-Object | Sort-Object Count -Descending | Select-Object -First 1
+::HISTPS             if($top -and $top.Count -ge 10){$hints+=('[A VERIFIER] Crashs r{ea}currents 7j (ID 1000) : '+$top.Name+' ('+$top.Count+'x).')}
+::HISTPS         }
 ::HISTPS     }catch{}
 ::HISTPS     if(!$isVm){
 ::HISTPS         try{
@@ -7224,16 +7216,8 @@ exit /b 0
 ::NPIPS     if($row.ValueType-ne'Dword'-or$targets.ContainsKey($id)){throw 'Type ou ID NVIDIA inattendu'}
 ::NPIPS     $targets[$id]=[uint32]$row.SettingValue
 ::NPIPS }
-::NPIPS $ultra=[uint32[]]@(390467,8102046,277041152)
-::NPIPS if($targets[$ultra[0]]-ne 2-or$targets[$ultra[1]]-ne 1-or$targets[$ultra[2]]-ne 1){throw 'Profil Ultra incomplet. Utilisez le fichier .nip de la meme version.'}
-::NPIPS function Test-LatencyConflict($custom,$receipt){
-::NPIPS     foreach($id in $ultra){
-::NPIPS         if(-not $custom.ContainsKey($id)-or$custom[$id]-eq$targets[$id]){continue}
-::NPIPS         if($id-eq 390467-and$custom[$id]-eq 1-and$receipt.GetValue([string]$id)-eq '1'){continue}
-::NPIPS         return $true
-::NPIPS     }
-::NPIPS     return $false
-::NPIPS }
+::NPIPS $powerId=[uint32]274197361
+::NPIPS if($targets[$powerId]-ne 1){throw 'Profil NVIDIA incomplet. Utilisez le fichier .nip de la meme version.'}
 ::NPIPS $assembly=[Reflection.Assembly]::LoadFrom($exe)
 ::NPIPS $locator=$assembly.GetType('nspector.Common.DrsServiceLocator',$true)
 ::NPIPS $svc=$locator.GetField('SettingService').GetValue($null)
@@ -7255,7 +7239,8 @@ exit /b 0
 ::NPIPS         if($setting.isCurrentPredefined-eq 0-and$setting.settingLocation-eq'NVDRS_CURRENT_PROFILE_LOCATION'){$custom[[uint32]$setting.settingId]=$setting.currentValue.dwordValue}
 ::NPIPS     }
 ::NPIPS     if($env:NPI_MODE-eq'restore'){
-::NPIPS         foreach($id in $targets.Keys){
+::NPIPS         $restoreIds=@($targets.Keys)+@($receipt.GetValueNames()|Where-Object{$_-match'^\d+$'}|ForEach-Object{[uint32]$_})|Select-Object -Unique
+::NPIPS         foreach($id in $restoreIds){
 ::NPIPS             $saved=$receipt.GetValue([string]$id)
 ::NPIPS             if($null-eq$saved){continue}
 ::NPIPS             if($custom.ContainsKey($id)-and[string]$custom[$id]-eq$saved){$pending[$id]=$saved}
@@ -7263,20 +7248,16 @@ exit /b 0
 ::NPIPS         }
 ::NPIPS         return
 ::NPIPS     }
-::NPIPS     $keepLatency=Test-LatencyConflict $custom $receipt
-::NPIPS     if($keepLatency){Write-Host '[INFO] Mode faible latence personnalise conserve. Ultra non force.'}
 ::NPIPS     $applied=0
 ::NPIPS     $unsupported=0
 ::NPIPS     foreach($id in ($targets.Keys|Sort-Object)){
-::NPIPS         if($id -in $ultra){
-::NPIPS             if($keepLatency -or ($custom.ContainsKey($id) -and $custom[$id] -eq $targets[$id])){continue}
-::NPIPS         }elseif($custom.ContainsKey($id)){continue}
+::NPIPS         if($custom.ContainsKey($id)){continue}
 ::NPIPS         try{
 ::NPIPS             $null=$store.Invoke($svc,@($h,$profile,$id,$targets[$id]))
 ::NPIPS             $pending[$id]=[string]$targets[$id]
 ::NPIPS             $applied++
 ::NPIPS         } catch {
-::NPIPS             if($id -in $ultra -or $_.Exception.GetBaseException().Status-ne'NVAPI_SETTING_NOT_FOUND'){throw}
+::NPIPS             if($id -eq $powerId -or $_.Exception.GetBaseException().Status-ne'NVAPI_SETTING_NOT_FOUND'){throw}
 ::NPIPS             $unsupported++
 ::NPIPS         }
 ::NPIPS     }
@@ -7312,9 +7293,7 @@ exit /b 0
 ::NPIPS     }
 ::NPIPS     if($failed){throw "Relecture NVIDIA non conforme pour $failed reglage(s)."}
 ::NPIPS     if($env:NPI_MODE-eq'apply'){
-::NPIPS         $different=@($ultra|Where-Object{-not $actual.ContainsKey($_) -or $actual[$_] -ne $targets[$_]})
-::NPIPS         if(-not $different.Count){Write-Host '[OK] Faible latence Ultra verifiee dans le profil global NVIDIA.'}
-::NPIPS         elseif(-not (Test-LatencyConflict $actual $receipt)){throw 'Ultra non confirme par le pilote.'}
+::NPIPS         if($actual.ContainsKey($powerId) -and $actual[$powerId] -eq $targets[$powerId]){Write-Host '[OK] Gestion alimentation NVIDIA (Performances maximales) verifiee dans le profil global.'}
 ::NPIPS     }
 ::NPIPS }finally{$receipt.Dispose()}
 
@@ -8461,6 +8440,21 @@ exit /b 0
 ::PSHOST 
 ::PSHOST $extras = [ordered]@{ 'Microsoft.BingNews' = 'Actualit' + [char]233 + 's'; 'Microsoft.MicrosoftSolitaireCollection' = 'Solitaire'; 'Microsoft.WindowsFeedbackHub' = 'Hub de commentaires'; 'Microsoft.Getstarted' = 'Astuces'; 'Microsoft.SkypeApp' = 'Skype'; 'Microsoft.OneConnect' = 'Forfaits mobiles'; 'Microsoft.MixedReality.Portal' = 'R' + [char]233 + 'alit' + [char]233 + ' mixte'; 'Microsoft.People' = 'Contacts'; 'king.com.' = 'jeux King'; 'Microsoft.Copilot' = 'Copilot' }
 ::PSHOST $nvmeKey = 'HKLM:\SYSTEM\CurrentControlSet\Policies\Microsoft\FeatureManagement\Overrides'
+::PSHOST function Test-OsBitLockerActive {
+::PSHOST     $drv = if ($env:SystemDrive) { $env:SystemDrive } else { 'C:' }
+::PSHOST     try {
+::PSHOST         if (Get-Command Get-BitLockerVolume -EA SilentlyContinue) {
+::PSHOST             $bl = Get-BitLockerVolume -MountPoint $drv -EA Stop
+::PSHOST             if ($bl -and ([string]$bl.ProtectionStatus -eq 'On' -or [string]$bl.VolumeStatus -match 'Encrypted|InProgress')) { return $true }
+::PSHOST             return $false
+::PSHOST         }
+::PSHOST     } catch {}
+::PSHOST     try {
+::PSHOST         $mb = (& manage-bde.exe -status $drv 2>$null) -join "`n"
+::PSHOST         if ($LASTEXITCODE -eq 0 -and $mb -match '(?im)(Protection\s+Status|protection)\s*:\s*(Protection\s+On|Protection\s+activ|On\b)|(Conversion\s+Status|conversion)\s*:\s*.*(Encrypted|In\s+Progress|Chiffr|En\s+cours)') { return $true }
+::PSHOST     } catch {}
+::PSHOST     return $false
+::PSHOST }
 ::PSHOST function Get-NvmeState {
 ::PSHOST     $sys = 'HKLM:\SYSTEM\CurrentControlSet\'
 ::PSHOST     if ([Environment]::OSVersion.Version.Build -lt 26100) { return '' }
@@ -8469,7 +8463,10 @@ exit /b 0
 ::PSHOST     foreach ($mode in 'Minimal', 'Network') { if (-not (Test-Path -LiteralPath ($sys + 'Control\SafeBoot\' + $mode + '\{75416E63-5912-4DFA-AE8F-3EFACCAFFB14}'))) { return '' } }
 ::PSHOST     if (-not ((Get-ItemProperty ($sys + 'Services\stornvme\Enum') -EA SilentlyContinue).Count -gt 0)) { return '' }
 ::PSHOST     $disks = Get-ItemProperty ($sys + 'Services\disk\Enum') -EA SilentlyContinue
-::PSHOST     if ($disks -and @($disks.PSObject.Properties | Where-Object { $_.Name -match '^\d+$' -and $_.Value -match '^SCSI\\Disk&Ven_NVMe' }).Count) { return 'standard' }
+::PSHOST     if ($disks -and @($disks.PSObject.Properties | Where-Object { $_.Name -match '^\d+$' -and $_.Value -match '^SCSI\\Disk&Ven_NVMe' }).Count) {
+::PSHOST         if (Test-OsBitLockerActive) { return 'bitlocker' }
+::PSHOST         return 'standard'
+::PSHOST     }
 ::PSHOST     return ''
 ::PSHOST }
 ::PSHOST function Invoke-DetectHardware([string]$targetPath) {
@@ -9934,29 +9931,6 @@ exit /b 0
 ::PSHOST                 return 1
 ::PSHOST             } catch { return 2 }
 ::PSHOST         }
-::PSHOST         'COINSTALLERS_CAPTURE' {
-::PSHOST             $ErrorActionPreference = 'Stop'
-::PSHOST             try {
-::PSHOST                 $lm = [Microsoft.Win32.Registry]::LocalMachine
-::PSHOST                 $ck = $lm.CreateSubKey('SOFTWARE\WindowsOptimizer\DeviceInstaller')
-::PSHOST                 try {
-::PSHOST                     if ($ck.GetValue('Captured') -eq 1) { return 0 }
-::PSHOST                     $dk = $lm.OpenSubKey('SOFTWARE\Microsoft\Windows\CurrentVersion\Device Installer', $false)
-::PSHOST                     try {
-::PSHOST                         $present = $dk -and ($dk.GetValueNames() -contains 'DisableCoInstallers')
-::PSHOST                         $ck.SetValue('Present', [int]$present, [Microsoft.Win32.RegistryValueKind]::DWord)
-::PSHOST                         if ($present) {
-::PSHOST                             $kind = $dk.GetValueKind('DisableCoInstallers')
-::PSHOST                             $val = $dk.GetValue('DisableCoInstallers', $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
-::PSHOST                             $ck.SetValue('Kind', [string]$kind, [Microsoft.Win32.RegistryValueKind]::String)
-::PSHOST                             $ck.SetValue('Value', $val, $kind)
-::PSHOST                         }
-::PSHOST                         $ck.SetValue('Captured', 1, [Microsoft.Win32.RegistryValueKind]::DWord)
-::PSHOST                     } finally { if ($dk) { $dk.Dispose() } }
-::PSHOST                 } finally { $ck.Dispose() }
-::PSHOST                 return 0
-::PSHOST             } catch { return 1 }
-::PSHOST         }
 ::PSHOST         'ECO_POWER_OVERLAY' {
 ::PSHOST             $ErrorActionPreference = 'SilentlyContinue'
 ::PSHOST             $p = 'HKLM:\SYSTEM\CurrentControlSet\Control\Power\User\PowerSchemes'
@@ -10148,7 +10122,9 @@ exit /b 0
 ::PSHOST         'NVME_NATIF' {
 ::PSHOST             $ids = '735209102', '1853569164', '156965516', '3244671118'
 ::PSHOST             if ($v['ARG1'] -eq 'on') {
-::PSHOST                 if (-not (Get-NvmeState)) { return 3 }
+::PSHOST                 $nvSt = Get-NvmeState
+::PSHOST                 if ($nvSt -eq 'bitlocker') { return 4 }
+::PSHOST                 if (-not $nvSt) { return 3 }
 ::PSHOST                 if (-not (Test-Path -LiteralPath $nvmeKey)) { New-Item -Path $nvmeKey -Force -ErrorAction Stop | Out-Null }
 ::PSHOST                 foreach ($id in $ids) { New-ItemProperty -LiteralPath $nvmeKey -Name $id -Value 1 -PropertyType DWord -Force -ErrorAction Stop | Out-Null }
 ::PSHOST                 $now = Get-ItemProperty -LiteralPath $nvmeKey
