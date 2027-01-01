@@ -6543,9 +6543,11 @@ exit /b 0
 ::HISTPS                     }
 ::HISTPS                 }catch{}
 ::HISTPS             }
-::HISTPS             if($hdaIntx){$hints+='[A VERIFIER] Audio HD PCI sans mode MSI (INTx) ; profil Jeu active MSI.'}
+::HISTPS             $savedUsage='';$pkProf=$lm.OpenSubKey($profil,$false);if($pkProf){try{$savedUsage=[string]$pkProf.GetValue('Usage','')}finally{$pkProf.Dispose()}}
+::HISTPS             $isGamingProf=($savedUsage -ne '1')
+::HISTPS             if($hdaIntx -and $isGamingProf){$hints+='[A VERIFIER] Audio HD PCI sans mode MSI (INTx) ; profil Jeu active MSI.'}
 ::HISTPS             if(!$isLaptop -and [Environment]::ProcessorCount -ge 4){
-::HISTPS                 $mouseOn0=$false
+::HISTPS                 $mouseOn0=$false;$seenHidPci=@{}
 ::HISTPS                 foreach($m in @(Get-PnpDevice -Class Mouse,Keyboard -Status OK -ErrorAction SilentlyContinue | Where-Object {$_.InstanceId -like 'HID\*'})){
 ::HISTPS                     $cur=$m.InstanceId
 ::HISTPS                     for($hop=0;$hop -lt 8 -and $cur -and $cur -notlike 'PCI\*';$hop++){
@@ -6553,13 +6555,18 @@ exit /b 0
 ::HISTPS                     }
 ::HISTPS                     if($cur -like 'PCI\*'){
 ::HISTPS                         $ap=$lm.OpenSubKey('SYSTEM\CurrentControlSet\Enum\'+$cur+'\Device Parameters\Interrupt Management\Affinity Policy',$false)
-::HISTPS                         $pol=if($ap){try{$ap.GetValue('DevicePolicy',$null)}finally{$ap.Dispose()}}else{$null}
+::HISTPS                         $pol=$null;[byte[]]$maskBytes=$null
+::HISTPS                         if($ap){try{$pol=$ap.GetValue('DevicePolicy',$null);$rawMask=$ap.GetValue('AssignmentSetOverride',$null);if($rawMask -is [byte[]]){$maskBytes=$rawMask}}finally{$ap.Dispose()}}
 ::HISTPS                         if($pol -ne 4){$mouseOn0=$true}
-::HISTPS                         if($mode -eq 'audit'){
-::HISTPS                             $policy=$lm.OpenSubKey('SYSTEM\CurrentControlSet\Enum\'+$cur+'\Device Parameters\Interrupt Management\Affinity Policy',$false)
-::HISTPS                             $mask=if($policy){try{$policy.GetValue('AssignmentSetOverride',$null)}finally{$policy.Dispose()}}
-::HISTPS                             $route=if($pol -eq 4 -and $mask -is [byte[]]){[BitConverter]::ToString($mask)}else{'automatique ou inconnue'}
-::HISTPS                             Write-Host ('HID '+$m.FriendlyName+' -> '+$cur+' | masque configur{ea} : '+$route)
+::HISTPS                         if($mode -eq 'audit' -and -not $seenHidPci.ContainsKey($cur)){
+::HISTPS                             $seenHidPci[$cur]=$true
+::HISTPS                             $route='automatique ou inconnue'
+::HISTPS                             if($pol -eq 4 -and $null -ne $maskBytes -and $maskBytes.Length -gt 0){
+::HISTPS                                 [uint64]$bits=0;for($bi=0;$bi -lt [math]::Min($maskBytes.Length,8);$bi++){$bits=$bits -bor ([uint64]$maskBytes[$bi] -shl (8*$bi))}
+::HISTPS                                 $lps=@(for($b=0;$b -lt 64;$b++){if($bits -band ([uint64]1 -shl $b)){'LP'+$b}})
+::HISTPS                                 $route=(($lps -join ',')+' ('+[BitConverter]::ToString($maskBytes)+')')
+::HISTPS                             }
+::HISTPS                             Write-Host ('  [INFO] HID ('+$m.FriendlyName+') -> '+$cur+' | masque : '+$route)
 ::HISTPS                         }
 ::HISTPS                     }
 ::HISTPS                 }
@@ -6572,7 +6579,7 @@ exit /b 0
 ::HISTPS                     $pol=if($ap){try{$ap.GetValue('DevicePolicy',$null)}finally{$ap.Dispose()}}else{$null}
 ::HISTPS                     if($pol -ne 4){$nicOn0=$true}
 ::HISTPS                 }
-::HISTPS                 if($mouseOn0 -and ($gpuOn0 -or $nicOn0)){$hints+='[A VERIFIER] P{ea}riph{ea}rique HID et GPU/r{ea}seau sans affinit{ea} explicite. Placement effectif inconnu.'}
+::HISTPS                 if($isGamingProf -and $mouseOn0 -and ($gpuOn0 -or $nicOn0)){$hints+='[A VERIFIER] P{ea}riph{ea}rique HID et GPU/r{ea}seau sans affinit{ea} explicite. Placement effectif inconnu.'}
 ::HISTPS             }
 ::HISTPS         }catch{}
 ::HISTPS     }
@@ -8740,7 +8747,7 @@ exit /b 0
 ::PSHOST         $cpu = @(Get-CimInstance Win32_Processor -Property NumberOfCores,NumberOfLogicalProcessors -ErrorAction Stop)
 ::PSHOST         $cores = ($cpu | Measure-Object NumberOfCores -Sum).Sum
 ::PSHOST         $logical = ($cpu | Measure-Object NumberOfLogicalProcessors -Sum).Sum
-::PSHOST         if ($logical -lt 4 -or $logical -gt 64 -or $cpu.Count -ne 1 -or $logical -notin $cores,($cores * 2)) { return }
+::PSHOST         if ($logical -lt 4 -or $logical -gt 64 -or $cpu.Count -ne 1 -or $logical -lt $cores -or $logical -gt ($cores * 2)) { return }
 ::PSHOST         $cap = [math]::Min([int]$logical, 64)
 ::PSHOST         if (-not ('WinOptCpuSets' -as [type])) {
 ::PSHOST             Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class WinOptCpuSets { [DllImport("kernel32.dll", SetLastError=true)] public static extern bool GetSystemCpuSetInformation([Out] byte[] data, uint length, out uint used, IntPtr process, uint flags); }' -ErrorAction Stop
@@ -8752,7 +8759,7 @@ exit /b 0
 ::PSHOST         if (-not [WinOptCpuSets]::GetSystemCpuSetInformation($buf,$size,[ref]$size,[IntPtr]::Zero,0)) { return }
 ::PSHOST         $byCore = @{}
 ::PSHOST         $seenLp = @{}
-::PSHOST         $tier = $null
+::PSHOST         $maxEff = 0
 ::PSHOST         for ($offset = 0; $offset -lt $size; $offset += $stride) {
 ::PSHOST             if ($size - $offset -lt 32) { return }
 ::PSHOST             $stride = [BitConverter]::ToUInt32($buf,$offset)
@@ -8760,12 +8767,12 @@ exit /b 0
 ::PSHOST             if ([BitConverter]::ToUInt16($buf,$offset+12) -ne 0) { return }
 ::PSHOST             $lp = [int]$buf[$offset+14]
 ::PSHOST             $core = [int]$buf[$offset+15]
+::PSHOST             $eff = [int]$buf[$offset+18]
 ::PSHOST             if ($lp -ge $cap -or $seenLp.ContainsKey($lp)) { return }
 ::PSHOST             $seenLp[$lp] = $true
-::PSHOST             if ($null -eq $tier) { $tier = $buf[$offset+18] }
-::PSHOST             if ($tier -ne $buf[$offset+18]) { return }
+::PSHOST             if ($eff -gt $maxEff) { $maxEff = $eff }
 ::PSHOST             if (-not $byCore.ContainsKey($core)) { $byCore[$core] = @() }
-::PSHOST             $byCore[$core] += [pscustomobject]@{ Lp=$lp; Allocated=($buf[$offset+19] -band 2); Rank=[int]$buf[$offset+20] }
+::PSHOST             $byCore[$core] += [pscustomobject]@{ Lp=$lp; Eff=$eff; Busy=($buf[$offset+19] -band 11); Rank=[int]$buf[$offset+20] }
 ::PSHOST         }
 ::PSHOST         if ($seenLp.Count -ne $cap -or $byCore.Count -ne $cores) { return }
 ::PSHOST         $pinned = @()
@@ -8784,12 +8791,15 @@ exit /b 0
 ::PSHOST                 } finally { $ap.Dispose() }
 ::PSHOST             } catch { return }
 ::PSHOST         }
-::PSHOST         $free = @(foreach ($siblings in $byCore.Values) {
-::PSHOST             if ($siblings.Count * $cores -ne $cap -or @($siblings | Select-Object -ExpandProperty Rank | Sort-Object -Unique).Count -ne 1) { return }
-::PSHOST             if (@($siblings | Where-Object { $_.Allocated -or $_.Lp -eq 0 -or $pinned -contains $_.Lp }).Count) { continue }
+::PSHOST         $pCores = @(foreach ($siblings in $byCore.Values) {
+::PSHOST             if ($siblings.Count -notin 1,2 -or @($siblings | Select-Object -ExpandProperty Rank | Sort-Object -Unique).Count -ne 1 -or @($siblings | Select-Object -ExpandProperty Eff | Sort-Object -Unique).Count -ne 1) { return }
+::PSHOST             if ($siblings[0].Eff -eq $maxEff) { ,$siblings }
+::PSHOST         })
+::PSHOST         $free = @(foreach ($siblings in $pCores) {
+::PSHOST             if (@($siblings | Where-Object { $_.Busy -or $_.Lp -eq 0 -or $pinned -contains $_.Lp }).Count) { continue }
 ::PSHOST             $siblings | Sort-Object Lp | Select-Object -First 1
 ::PSHOST         })
-::PSHOST         $peak = ($byCore.Values | ForEach-Object { $_ } | Measure-Object Rank -Maximum).Maximum
+::PSHOST         $peak = ($pCores | ForEach-Object { $_ } | Measure-Object Rank -Maximum).Maximum
 ::PSHOST         $other = @($free | Where-Object { $_.Rank -lt $peak })
 ::PSHOST         if ($other.Count -ge 2) {
 ::PSHOST             $mouse = $other | Sort-Object @{Expression='Rank';Descending=$true},Lp | Select-Object -First 1
