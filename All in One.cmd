@@ -7860,6 +7860,7 @@ exit /b 0
 ::TCPPS return [int]$failed
 ::TCPPS #TCPPS_END
 
+::NICPS param([string]$freeCoreSource)
 ::NICPS $ErrorActionPreference = 'SilentlyContinue'
 ::NICPS $eco = $env:WINOPT_NIC_POWER -eq '1'
 ::NICPS $gaming = -not $eco -and $env:WINOPT_NIC_USAGE -eq '0'
@@ -7958,32 +7959,10 @@ exit /b 0
 ::NICPS             if ($current -ne $value -and ($null -eq $state.AppliedBase -or $current -ne $state.AppliedBase)) { throw 'Base RSS modifiee, sauvegarde conservee.' }
 ::NICPS             Set-RssBaseCpu $value
 ::NICPS         } else {
-::NICPS             $cpu = @(Get-CimInstance Win32_Processor -Property NumberOfCores,NumberOfLogicalProcessors -ErrorAction Stop)
-::NICPS             $cores = ($cpu | Measure-Object NumberOfCores -Sum).Sum
-::NICPS             $logical = ($cpu | Measure-Object NumberOfLogicalProcessors -Sum).Sum
-::NICPS             $pinned = @()
-::NICPS             foreach ($pKey in @(Get-ChildItem -Path 'HKLM:\SYSTEM\CurrentControlSet\Enum\PCI\*\*' -ErrorAction SilentlyContinue)) {
-::NICPS                 try {
-::NICPS                     if ([string]$pKey.GetValue('ClassGUID') -ne '{36fc9e60-c465-11cf-8056-444553540000}') { continue }
-::NICPS                     $ap = $pKey.OpenSubKey('Device Parameters\Interrupt Management\Affinity Policy', $false)
-::NICPS                     if (-not $ap) { continue }
-::NICPS                     try {
-::NICPS                         if ($ap.GetValue('DevicePolicy') -ne 4) { continue }
-::NICPS                         $raw = $ap.GetValue('AssignmentSetOverride')
-::NICPS                         [uint64]$mask = 0
-::NICPS                         if ($raw -is [byte[]]) { for ($i = 0; $i -lt [math]::Min($raw.Length, 8); $i++) { $mask = $mask -bor ([uint64]$raw[$i] -shl (8 * $i)) } }
-::NICPS                         elseif ($null -ne $raw) { $mask = [uint64]$raw }
-::NICPS                         for ($b = 0; $b -lt [math]::Min($logical, 64); $b++) { if ($mask -band ([uint64]1 -shl $b)) { $pinned += $b } }
-::NICPS                     } finally { $ap.Dispose() }
-::NICPS                 } catch {}
-::NICPS             }
-::NICPS             $cap = [math]::Min([int]$logical, 64)
-::NICPS             $step = if ($logical -gt $cores -and $cap -ge 4) { 2 } elseif ($cap -ge 2) { 1 } else { 0 }
-::NICPS             $rssBase = $null
 ::NICPS             $existing = Get-RssBaseCpu
-::NICPS             if ($null -eq $state -and $null -eq $existing -and $logical -le 64 -and $cpu.Count -eq 1 -and $logical -in $cores,($cores * 2) -and $step -gt 0) {
-::NICPS                 $top = if ($step -eq 2) { ($cap - 1) - (($cap - 1) % 2) } else { $cap - 1 }
-::NICPS                 for ($c = $top; $c -ge $step; $c -= $step) { if ($pinned -notcontains $c -and ($step -eq 1 -or $pinned -notcontains ($c + 1))) { $rssBase = $c; break } }
+::NICPS             if ($null -eq $state -and $null -eq $existing -and $freeCoreSource) {
+::NICPS                 $available = @(& ([scriptblock]::Create($freeCoreSource)))
+::NICPS                 if ($available.Count -gt 1) { $rssBase = $available[-1].Lp }
 ::NICPS             }
 ::NICPS             $supported = @(Get-NetAdapterRss -Name '*' -ErrorAction Stop)
 ::NICPS             if ($supported | Where-Object { $_.BaseProcessorGroup -ne 0 -or $_.BaseProcessorNumber -ne 0 }) { $rssBase = $null }
@@ -8753,6 +8732,70 @@ exit /b 0
 ::PSHOST         return 0
 ::PSHOST     } catch { return 1 }
 ::PSHOST }
+::PSHOST $sbFreeIrqCores = {
+::PSHOST     $ErrorActionPreference = 'Stop'
+::PSHOST     try {
+::PSHOST         $cpu = @(Get-CimInstance Win32_Processor -Property NumberOfCores,NumberOfLogicalProcessors -ErrorAction Stop)
+::PSHOST         $cores = ($cpu | Measure-Object NumberOfCores -Sum).Sum
+::PSHOST         $logical = ($cpu | Measure-Object NumberOfLogicalProcessors -Sum).Sum
+::PSHOST         if ($logical -lt 4 -or $logical -gt 64 -or $cpu.Count -ne 1 -or $logical -notin $cores,($cores * 2)) { return }
+::PSHOST         $cap = [math]::Min([int]$logical, 64)
+::PSHOST         if (-not ('WinOptCpuSets' -as [type])) {
+::PSHOST             Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class WinOptCpuSets { [DllImport("kernel32.dll", SetLastError=true)] public static extern bool GetSystemCpuSetInformation([Out] byte[] data, uint length, out uint used, IntPtr process, uint flags); }' -ErrorAction Stop
+::PSHOST         }
+::PSHOST         [uint32]$size = 0
+::PSHOST         $null = [WinOptCpuSets]::GetSystemCpuSetInformation($null,0,[ref]$size,[IntPtr]::Zero,0)
+::PSHOST         if ($size -lt 32 -or $size -gt 1048576) { return }
+::PSHOST         $buf = New-Object byte[] $size
+::PSHOST         if (-not [WinOptCpuSets]::GetSystemCpuSetInformation($buf,$size,[ref]$size,[IntPtr]::Zero,0)) { return }
+::PSHOST         $byCore = @{}
+::PSHOST         $seenLp = @{}
+::PSHOST         $tier = $null
+::PSHOST         for ($offset = 0; $offset -lt $size; $offset += $stride) {
+::PSHOST             if ($size - $offset -lt 32) { return }
+::PSHOST             $stride = [BitConverter]::ToUInt32($buf,$offset)
+::PSHOST             if ($stride -lt 32 -or $stride -gt ($size - $offset) -or [BitConverter]::ToUInt32($buf,$offset+4) -ne 0) { return }
+::PSHOST             if ([BitConverter]::ToUInt16($buf,$offset+12) -ne 0) { return }
+::PSHOST             $lp = [int]$buf[$offset+14]
+::PSHOST             $core = [int]$buf[$offset+15]
+::PSHOST             if ($lp -ge $cap -or $seenLp.ContainsKey($lp)) { return }
+::PSHOST             $seenLp[$lp] = $true
+::PSHOST             if ($null -eq $tier) { $tier = $buf[$offset+18] }
+::PSHOST             if ($tier -ne $buf[$offset+18]) { return }
+::PSHOST             if (-not $byCore.ContainsKey($core)) { $byCore[$core] = @() }
+::PSHOST             $byCore[$core] += [pscustomobject]@{ Lp=$lp; Allocated=($buf[$offset+19] -band 2); Rank=[int]$buf[$offset+20] }
+::PSHOST         }
+::PSHOST         if ($seenLp.Count -ne $cap -or $byCore.Count -ne $cores) { return }
+::PSHOST         $pinned = @()
+::PSHOST         foreach ($pKey in @(Get-ChildItem -Path 'HKLM:\SYSTEM\CurrentControlSet\Enum\PCI\*\*' -ErrorAction Stop)) {
+::PSHOST             try {
+::PSHOST                 $ap = $pKey.OpenSubKey('Device Parameters\Interrupt Management\Affinity Policy', $false)
+::PSHOST                 if (-not $ap) { continue }
+::PSHOST                 try {
+::PSHOST                     if ($ap.GetValue('DevicePolicy') -ne 4) { continue }
+::PSHOST                     $raw = $ap.GetValue('AssignmentSetOverride')
+::PSHOST                     [uint64]$mask = 0
+::PSHOST                     if ($raw -is [byte[]]) { if ($raw.Length -gt 8) { return }; for ($i = 0; $i -lt [math]::Min($raw.Length, 8); $i++) { $mask = $mask -bor ([uint64]$raw[$i] -shl (8 * $i)) } }
+::PSHOST                     elseif ($null -ne $raw) { $mask = [uint64]$raw }
+::PSHOST                     if (-not $mask -or ($cap -lt 64 -and ($mask -shr $cap))) { return }
+::PSHOST                     for ($b = 0; $b -lt $cap; $b++) { if ($mask -band ([uint64]1 -shl $b)) { $pinned += $b } }
+::PSHOST                 } finally { $ap.Dispose() }
+::PSHOST             } catch { return }
+::PSHOST         }
+::PSHOST         $free = @(foreach ($siblings in $byCore.Values) {
+::PSHOST             if ($siblings.Count * $cores -ne $cap -or @($siblings | Select-Object -ExpandProperty Rank | Sort-Object -Unique).Count -ne 1) { return }
+::PSHOST             if (@($siblings | Where-Object { $_.Allocated -or $_.Lp -eq 0 -or $pinned -contains $_.Lp }).Count) { continue }
+::PSHOST             $siblings | Sort-Object Lp | Select-Object -First 1
+::PSHOST         })
+::PSHOST         $peak = ($byCore.Values | ForEach-Object { $_ } | Measure-Object Rank -Maximum).Maximum
+::PSHOST         $other = @($free | Where-Object { $_.Rank -lt $peak })
+::PSHOST         if ($other.Count -ge 2) {
+::PSHOST             $mouse = $other | Sort-Object @{Expression='Rank';Descending=$true},Lp | Select-Object -First 1
+::PSHOST             $mouse
+::PSHOST             $other | Where-Object { $_.Lp -ne $mouse.Lp } | Sort-Object Lp
+::PSHOST         } else { $free | Sort-Object Lp }
+::PSHOST     } catch { return }
+::PSHOST }
 ::PSHOST $sbIrqAffinity = {
 ::PSHOST     param($usage)
 ::PSHOST     $ErrorActionPreference = 'Stop'
@@ -8806,13 +8849,7 @@ exit /b 0
 ::PSHOST             if ($enc -and $enc.ChassisTypes) { foreach ($t in $enc.ChassisTypes) { if (@(8,9,10,11,14,30,31,32) -contains $t) { $isLap = $true; break } } }
 ::PSHOST         }
 ::PSHOST         if ($isLap) { return 0 }
-::PSHOST         $cpu = @(Get-CimInstance Win32_Processor -Property NumberOfCores,NumberOfLogicalProcessors -ErrorAction Stop)
-::PSHOST         $cores = ($cpu | Measure-Object NumberOfCores -Sum).Sum
-::PSHOST         $logical = ($cpu | Measure-Object NumberOfLogicalProcessors -Sum).Sum
-::PSHOST         if ($logical -lt 4 -or $logical -gt 64 -or $cpu.Count -ne 1 -or $logical -notin $cores,($cores * 2)) { return 0 }
-::PSHOST         $cap = [math]::Min([int]$logical, 64)
-::PSHOST         $step = if ($logical -gt $cores -and $cap -ge 4) { 2 } else { 1 }
-::PSHOST         $pinned = @()
+::PSHOST         $free = @(& $sbFreeIrqCores)
 ::PSHOST         $owned = @{}
 ::PSHOST         $rk = $lm.OpenSubKey($bRoot, $false)
 ::PSHOST         if ($rk) {
@@ -8823,28 +8860,10 @@ exit /b 0
 ::PSHOST                 }
 ::PSHOST             } finally { $rk.Dispose() }
 ::PSHOST         }
-::PSHOST         foreach ($pKey in @(Get-ChildItem -Path 'HKLM:\SYSTEM\CurrentControlSet\Enum\PCI\*\*' -ErrorAction SilentlyContinue)) {
-::PSHOST             try {
-::PSHOST                 $ap = $pKey.OpenSubKey('Device Parameters\Interrupt Management\Affinity Policy', $false)
-::PSHOST                 if (-not $ap) { continue }
-::PSHOST                 try {
-::PSHOST                     if ($ap.GetValue('DevicePolicy') -ne 4) { continue }
-::PSHOST                     $raw = $ap.GetValue('AssignmentSetOverride')
-::PSHOST                     [uint64]$mask = 0
-::PSHOST                     if ($raw -is [byte[]]) { for ($i = 0; $i -lt [math]::Min($raw.Length, 8); $i++) { $mask = $mask -bor ([uint64]$raw[$i] -shl (8 * $i)) } }
-::PSHOST                     elseif ($null -ne $raw) { $mask = [uint64]$raw }
-::PSHOST                     for ($b = 0; $b -lt $cap; $b++) { if ($mask -band ([uint64]1 -shl $b)) { $pinned += $b } }
-::PSHOST                 } finally { $ap.Dispose() }
-::PSHOST             } catch {}
-::PSHOST         }
-::PSHOST         $mouseCpu = $null
-::PSHOST         for ($c = $step; $c -lt $cap; $c += $step) {
-::PSHOST             if ($pinned -notcontains $c -and ($step -eq 1 -or $pinned -notcontains ($c + 1))) { $mouseCpu = $c; $pinned += $c; break }
-::PSHOST         }
-::PSHOST         if ($null -eq $mouseCpu) { return 0 }
-::PSHOST         $top = if ($step -eq 2) { ($cap - 1) - (($cap - 1) % 2) } else { $cap - 1 }
+::PSHOST         if (-not $free.Count) { return 0 }
+::PSHOST         $mouseCpu = $free[0].Lp
 ::PSHOST         $nicCpu = $null
-::PSHOST         for ($c = $top; $c -ge $step; $c -= $step) { if ($pinned -notcontains $c -and ($step -eq 1 -or $pinned -notcontains ($c + 1))) { $nicCpu = $c; break } }
+::PSHOST         if ($free.Count -gt 1) { $nicCpu = $free[-1].Lp }
 ::PSHOST         $targets = @()
 ::PSHOST         $seenInst = @{}
 ::PSHOST         foreach ($m in @(Get-PnpDevice -Class Mouse -Status OK -ErrorAction SilentlyContinue | Where-Object { $_.InstanceId -like 'HID\*' })) {
@@ -8862,8 +8881,8 @@ exit /b 0
 ::PSHOST         $rssMap = @{}; foreach ($r in @(Get-NetAdapterRss -Name '*' -ErrorAction SilentlyContinue)) { $rssMap[$r.Name] = $r }
 ::PSHOST         foreach ($na in @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' -and $_.PnPDeviceID -like 'PCI\*' })) {
 ::PSHOST             $r = $rssMap[$na.Name]
-::PSHOST             $hasRss = ($null -ne $r -and $r.Enabled -and $r.NumberOfReceiveQueues -gt 1)
-::PSHOST             if ($null -ne $nicCpu -and -not $hasRss -and -not $seenInst.ContainsKey($na.PnPDeviceID.ToUpperInvariant())) {
+::PSHOST             $knownSingle = ($null -ne $r -and ($r.Enabled -eq $false -or ($r.Enabled -eq $true -and $r.NumberOfReceiveQueues -eq 1)))
+::PSHOST             if ($null -ne $nicCpu -and $knownSingle -and -not $seenInst.ContainsKey($na.PnPDeviceID.ToUpperInvariant())) {
 ::PSHOST                 $seenInst[$na.PnPDeviceID.ToUpperInvariant()] = $true
 ::PSHOST                 $targets += [pscustomobject]@{ Id = $na.PnPDeviceID; Cpu = $nicCpu }
 ::PSHOST             }
@@ -9607,7 +9626,7 @@ exit /b 0
 ::PSHOST         'NIC_PROFILE' {
 ::PSHOST             $env:WINOPT_NIC_POWER = $v['WINOPT_NIC_POWER']
 ::PSHOST             $env:WINOPT_NIC_USAGE = $v['WINOPT_NIC_USAGE']
-::PSHOST             $rc = & (Get-Block 'NICPS' 'exit 0')
+::PSHOST             $rc = & (Get-Block 'NICPS' 'exit 0') ($sbFreeIrqCores.ToString())
 ::PSHOST             return [int](@($rc)[-1])
 ::PSHOST         }
 ::PSHOST         'NIC_BINDINGS' {
@@ -10252,7 +10271,7 @@ exit /b 0
 ::PSHOST         'RESV_STORAGE' { [void]$ps.AddScript($sbResvStorage.ToString()).AddArgument($shared) }
 ::PSHOST         'AIO_NIC_CHAIN' {
 ::PSHOST             [void]$ps.AddScript({
-::PSHOST                 param($srcPath, $power, $usage, $sh)
+::PSHOST                 param($srcPath, $power, $usage, $sh, $freeCoreSource)
 ::PSHOST                 $ErrorActionPreference = 'SilentlyContinue'
 ::PSHOST                 try {
 ::PSHOST                 if (-not $sh.StrDlEvent.Wait(180000)) { return 1 }
@@ -10263,7 +10282,7 @@ exit /b 0
 ::PSHOST                     $c = @(foreach($line in [IO.File]::ReadAllLines($srcPath)){if($line.StartsWith('::NICPS ')){$line.Substring(8)}})
 ::PSHOST                     if ($c.Count -and $c[-1] -eq 'exit 0') {
 ::PSHOST                         $src = ($c -join [Environment]::NewLine) -replace '(?m)\bexit\s+(\d+)\b', 'return $1'
-::PSHOST                         $r = & ([scriptblock]::Create($src))
+::PSHOST                         $r = & ([scriptblock]::Create($src)) $freeCoreSource
 ::PSHOST                         $nicRc = [int](@($r)[-1])
 ::PSHOST                     } else { $nicRc = 1 }
 ::PSHOST                 } catch { $nicRc = 1 }
@@ -10287,7 +10306,7 @@ exit /b 0
 ::PSHOST                 & nbtstat.exe -RR *> $null
 ::PSHOST                 return $nicRc
 ::PSHOST                 } catch { return 1 }
-::PSHOST             }, $true).AddArgument($env:WINOPT_SELF_BACKUP_SOURCE).AddArgument($v['PROFIL_POWER']).AddArgument($v['PROFIL_USAGE']).AddArgument($shared)
+::PSHOST             }, $true).AddArgument($env:WINOPT_SELF_BACKUP_SOURCE).AddArgument($v['PROFIL_POWER']).AddArgument($v['PROFIL_USAGE']).AddArgument($shared).AddArgument($sbFreeIrqCores.ToString())
 ::PSHOST         }
 ::PSHOST         'AIO_STR_FILE' {
 ::PSHOST             $shared.StrDlEvent.Reset()
