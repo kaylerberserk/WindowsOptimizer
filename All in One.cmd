@@ -779,6 +779,7 @@ call :ETAT ETAT_COPILOT "HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsCopilot
 call :ETAT ETAT_IANAV "HKLM\SOFTWARE\Policies\Google\Chrome" GeminiSettings "0x1"
 if "!ETAT_IANAV:COUP%EM%=!"=="!ETAT_IANAV!" call :ETAT ETAT_IANAV "HKLM\SOFTWARE\Policies\Microsoft\Edge" GenAILocalFoundationalModelSettings "0x1"
 call :ETAT ETAT_WIDGETS "HKLM\SOFTWARE\Policies\Microsoft\Dsh" AllowNewsAndInterests "0x0"
+if "!ETAT_WIDGETS:COUP%EM%=!"=="!ETAT_WIDGETS!" call :ETAT ETAT_WIDGETS "HKLM\SOFTWARE\Policies\Microsoft\Windows\Windows Feeds" EnableFeeds "0x0"
 call :ETAT ETAT_RECALL "HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsAI" AllowRecallEnablement "0x0"
 set "IA_COUPES=0"
 if not "!ETAT_COPILOT:COUP%EM%=!"=="!ETAT_COPILOT!" set /a "IA_COUPES+=1"
@@ -1252,7 +1253,7 @@ echo.
 echo   %COLOR_BLUE%CE QUE LE SCRIPT VA FAIRE%COLOR_RESET%
 echo   %STYLE_GRIS%- Cr%EA%ation d'un point de restauration si Windows le permet.%COLOR_RESET%
 echo   %STYLE_GRIS%- Optimisation Windows, m%EA%moire, disques, graphismes, r%EA%seau, %EA%nergie.%COLOR_RESET%
-echo   %STYLE_GRIS%- Nettoyage : temporaires, journaux, caches, plantages et mises %AG% jour.%COLOR_RESET%
+echo   %STYLE_GRIS%- Nettoyage l%EA%ger : temporaires, journaux, caches (complet : [A] -^> [N]).%COLOR_RESET%
 echo.
 echo   %COLOR_YELLOW%Attention - Enregistrez votre travail.%COLOR_RESET% %STYLE_GRIS%Le r%EA%seau peut se couper bri%EG%vement.%COLOR_RESET%
 reg query "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\SessionInfo" >nul 2>&1
@@ -2350,11 +2351,9 @@ if not "!HAS_NVIDIA!"=="1" (
 ) else if "!PROFIL_USAGE!!PROFIL_POWER!"=="00" (
     call :APPLIQUER_PROFIL_NPI apply
     if !errorlevel! NEQ 0 set "GPU_SECTION_ERROR=1"
-) else if "!PROFIL_USAGE!"=="1" (
+) else (
     call :APPLIQUER_PROFIL_NPI restore
     if !errorlevel! NEQ 0 set "GPU_SECTION_ERROR=1"
-) else (
-    echo %COLOR_CYAN%[IGNORE]%COLOR_RESET% %COLOR_WHITE%Profil de base NVIDIA conserv%EA%. Voir la r%EA%cup%EA%ration cibl%EA%e dans le README.%COLOR_RESET%
 )
 
 exit /b !GPU_SECTION_ERROR!
@@ -3027,7 +3026,7 @@ if not "!AIO_MODE!"=="1" (
     call :APPLIQUER_PACING_TCP
     call :SET_TCP_PROFILE RESTORE
     if !errorlevel! NEQ 0 set "NIC_ECO_PROFILE_ERROR=1"
-    call :SET_NIC_PROFILE 1 1
+    call :SET_NIC_PROFILE 1 !PROFIL_USAGE!
     if !errorlevel! NEQ 0 set "NIC_ECO_PROFILE_ERROR=1"
     if "!NIC_CONVERGENCE!"=="1" set "NIC_ECO_PROFILE_ERROR=1"
 )
@@ -4248,7 +4247,8 @@ if defined SPACE_BEFORE_MB (
     set "SPACE_BEFORE_MB=0"
 )
 
-echo   %COLOR_WHITE%Efface les fichiers temporaires, les caches et la corbeille.%COLOR_RESET%
+echo   %COLOR_WHITE%Efface temporaires, caches (ic%OX%nes, polices, npm), corbeille, DISM/cleanmgr.%COLOR_RESET%
+echo   %STYLE_GRIS%L'Explorateur Windows red%EA%marre bri%EG%vement pendant l'op%EA%ration.%COLOR_RESET%
 echo   %COLOR_WHITE%Vos documents, photos et vid%EA%os ne changent pas.%COLOR_RESET%
 echo   %STYLE_GRIS%Plusieurs minutes.%COLOR_RESET%
 echo.
@@ -8149,7 +8149,6 @@ exit /b 0
 ::NICPS         foreach ($keyword in $flowAndWake) { Set-Property $keyword '0' }
 ::NICPS         Switch-Feature PowerManagement Disable
 ::NICPS         Set-Property '*RscIPv6' '0'
-::NICPS         Set-Property '*InterruptModeration' '1'
 ::NICPS         foreach ($keyword in 'ITR','TxIntDelay') {
 ::NICPS             if ($key -and -not (Test-Path -LiteralPath ($key + '\Ndi\Params\' + $keyword))) {
 ::NICPS                 $rk = Get-Item -LiteralPath $key -ErrorAction SilentlyContinue
@@ -8160,7 +8159,9 @@ exit /b 0
 ::NICPS             }
 ::NICPS         }
 ::NICPS         foreach ($keyword in $moderation) { Set-Lowest $keyword }
-::NICPS         if ($adapter.InterfaceDescription -match 'Intel|Wireless|Wi-Fi|802\.11') {
+::NICPS         $pmt = if ($key) { (Get-ItemProperty -LiteralPath $key -Name '*PhysicalMediaType' -ErrorAction SilentlyContinue).'*PhysicalMediaType' } else { $null }
+::NICPS         $isWifi = ($pmt -in 1,9) -or ([string]$adapter.PhysicalMediaType -match '802\.11') -or ($adapter.InterfaceDescription -match 'Wireless|Wi-Fi|802\.11|WLAN')
+::NICPS         if ($isWifi) {
 ::NICPS             Set-Property 'MIMOPowerSaveMode' '3'
 ::NICPS             Set-Property 'uAPSDSupport' '0'
 ::NICPS             Set-Property 'FatChannelIntolerant' '0'
@@ -8490,6 +8491,7 @@ exit /b 0
 ::PSHOST         $noCopilot = (Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsCopilot' -EA SilentlyContinue).TurnOffWindowsCopilot
 ::PSHOST         $noIaNav = ((Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Google\Chrome' -EA SilentlyContinue).GeminiSettings -eq 1) -or ((Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' -EA SilentlyContinue).GenAILocalFoundationalModelSettings -eq 1)
 ::PSHOST         $noWidgets = (Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Dsh' -EA SilentlyContinue).AllowNewsAndInterests
+::PSHOST         if ($noWidgets -ne 0) { $noWidgets = (Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Windows Feeds' -EA SilentlyContinue).EnableFeeds }
 ::PSHOST         if ($choice[0] -eq 'A' -and $noWidgets -ne 0) { $choice = 'B' + $choice.Substring(1) }
 ::PSHOST         if ($choice[0] -ne 'C' -and $noCopilot -ne 1 -and -not $noIaNav) { $choice = 'C' + $choice.Substring(1) }
 ::PSHOST         $motion = (Get-ItemProperty 'HKCU:\Control Panel\Desktop\WindowMetrics' -EA SilentlyContinue).MinAnimate
