@@ -376,15 +376,13 @@ if "!PROFIL_USAGE!!HW_VALORANT!"=="01" (
     echo !AIO_T5!Valorant         %COLOR_WHITE%!AIO_LIGNE!%COLOR_RESET%
 )
 if defined HW_NVME if not "!PROFIL_USAGE!!PROFIL_POWER!"=="11" (
-    if "!HW_NVME!"=="bitlocker" (
-        echo !AIO_T6!SSD NVMe         %COLOR_YELLOW%Pilote standard ^(BitLocker actif sur %SystemDrive%^)%COLOR_RESET%
-    ) else (
+    if not "!HW_NVME!"=="bitlocker" (
         set "AIO_TOUCHES=!AIO_TOUCHES!N"
-        set "AIO_LIGNE=Pilote rapide de Windows"
+        set "AIO_LIGNE=Mode rapide"
         if "!AIO_NVME!"=="B" (
-            set "AIO_LIGNE=Pilote standard"
-        ) else if not "!HW_NVME!"=="natif" set "AIO_LIGNE=Pilote rapide de Windows, apr%EG%s le red%EA%marrage"
-        echo !AIO_T6!SSD NVMe         %COLOR_WHITE%!AIO_LIGNE!%COLOR_RESET%
+            set "AIO_LIGNE=Mode normal"
+        ) else if not "!HW_NVME!"=="natif" set "AIO_LIGNE=Mode rapide, apr%EG%s le red%EA%marrage"
+        echo !AIO_T6!Disque SSD       %COLOR_WHITE%!AIO_LIGNE!%COLOR_RESET%
     )
 )
 set "AIO_TOUCHES=!AIO_TOUCHES!M"
@@ -565,12 +563,7 @@ if "!PROFIL_USAGE!"=="0" set "AIO_LIGNE=R%EA%gl%EA%e pour jouer"
 if "!HAS_NVIDIA!!PROFIL_USAGE!!PROFIL_POWER!"=="100" set "AIO_LIGNE=R%EA%gl%EA%e pour jouer, profil NVIDIA appliqu%EA%"
 echo       Carte graphique  %COLOR_WHITE%!AIO_LIGNE!%COLOR_RESET%
 set "AIO_LIGNE=%EM%quilibr%EA%e, %EA%conomies d'%EA%nergie actives"
-set "AIO_TIMER="
-if "!PROFIL_POWER!"=="0" (
-    set "AIO_LIGNE=Puissance maximale"
-    if exist "%LOCALAPPDATA%\WindowsOptimizer\timer_resolution.txt" for /f "usebackq delims=; " %%T in ("%LOCALAPPDATA%\WindowsOptimizer\timer_resolution.txt") do set "AIO_TIMER=%%T"
-)
-if defined AIO_TIMER set "AIO_LIGNE=!AIO_LIGNE!, minuteur mesur%EA% %AG% 0,!AIO_TIMER! ms"
+if "!PROFIL_POWER!"=="0" set "AIO_LIGNE=Puissance maximale"
 echo       %EM%nergie          %COLOR_WHITE%!AIO_LIGNE!%COLOR_RESET%
 if "!AIO_POINT_RC!"=="0" (
     set "AIO_LIGNE=Point de restauration cr%EA%%EA%"
@@ -603,7 +596,7 @@ if not "!AIO_ALERTES!"=="0" (
 echo.
 echo   %STYLE_GRIS%Pour v%EA%rifier ou revenir en arri%EG%re plus tard : menu [V].%COLOR_RESET%
 echo.
-for %%V in (AIO_LIGNE AIO_ANCIENS AIO_TIMER) do set "%%V="
+for %%V in (AIO_LIGNE AIO_ANCIENS) do set "%%V="
 rd /s /q "!AIO_DIR!" >nul 2>&1
 call :AZCHOICE ON "Dernier geste : red%EA%marrer maintenant ? [O/N] : "
 if !errorlevel! EQU 1 (
@@ -688,7 +681,7 @@ echo   %COLOR_BLUE%WINDOWS ET IA%COLOR_RESET%
 echo    %STYLE_TOUCHE%[I]%COLOR_RESET% !ETAT_IA_GROUPE!  IA, Edge et Widgets   %STYLE_GRIS%Copilot, Recall, navigateurs...%COLOR_RESET%
 echo    %STYLE_TOUCHE%[B]%COLOR_RESET% !ETAT_ANIMATIONS!  Animations et transparence
 echo    %STYLE_TOUCHE%[P]%COLOR_RESET% !ETAT_ENERGIE!  %EM%nergie
-if defined HW_NVME echo    %STYLE_TOUCHE%[N]%COLOR_RESET% !ETAT_NVME!  Pilote du SSD NVMe
+if defined HW_NVME echo    %STYLE_TOUCHE%[N]%COLOR_RESET% !ETAT_NVME!  Vitesse du disque SSD
 echo.
 echo   %COLOR_BLUE%S%EM%CURIT%EM%%COLOR_RESET%
 echo    %STYLE_TOUCHE%[D]%COLOR_RESET% !ETAT_DEFENDER!  Antivirus Defender
@@ -838,17 +831,17 @@ goto :MENU_REGLAGES
 :BASCULE_NVME
 if not defined HW_NVME goto :MENU_REGLAGES
 if not "!ETAT_NVME:RAPIDE=!"=="!ETAT_NVME!" (
-    call :OUTIL_DEBUT "PILOTE DU SSD NVME" "Pilote standard remis"
+    call :OUTIL_DEBUT "VITESSE DU DISQUE SSD" "Mode normal remis"
     call :REGLER_NVME off >"!AIO_LOG!" 2>&1
     set "AIO_NVME=B"
 ) else (
-    call :OUTIL_DEBUT "PILOTE DU SSD NVME" "Pilote rapide demand%EA%"
+    call :OUTIL_DEBUT "VITESSE DU DISQUE SSD" "Mode rapide demand%EA%"
     call :REGLER_NVME on >"!AIO_LOG!" 2>&1
     set "AIO_NVME=A"
 )
 if "!NVME_RC!"=="4" (
     set "AIO_NVME=B"
-    call :OUTIL_FIN 1 "" "BitLocker actif sur %SystemDrive% : changement NVMe bloqu%EA% ^(risque de cl%EA% de r%EA%cup%EA%ration^)."
+    call :OUTIL_FIN 1 "" "Ce disque est chiffr%EA% par BitLocker : il reste en mode normal, par s%EA%curit%EA%."
 ) else (
     call :OUTIL_FIN !NVME_RC! "Complet apr%EG%s un red%EA%marrage. La m%EX%me touche fait l'inverse." "Windows a refus%EA% le changement."
 )
@@ -1003,29 +996,28 @@ set "WINOPT_HISTORY_MODE=bilan"
 call :EXECUTER_HISTORIQUE
 set "VERIF_RC=!errorlevel!"
 if !VERIF_RC! LSS 100 goto :VERIF_INCOMPLETE
-if !VERIF_RC! GTR 163 goto :VERIF_INCOMPLETE
+if !VERIF_RC! GTR 227 goto :VERIF_INCOMPLETE
 set /a "VERIF_RC-=100"
 set /a "VERIF_RESTES=VERIF_RC&1"
 set /a "VERIF_ECARTS=(VERIF_RC>>1)&1"
 set /a "VERIF_USAGE=(VERIF_RC>>2)&1"
 set /a "VERIF_ENERGIE=(VERIF_RC>>3)&1"
 set /a "VERIF_JAMAIS=(VERIF_RC>>4)&1"
-set /a "VERIF_PARTIEL=(VERIF_RC>>5)&1"
+set /a "VERIF_NEUF=(VERIF_RC>>6)&1"
 set "VERIF_POINT="
 set "VERIF_POINT_COMPTE=0"
 call :PS_CALL POINT_DATE
 if !errorlevel! EQU 0 for /f "usebackq tokens=1-3 delims=|" %%D in ("!WINOPT_PS_DIR!\out.txt") do (set "VERIF_POINT=%%D" & set "VERIF_POINT_COMPTE=%%E" & set "VERIF_POINT_ID=%%F")
 echo.
-if "!VERIF_RESTES!!VERIF_ECARTS!!VERIF_JAMAIS!"=="001" (
-    echo   %STYLE_TOUCHE%[O]%COLOR_RESET% %STYLE_BOLD%%COLOR_GREEN%Tout optimiser%COLOR_RESET%   %COLOR_GREEN%^<-- conseill%EA%%COLOR_RESET%
-) else if "!VERIF_RESTES!!VERIF_ECARTS!"=="00" (
-    if "!VERIF_PARTIEL!"=="0" echo   %STYLE_BOLD%%COLOR_GREEN%Rien %AG% corriger.%COLOR_RESET%
-    echo.
-) else (
-    echo   %STYLE_TOUCHE%[C]%COLOR_RESET% %STYLE_BOLD%%COLOR_GREEN%Tout corriger%COLOR_RESET%   %COLOR_GREEN%^<-- conseill%EA%%COLOR_RESET%
-)
+set "VERIF_ACTION=C"
+if "!VERIF_RESTES!!VERIF_ECARTS!"=="00" set "VERIF_ACTION="
+if "!VERIF_RESTES!!VERIF_ECARTS!!VERIF_JAMAIS!"=="001" set "VERIF_ACTION=O"
+if "!VERIF_NEUF!"=="1" set "VERIF_ACTION=O"
+if "!VERIF_ACTION!"=="O" echo   %STYLE_TOUCHE%[O]%COLOR_RESET% %STYLE_BOLD%%COLOR_GREEN%Tout optimiser%COLOR_RESET%   %COLOR_GREEN%^<-- conseill%EA%%COLOR_RESET%
+if "!VERIF_ACTION!"=="C" echo   %STYLE_TOUCHE%[C]%COLOR_RESET% %STYLE_BOLD%%COLOR_GREEN%Tout corriger%COLOR_RESET%   %COLOR_GREEN%^<-- conseill%EA%%COLOR_RESET%
+set "VERIF_ACTION="
 if defined VERIF_POINT echo   %STYLE_TOUCHE%[A]%COLOR_RESET% %COLOR_WHITE%Revenir en arri%EG%re%COLOR_RESET%   %STYLE_GRIS%Point du !VERIF_POINT!%COLOR_RESET%
-echo   %STYLE_TOUCHE%[D]%COLOR_RESET% %COLOR_WHITE%Voir les d%EA%tails ou choisir un par un%COLOR_RESET%
+echo   %STYLE_TOUCHE%[D]%COLOR_RESET% %COLOR_WHITE%Autres options%COLOR_RESET%
 echo   %STYLE_TOUCHE%[M]%COLOR_RESET% %COLOR_WHITE%Retour%COLOR_RESET%
 echo.
 call :AZCHOICE CADMO "Suite [une lettre] : "
@@ -1061,27 +1053,63 @@ call :ATTENDRE
 goto :VERIFIER_PC
 
 :VERIFIER_DETAILS
-call :SCREEN_HEADER " V%EM%RIFIER MON PC  -  D%EM%TAILS"
-echo   %STYLE_TOUCHE%[A]%COLOR_RESET% %COLOR_WHITE%Tout afficher, NVIDIA compris%COLOR_RESET%
-echo   %STYLE_TOUCHE%[B]%COLOR_RESET% %COLOR_WHITE%Choisir un par un, avec explications%COLOR_RESET%
-echo   %STYLE_TOUCHE%[C]%COLOR_RESET% %COLOR_WHITE%Remettre aussi les anciennes pr%EA%f%EA%rences comme Windows%COLOR_RESET%
-echo   %STYLE_TOUCHE%[D]%COLOR_RESET% %COLOR_WHITE%Annuler la derni%EG%re correction, services compris%COLOR_RESET%
-call :SUBMENU_CHOICE "Analyse [A/B/C/D/M] : " ABCDM
+call :SCREEN_HEADER " V%EM%RIFIER OU ANNULER  /  AUTRES OPTIONS"
+echo   %STYLE_TOUCHE%[A]%COLOR_RESET% %STYLE_BOLD%%COLOR_WHITE%Annuler la derni%EG%re correction%COLOR_RESET%
+echo       %STYLE_GRIS%Remet les r%EA%glages que le script vient de corriger.%COLOR_RESET%
+echo.
+echo   %STYLE_TOUCHE%[B]%COLOR_RESET% %STYLE_BOLD%%COLOR_WHITE%Revoir les r%EA%glages inhabituels de Windows%COLOR_RESET%
+echo       %STYLE_GRIS%Quelques questions sur ce que Tout optimiser ne change pas tout seul.%COLOR_RESET%
+echo.
+echo   %STYLE_TOUCHE%[C]%COLOR_RESET% %STYLE_BOLD%%COLOR_WHITE%Cr%EA%er un rapport technique%COLOR_RESET%
+echo       %STYLE_GRIS%Utile seulement si quelqu'un vous aide %AG% d%EA%panner ce PC.%COLOR_RESET%
+call :SUBMENU_CHOICE "Option [A/B/C/M] : " ABCM
 set "VERIF_CHOIX=!errorlevel!"
-if !VERIF_CHOIX! GEQ 5 goto :VERIFIER_PC
-call :SCREEN_HEADER " V%EM%RIFIER MON PC  -  D%EM%TAILS"
-for /f "tokens=%VERIF_CHOIX%" %%A in ("audit one all restore") do set "WINOPT_HISTORY_MODE=%%A"
-if "!WINOPT_HISTORY_MODE!"=="audit" (
-    for /f "tokens=*" %%K in ('%WINOPT_QUERY_GPU_CLASS%') do reg query "%%K" /v ProviderName 2>nul | findstr /i "NVIDIA" >nul 2>&1 && set "WINOPT_HISTORY_NV=1"
-    if defined WINOPT_HISTORY_NV call :PREPARER_NPI ""
+if !VERIF_CHOIX! GEQ 4 goto :VERIFIER_PC
+if !VERIF_CHOIX! EQU 3 goto :VERIFIER_RAPPORT
+if !VERIF_CHOIX! EQU 1 (
+    call :SCREEN_HEADER " ANNULER LA DERNI%EN%RE CORRECTION"
+    set "WINOPT_HISTORY_MODE=restore"
+) else (
+    call :SCREEN_HEADER " R%EM%GLAGES INHABITUELS"
+    set "WINOPT_HISTORY_MODE=one"
 )
 call :EXECUTER_HISTORIQUE
-if "!WINOPT_HISTORY_MODE!"=="audit" call :PS_CALL DISQUE_WINDOWS SHOW
-if defined WINOPT_HISTORY_NV call :NETTOYER_NPI
-set "WINOPT_HISTORY_NV="
 echo.
 call :ATTENDRE
 goto :VERIFIER_DETAILS
+
+:VERIFIER_RAPPORT
+call :OUTIL_DEBUT "RAPPORT TECHNIQUE" "Rapport technique"
+call :ECRIRE_RAPPORT >"!AIO_LOG!" 2>&1
+if defined ESC <nul set /p "=!ESC![2K!ESC![1G"
+set "WINOPT_PS_ARG1=!AIO_DIR!"
+set "WINOPT_PS_ARG2==RAPPORT"
+call :PS_CALL JOURNAL
+set "VERIF_RC=!errorlevel!"
+set "WINOPT_PS_ARG1="
+set "WINOPT_PS_ARG2="
+rd /s /q "!AIO_DIR!" >nul 2>&1
+for %%V in (AIO_DIR AIO_LOG OUTIL_NOM) do set "%%V="
+if "!VERIF_RC!"=="0" (
+    echo   %COLOR_GREEN%[ OK ]%COLOR_RESET% %COLOR_WHITE%Le rapport s'ouvre dans le Bloc-notes.%COLOR_RESET%
+    echo   %STYLE_GRIS%Fichier : %ProgramData%\WindowsOptimizer\Rapport.txt%COLOR_RESET%
+    start "" notepad.exe "%ProgramData%\WindowsOptimizer\Rapport.txt"
+) else (
+    echo   %COLOR_YELLOW%[VOIR] Le rapport n'a pas pu %EX%tre cr%EA%%EA%. Red%EA%marrez le PC, puis r%EA%essayez.%COLOR_RESET%
+)
+echo.
+call :ATTENDRE
+goto :VERIFIER_DETAILS
+
+:ECRIRE_RAPPORT
+set "WINOPT_HISTORY_MODE=audit"
+for /f "tokens=*" %%K in ('%WINOPT_QUERY_GPU_CLASS%') do reg query "%%K" /v ProviderName 2>nul | findstr /i "NVIDIA" >nul 2>&1 && set "WINOPT_HISTORY_NV=1"
+if defined WINOPT_HISTORY_NV call :PREPARER_NPI ""
+call :EXECUTER_HISTORIQUE
+call :PS_CALL DISQUE_WINDOWS SHOW
+if defined WINOPT_HISTORY_NV call :NETTOYER_NPI
+set "WINOPT_HISTORY_NV="
+exit /b 0
 
 :REVENIR_EN_ARRIERE
 if not defined VERIF_POINT goto :VERIFIER_PC
@@ -2434,7 +2462,7 @@ if !errorlevel! NEQ 0 (
 
 
 REM  5.6 - Nagle/DelACK (ECO/Normal->defaut natif, Gaming+MaxPerf->agressif)
-echo %COLOR_WHITE%  Param%EG%tres TCP personnalis%EA%s conserv%EA%s. Nettoyage individuel : [V] - [D] - [B].%COLOR_RESET%
+echo %COLOR_WHITE%  Param%EG%tres TCP personnalis%EA%s conserv%EA%s. Pour les revoir : [V] - [D] - [B].%COLOR_RESET%
 
 REM  5.7 - Optimisation cartes reseau
 if "!PROFIL_POWER!"=="0" (
@@ -5569,9 +5597,6 @@ exit /b 0
 ::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Services\stornvme\Parameters|MaxOutstandingIORequests|256|absent'
 ::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Services\storport\Parameters|IoRingEnabled|1|absent'
 ::HISTPS 'R|HKLM\SYSTEM\CurrentControlSet\Policies\Microsoft\FeatureManagement\Overrides|1176759950|1|absent'
-::HISTPS 'D|HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Privacy|TailoredExperiencesWithDiagnosticDataEnabled|0|absent'
-::HISTPS 'D|HKLM\SOFTWARE\Microsoft\Internet Explorer\MAIN\FeatureControl\FEATURE_MAXCONNECTIONSPER1_0SERVER|explorer.exe|4|absent'
-::HISTPS 'D|HKLM\SOFTWARE\Microsoft\Internet Explorer\MAIN\FeatureControl\FEATURE_MAXCONNECTIONSPERSERVER|explorer.exe|2|absent'
 ::HISTPS 'R|HKCU\Software\Google\Chrome\Prerender|Enabled|1|absent'
 ::HISTPS 'D|HKCU\Software\Microsoft\Windows\CurrentVersion\GameConfigStore|GameDVR_DXGIHonorFSEWindowsCompatible|0|absent'
 ::HISTPS 'D|HKCU\Software\Microsoft\Windows\CurrentVersion\GameConfigStore|GameDVR_EFSEFeatureFlags|0|absent'
@@ -5579,11 +5604,8 @@ exit /b 0
 ::HISTPS 'D|HKCU\Software\Microsoft\Windows\CurrentVersion\GameConfigStore|GameDVR_FSEBehaviorMode|0|absent'
 ::HISTPS 'D|HKCU\Software\Microsoft\Windows\CurrentVersion\GameConfigStore|GameDVR_FSEBehavior|2|absent'
 ::HISTPS 'D|HKCU\Software\Microsoft\Windows\CurrentVersion\GameConfigStore|GameDVR_HonorUserFSEBehaviorMode|0|absent'
-::HISTPS 'D|HKCU\System\GameConfigStore|GameDVR_DXGIHonorFSEWindowsCompatible|0|absent'
-::HISTPS 'D|HKCU\System\GameConfigStore|GameDVR_EFSEFeatureFlags|0|absent'
 ::HISTPS 'D|HKCU\System\GameConfigStore|GameDVR_FSEBehaviorMode|0|absent'
 ::HISTPS 'D|HKCU\System\GameConfigStore|GameDVR_FSEBehavior|0,2|absent'
-::HISTPS 'D|HKCU\System\GameConfigStore|GameDVR_HonorUserFSEBehaviorMode|0|absent'
 ::HISTPS 'D|HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Device Installer|DisableCoInstallers|1|absent'
 ::HISTPS 'D|HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\csrss.exe\PerfOptions|CpuPriorityClass|3|absent'
 ::HISTPS 'D|HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\csrss.exe\PerfOptions|IoPriority|3|absent'
@@ -5870,12 +5892,13 @@ exit /b 0
 ::HISTPS 'D|NV\Base Profile|983227|1|absent'
 ::HISTPS 'D|NV\Base Profile|983295|AAAAQAAAAAA=|absent'
 ::HISTPS )
-::HISTPS $annulables=$rows+@('P|HKLM\SOFTWARE\Policies\Microsoft\Edge|ShowRecommendationsEnabled|0|absent','P|HKLM\SOFTWARE\Policies\Microsoft\Edge|SpotlightExperiencesAndRecommendationsEnabled|0|absent','P|HKLM\SOFTWARE\Policies\Microsoft\Edge|ShowAcrobatSubscriptionButton|0|absent','R|HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerSettings\501a4d13-42af-4429-9fd1-a8218c268e20 ee12f906-d277-404b-b6da-e5fa1a558fe8|Attributes|2,0|absent','R|HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerSettings\de830923-a562-41af-a086-e3a2c6bad2da\ee12f906-d277-404b-b6da-e5fa1a576df5|Attributes|0|absent','R|HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerSettings\SUB_ENERGYSAVER\ee12f906-d277-404b-b6da-e5fa1a576df5|Attributes|0|absent','P|HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore|RPSessionInterval|1|0','D|HKCU\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy|04|1|absent','D|HKCU\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy|08|1|absent')
+::HISTPS $annulables=$rows+@('P|HKLM\SOFTWARE\Policies\Microsoft\Edge|ShowRecommendationsEnabled|0|absent','P|HKLM\SOFTWARE\Policies\Microsoft\Edge|SpotlightExperiencesAndRecommendationsEnabled|0|absent','P|HKLM\SOFTWARE\Policies\Microsoft\Edge|ShowAcrobatSubscriptionButton|0|absent','R|HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerSettings\501a4d13-42af-4429-9fd1-a8218c268e20 ee12f906-d277-404b-b6da-e5fa1a558fe8|Attributes|2,0|absent','R|HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerSettings\de830923-a562-41af-a086-e3a2c6bad2da\ee12f906-d277-404b-b6da-e5fa1a576df5|Attributes|0|absent','R|HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerSettings\SUB_ENERGYSAVER\ee12f906-d277-404b-b6da-e5fa1a576df5|Attributes|0|absent','P|HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore|RPSessionInterval|1|0','D|HKCU\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy|04|1|absent','D|HKCU\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy|08|1|absent','D|HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Privacy|TailoredExperiencesWithDiagnosticDataEnabled|0|absent','D|HKLM\SOFTWARE\Microsoft\Internet Explorer\MAIN\FeatureControl\FEATURE_MAXCONNECTIONSPER1_0SERVER|explorer.exe|4|absent','D|HKLM\SOFTWARE\Microsoft\Internet Explorer\MAIN\FeatureControl\FEATURE_MAXCONNECTIONSPERSERVER|explorer.exe|2|absent','D|HKCU\System\GameConfigStore|GameDVR_DXGIHonorFSEWindowsCompatible|0|absent','D|HKCU\System\GameConfigStore|GameDVR_EFSEFeatureFlags|0|absent','D|HKCU\System\GameConfigStore|GameDVR_HonorUserFSEBehaviorMode|0|absent')
 ::HISTPS $mode=if($amorce){$amorce}elseif($env:WINOPT_HISTORY_MODE){$env:WINOPT_HISTORY_MODE}else{'audit'}
 ::HISTPS $backup='SOFTWARE\WindowsOptimizer\Recuperation\'+[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-::HISTPS $labels=@{R='Technique';S='Protection';P='Pr{ea}f{ea}rence';D='Origine incertaine'}
+::HISTPS $labels=@{R='Technique';S='Protection';P='Pr{ea}f{ea}rence';D='Hors script'}
 ::HISTPS $profil='SOFTWARE\WindowsOptimizer\Profil\'+[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 ::HISTPS $bilan=@{Code=0;Ok=0}
+::HISTPS if($mode -in 'bilan','one','restore'){$WarningPreference='SilentlyContinue'}
 ::HISTPS $schemes='SYSTEM\CurrentControlSet\Control\Power\User\PowerSchemes'
 ::HISTPS $builtin='381b4222-f694-41f0-9685-ff5bb260df2e','8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c','a1841308-3541-4fab-bc81-f71556f20b4a','e9a42b02-d5df-448d-aa00-03f14749eb61','ded574b5-45a0-4f42-8737-46345c09c238','99999999-9999-9999-9999-999999999999'
 ::HISTPS $guid='[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}'
@@ -6293,11 +6316,12 @@ exit /b 0
 ::HISTPS     foreach($row in $rows){
 ::HISTPS         $class,$path,$name,$old,$target=$row.Split('|')
 ::HISTPS         if($path -like 'NV\*' -and (!$env:WINOPT_HISTORY_NV -or $cache.NvFailed)){continue}
-::HISTPS         try{$paths=@(Get-Paths $path)}catch{Write-Warning "$path : $_";continue}
+::HISTPS         try{$paths=@(Get-Paths $path)}catch{$bilan.Flou=$true;Write-Warning "$path : $_";continue}
 ::HISTPS         foreach($p in $paths){
 ::HISTPS             try{
 ::HISTPS                 $now=Get-State $p $name
 ::HISTPS                 if($now -eq 'absent' -or ($old -ne '*' -and $old.Split(',') -cnotcontains $now)){continue}
+::HISTPS                 if($name -eq 'GameDVR_FSEBehavior' -and $now -eq '0'){continue}
 ::HISTPS                 $goal=Get-Target $p $name $target
 ::HISTPS                 if($now -ceq $goal -or (Test-Own $p $name)){continue}
 ::HISTPS                 $kind=Get-Kind $p $name
@@ -6309,7 +6333,7 @@ exit /b 0
 ::HISTPS                 [pscustomobject]@{Classe=$group;Chemin=$p;Nom=$name;Type=$kind;Actuel=$now;Cible=$goal;Ligne=$row;Carte=$id;Etat='prevu';Essai=$false;Choix=$choix;Deja=$done.ContainsKey($p+'|'+$name)}
 ::HISTPS             }catch{
 ::HISTPS                 if($path -like 'NV\*'){$cache.NvFailed=$true}
-::HISTPS                 Write-Warning "$p : $name : $_"
+::HISTPS                 $bilan.Flou=$true;Write-Warning "$p : $name : $_"
 ::HISTPS             }
 ::HISTPS         }
 ::HISTPS     }
@@ -6319,37 +6343,41 @@ exit /b 0
 ::HISTPS     if($r.Chemin -like 'ENUM\*'){return '{EA}nergie de l''appareil '+$r.Chemin.Substring(5)+' : '+$(if($to -eq $r.Actuel){'ancien r{ea}glage'}else{'r{ea}glage du pilote'})}
 ::HISTPS     $what+' = '+$from+' -> '+$to
 ::HISTPS }
-::HISTPS $infos=@{
-::HISTPS     'LogPixels'=@('{EA}chelle d''affichage forc{ea}e {ag} 100% - ancien r{ea}glage Windows 8','[O] Revenir {ag} la gestion automatique Windows 11 (conseill{ea} sauf {ea}chelle perso)')
-::HISTPS     'Win8DpiScaling'=@('Ancien mode d''{ea}chelle Windows 8 - peut casser le multi-{ea}cran','[O] Revenir au mode natif Windows 11 (conseill{ea} sauf {ea}chelle perso)')
-::HISTPS     'HiberbootEnabled'=@('D{ea}marrage rapide Windows (Fast Startup) d{ea}sactiv{ea}','[Entr{ea}e] Conserver {ag} 0 : arr{ex}t complet plus propre pour pilotes et jeux')
-::HISTPS     'InitialKeyboardIndicators'=@('Verr Num (pav{ea} num{ea}rique) actif au d{ea}marrage','[Entr{ea}e] Conserver : pr{ea}f{ea}rence personnelle')
-::HISTPS     'DirectXUserGlobalSettings'=@('R{ea}glage global DirectX (VRR / AutoHDR / SwapEffect)','[Entr{ea}e] Conserver si r{ea}gl{ea} dans Windows, sinon [O]')
-::HISTPS     'SvcHostSplitThresholdInKB'=@('Seuil de regroupement des services Windows (svchost)','[O] Remettre au d{ea}faut Windows')
-::HISTPS     'ShippedWithReserves'=@('Stockage r{ea}serv{ea} Windows Update d{ea}sactiv{ea}','[Entr{ea}e] Conserver si voulu, ou [O] pour revenir au d{ea}faut Windows')
-::HISTPS     'PnPCapabilities'=@('{EA}conomie d''{ea}nergie de la carte r{ea}seau (peut venir du pilote)','[Entr{ea}e] Conserver : Tout optimiser g{eg}re d{ea}j{ag} la carte')
-::HISTPS     'PlatformAoAcOverride'=@('D{ea}sactivation de la veille moderne (Modern Standby)','[Entr{ea}e] Conserver si voulu sur portable, sinon [O]')
-::HISTPS     'EnableBoottrace'=@('Trace de d{ea}marrage Windows d{ea}sactiv{ea}e','[Entr{ea}e] Conserver ou [O] pour revenir au d{ea}faut')
-::HISTPS     'PerfLevelSrc'=@('R{ea}glage d''alimentation GPU - peut venir de MSI Afterburner','[Entr{ea}e] Conserver si vous utilisez Afterburner, sinon [O]')
-::HISTPS     'PowerMizerEnable'=@('R{ea}glage PowerMizer GPU - peut venir de MSI Afterburner','[Entr{ea}e] Conserver si vous utilisez Afterburner, sinon [O]')
-::HISTPS     'PowerMizerLevel'=@('Niveau PowerMizer GPU - peut venir de MSI Afterburner','[Entr{ea}e] Conserver si vous utilisez Afterburner, sinon [O]')
-::HISTPS     'PowerMizerLevelAC'=@('Niveau PowerMizer secteur - peut venir de MSI Afterburner','[Entr{ea}e] Conserver si vous utilisez Afterburner, sinon [O]')
-::HISTPS     'CacheIsPowerProtected'=@('Cache disque marqu{ea} prot{ea}g{ea} contre coupure - risque perte de donn{ea}es','[O] Retirer si le PC n''a pas d''onduleur')
-::HISTPS     'hypervisorlaunchtype'=@('Hyperviseur Windows (VBS/WSL/VM) coup{ea} au d{ea}marrage','Conserv{ea} : g{ea}r{ea} dans Remettre ou changer un r{ea}glage, [K]')
-::HISTPS     'IcmpRedirects'=@('Redirections r{ea}seau ICMP coup{ea}es (durcissement r{ea}seau)','Conserv{ea} : r{ea}glage r{ea}seau courant')
-::HISTPS     'SourceRoutingBehavior'=@('Routage source IP coup{ea} (durcissement r{ea}seau)','Conserv{ea} : r{ea}glage r{ea}seau courant')
-::HISTPS     'SearchOrderConfig'=@('T{ea}l{ea}chargement auto de pilotes Windows Update coup{ea} (DDU ou choix Windows)','[Entr{ea}e] Conserver si voulu (DDU), ou [O] pour r{ea}activer')
-::HISTPS     'RawMouseThrottleEnabled'=@('Limitation Windows du taux de rafra{ix}chissement souris coup{ea}e (souris haute fr{ea}quence)','[Entr{ea}e] Conserver si voulu (souris 1000+ Hz), ou [O] pour revenir au d{ea}faut Windows')
+::HISTPS $themes=@(
+::HISTPS     @('LogPixels|Win8DpiScaling','Taille d''affichage','La taille du texte et des fen{ex}tres est forc{ea}e.','N si vous l''avez choisie'),
+::HISTPS     @('GameDVR_','Jeux en plein {ea}cran','Windows affiche les jeux en plein {ea}cran d''une fa{cc}on inhabituelle.','N en cas de doute'),
+::HISTPS     @('DirectXUserGlobalSettings','Options graphiques de Windows','HDR automatique, fr{ea}quence variable et jeux en fen{ex}tre.','N si vous les avez r{ea}gl{ea}es'),
+::HISTPS     @('PowerMizer|PerfLevelSrc','Puissance de la carte graphique','Un outil comme MSI Afterburner peut l''avoir r{ea}gl{ea}e.','N si vous utilisez un tel outil'),
+::HISTPS     @('InitialKeyboardIndicators','Pav{ea} num{ea}rique','Il est activ{ea} ou coup{ea} d{eg}s le d{ea}marrage.','N si cela vous convient'),
+::HISTPS     @('RawMouseThrottle|mouclass|mouhid|kbdclass|kbdhid|hidparse','Souris et clavier','Windows traite leurs signaux d''une fa{cc}on inhabituelle.','N en cas de doute'),
+::HISTPS     @('Tcpip|\\AFD\\|PnPCapabilities','Connexion Internet','Des r{ea}glages avanc{ea}s du r{ea}seau ont {ea}t{ea} chang{ea}s.','N en cas de doute'),
+::HISTPS     @('HiberbootEnabled','D{ea}marrage rapide','Il est coup{ea} : l''arr{ex}t est plus complet, le d{ea}marrage un peu plus long.','N si vous avez aussi Linux'),
+::HISTPS     @('DisableCoInstallers|SearchOrderConfig','Installation des pilotes','Windows ne t{ea}l{ea}charge ou n''installe plus tout automatiquement.','N si vous g{ea}rez vos pilotes'),
+::HISTPS     @('CacheIsPowerProtected','S{ea}curit{ea} du disque','Une coupure de courant peut faire perdre des donn{ea}es.','O, sauf avec un onduleur'),
+::HISTPS     @('NtfsDisableCompression|ShippedWithReserves','Espace disque','La compression ou la place r{ea}serv{ea}e aux mises {ag} jour est coup{ea}e.','N en cas de doute'),
+::HISTPS     @('ASPMOptOut|PlatformAoAcOverride|CoalescingTimer','Veille et {ea}conomies d''{ea}nergie','Une partie des {ea}conomies d''{ea}nergie est coup{ea}e.','N en cas de doute'),
+::HISTPS     @('Policies\\(Google|Microsoft\\Edge)','Edge et Chrome','Une partie de leurs r{ea}glages est impos{ea}e par d''anciennes valeurs.','N en cas de doute'),
+::HISTPS     @('MsMpEng','Antivirus Defender','Windows lui donne moins de puissance que d''habitude.','N en cas de doute'),
+::HISTPS     @('','Fonctionnement interne de Windows','Des priorit{ea}s internes ne sont pas celles de Windows.','N en cas de doute')
+::HISTPS )
+::HISTPS function Get-Theme($r){
+::HISTPS     if($r.Classe -eq 'P'){return -1}
+::HISTPS     for($i=0;$i -lt $themes.Count;$i++){if(($r.Chemin+'|'+$r.Nom) -match $themes[$i][0]){return $i}}
 ::HISTPS }
-::HISTPS function Show-Item($r,$explain){
-::HISTPS     $effet=if($r.Classe -eq 'D' -and ($mode -ne 'one' -or !$r.Choix)){'conserver'}elseif($r.Cible -eq 'absent'){'supprimer'}else{'remettre {ag} '+$r.Cible}
-::HISTPS     if($explain -and $infos.ContainsKey($r.Nom)){
-::HISTPS         $info=$infos[$r.Nom]
-::HISTPS         Write-Host ('  ['+$labels[$r.Classe]+'] '+$info[0]) -ForegroundColor Cyan
-::HISTPS         Write-Host ('    Conseil : '+$info[1]) -ForegroundColor Yellow
-::HISTPS         Write-Host ('    D{ea}tail  : '+(Get-Label $r $r.Actuel $effet))
-::HISTPS         return
+::HISTPS function Get-Count($c,$mot){[string]$c+' '+$mot+$(if($c -gt 1){'s'})}
+::HISTPS function Write-Tech($t){if($mode -eq 'pre'){Write-Host $t}}
+::HISTPS function Ask-Origine{
+::HISTPS     if($null -eq $cache.Origine){
+::HISTPS         Write-Host ''
+::HISTPS         Write-Host '  Le script a aussi gard{ea} l''{ea}tat de Windows d''avant l''optimisation :'
+::HISTPS         Write-Host '  {ea}nergie, services, pilotes, souris et clavier.'
+::HISTPS         Write-Host '  Le remettre annule une partie de Tout optimiser.' -ForegroundColor Yellow
+::HISTPS         $cache.Origine=Ask '  Remettre aussi cet {ea}tat d''origine ? [O/N]'
 ::HISTPS     }
+::HISTPS     $cache.Origine
+::HISTPS }
+::HISTPS function Show-Item($r){
+::HISTPS     $effet=if($r.Classe -eq 'D'){'inchang{ea} (Windows : '+$r.Cible+')'}elseif($r.Cible -eq 'absent'){'supprimer'}else{'remettre {ag} '+$r.Cible}
 ::HISTPS     Write-Host ('  ['+$labels[$r.Classe]+'] '+(Get-Label $r $r.Actuel $effet))
 ::HISTPS }
 ::HISTPS function Save-Batch{
@@ -6367,24 +6395,26 @@ exit /b 0
 ::HISTPS         $lm=[Microsoft.Win32.Registry]::LocalMachine
 ::HISTPS         if($restore){
 ::HISTPS             $key=$lm.OpenSubKey($backup,$true)
-::HISTPS             if(!$key){Write-Host 'Aucune sauvegarde de nettoyage pour ce compte Windows.';return}
+::HISTPS             if(!$key){Write-Host '  Aucune correction {ag} annuler.';return}
 ::HISTPS             $lot=$key.GetValueNames() | Where-Object {$_ -match "^\d{8}-\d{6}-\d{7}-$guid$"} | Sort-Object | Select-Object -Last 1
-::HISTPS             if(!$lot){Write-Host 'Aucune sauvegarde en attente pour ce compte Windows.';return}
+::HISTPS             if(!$lot){Write-Host '  Aucune correction {ag} annuler.';return}
 ::HISTPS             $items=@($key.GetValue($lot) | ConvertFrom-Json | ForEach-Object {$_})
 ::HISTPS             if(!$items.Count){throw 'Sauvegarde vide'}
+::HISTPS             $a=0
 ::HISTPS             foreach($r in $items){
 ::HISTPS                 if($r.Etat -notin 'prevu','enCours','applique','restaure'){throw 'Sauvegarde incompatible'}
 ::HISTPS                 if($r.Etat -in 'prevu','restaure'){continue}
-::HISTPS                 Write-Host (Get-Label $r $r.Cible $r.Actuel)
+::HISTPS                 $a++
 ::HISTPS             }
-::HISTPS             if((Ask 'Annuler le dernier nettoyage ? [O/N]') -ne 'O'){return}
+::HISTPS             Write-Host ('  Correction du '+$lot.Substring(6,2)+'/'+$lot.Substring(4,2)+'/'+$lot.Substring(0,4)+' {ag} '+$lot.Substring(9,2)+':'+$lot.Substring(11,2)+' : '+(Get-Count $a 'r{ea}glage')+'.')
+::HISTPS             if((Ask '  Annuler cette correction ? [O/N]') -ne 'O'){return}
 ::HISTPS             $from='Cible';$to='Actuel'
 ::HISTPS         }else{
 ::HISTPS             $null=[IO.Directory]::CreateDirectory($env:WINOPT_BACKUP_DIR)
 ::HISTPS             $key=$lm.CreateSubKey($backup)
 ::HISTPS             $lot=(Get-Date -Format 'yyyyMMdd-HHmmss-fffffff')+'-'+[guid]::NewGuid()
 ::HISTPS             Save-Batch
-::HISTPS             Write-Host "Sauvegarde : HKLM\$backup : $lot"
+::HISTPS             Write-Tech "Sauvegarde : HKLM\$backup : $lot"
 ::HISTPS             $from='Actuel';$to='Cible'
 ::HISTPS         }
 ::HISTPS         $ok=0;$ko=0;$max=$items.Count
@@ -6408,7 +6438,7 @@ exit /b 0
 ::HISTPS                     if(($now -eq 'absent' -and $kind) -or ($now -ne 'absent' -and $kind -ne $r.Type)){throw 'Type modifie'}
 ::HISTPS                     if(!$restore -or $now -cne $r.Actuel){
 ::HISTPS                         if(!(Same $r.Chemin $now $r.$from)){throw 'Valeur modifiee entre-temps, conservee'}
-::HISTPS                         if($restore -and $r.Etat -eq 'enCours' -and (Ask "Ecriture non confirmee pour $name. Retablir ? [O/N]") -ne 'O'){throw 'Action non confirmee'}
+::HISTPS                         if($restore -and $r.Etat -eq 'enCours' -and (Ask '  Un r{ea}glage a pu {ex}tre chang{ea} {ag} moiti{ea}. Le remettre ? [O/N]') -ne 'O'){throw 'Action non confirmee'}
 ::HISTPS                         $sure=$true
 ::HISTPS                         Set-State $r.Chemin $name $r.$to $r.Type
 ::HISTPS                     }
@@ -6420,7 +6450,7 @@ exit /b 0
 ::HISTPS                         if($sure){$cache.Remove($r.Chemin);$sure=try{(Get-State $r.Chemin $r.Nom) -cne $r.Actuel}catch{$true}}
 ::HISTPS                         if(!$sure){$r.Etat='prevu'}
 ::HISTPS                     }
-::HISTPS                     $ko++;Write-Host ('[AVERTISSEMENT] '+$r.Chemin+' : '+$r.Nom+' : '+$_.Exception.Message)
+::HISTPS                     $ko++;Write-Tech ('[AVERTISSEMENT] '+$r.Chemin+' : '+$r.Nom+' : '+$_.Exception.Message)
 ::HISTPS                 }
 ::HISTPS             }
 ::HISTPS             Save-Batch
@@ -6429,15 +6459,18 @@ exit /b 0
 ::HISTPS             if($restore -or ($items | Where-Object {$_.Classe -eq 'P' -and $_.Essai})){$key.SetValue($lot+'.termine',$key.GetValue($lot));@($key.GetValueNames() | Where-Object {$_ -like '*.termine'} | Sort-Object -Descending | Select-Object -Skip 5) | ForEach-Object {$key.DeleteValue($_,$false)}}
 ::HISTPS             $key.DeleteValue($lot)
 ::HISTPS         }elseif($restore){
-::HISTPS             Write-Host 'Sauvegarde conserv{ea}e pour r{ea}essai.'
-::HISTPS             if(!$ok -and (Ask 'Rien de plus ne peut etre retabli. Passer a la sauvegarde precedente la prochaine fois ? [O/N]') -eq 'O'){
+::HISTPS             Write-Host '  Vous pourrez r{ea}essayer apr{eg}s un red{ea}marrage.'
+::HISTPS             if(!$ok -and (Ask '  Cette correction ne peut pas {ex}tre annul{ea}e. Passer {ag} la pr{ea}c{ea}dente la prochaine fois ? [O/N]') -eq 'O'){
 ::HISTPS                 $key.SetValue($lot+'.termine',$key.GetValue($lot))
 ::HISTPS                 $key.DeleteValue($lot)
 ::HISTPS             }
 ::HISTPS         }
 ::HISTPS         $bilan.Ok=$ok
-::HISTPS         Write-Host ("Valeurs conformes apr{eg}s relecture : $ok. {EA}checs ou conflits : $ko.")
-::HISTPS         if($ok){Write-Host 'Red{ea}marrez le PC pour tout prendre en compte.'}
+::HISTPS         Write-Tech ("Valeurs conformes apr{eg}s relecture : $ok. {EA}checs ou conflits : $ko.")
+::HISTPS         if($mode -ne 'pre'){
+::HISTPS             if($ok){Write-Host ('  [ OK ] '+(Get-Count $ok 'r{ea}glage')+' remis. Red{ea}marrez le PC quand vous pourrez.') -ForegroundColor Green}
+::HISTPS             if($ko){Write-Host ('  [VOIR] '+(Get-Count $ko 'r{ea}glage')+' non modifi{ea}'+$(if($ko -gt 1){'s'})+' : Windows a refus{ea}, ou la valeur a chang{ea} depuis.') -ForegroundColor Yellow}
+::HISTPS         }
 ::HISTPS     }finally{
 ::HISTPS         if($key){$key.Dispose()}
 ::HISTPS         if($held){$lock.ReleaseMutex()}
@@ -6477,15 +6510,15 @@ exit /b 0
 ::HISTPS     if([IO.File]::Exists($trFile) -and (([IO.File]::ReadAllText($trFile)).Trim() -match '^5500(\b|;)')){$notes+='Resolution timer a 5500 : verifiez le minimum materiel ou relancez Energie au repos.'}
 ::HISTPS     $lm=[Microsoft.Win32.Registry]::LocalMachine
 ::HISTPS     $okOvr=$lm.OpenSubKey('SOFTWARE\WindowsOptimizer\PowerOverlay',$false)
-::HISTPS     if($okOvr){try{if($okOvr.GetValue('Captured') -eq 1){$notes+='Votre ancien mode d''alimentation est sauvegarde. [D] le remet.'}}finally{$okOvr.Dispose()}}
+::HISTPS     if($okOvr){try{if($okOvr.GetValue('Captured') -eq 1){$notes+='Votre ancien mode d''alimentation est sauvegarde. [V], [D], [A] le remet.'}}finally{$okOvr.Dispose()}}
 ::HISTPS     $okCi=$lm.OpenSubKey('SOFTWARE\WindowsOptimizer\DeviceInstaller',$false)
-::HISTPS     if($okCi){try{if($okCi.GetValue('Captured') -eq 1){$notes+='Votre ancien reglage DisableCoInstallers est sauvegarde. [D] le remet.'}}finally{$okCi.Dispose()}}
+::HISTPS     if($okCi){try{if($okCi.GetValue('Captured') -eq 1){$notes+='Votre ancien reglage DisableCoInstallers est sauvegarde. [V], [D], [A] le remet.'}}finally{$okCi.Dispose()}}
 ::HISTPS     $okSvc=$lm.OpenSubKey('SOFTWARE\WindowsOptimizer\Services',$false)
-::HISTPS     if($okSvc){try{if($okSvc.ValueCount -gt 0){$notes+=('L''etat d''origine de '+$okSvc.ValueCount+' services est sauvegarde. [D] le remet.')}}finally{$okSvc.Dispose()}}
+::HISTPS     if($okSvc){try{if($okSvc.ValueCount -gt 0){$notes+=('L''etat d''origine de '+$okSvc.ValueCount+' services est sauvegarde. [V], [D], [A] le remet.')}}finally{$okSvc.Dispose()}}
 ::HISTPS     $okIrq=$lm.OpenSubKey('SOFTWARE\WindowsOptimizer\IrqAffinity',$false)
-::HISTPS     if($okIrq){try{if($okIrq.SubKeyCount -gt 0){$notes+=('Affinit{ea} IRQ d''origine de '+$okIrq.SubKeyCount+' p{ea}riph{ea}rique(s) sauvegard{ea}e. [D] la remet.')}}finally{$okIrq.Dispose()}}
+::HISTPS     if($okIrq){try{if($okIrq.SubKeyCount -gt 0){$notes+=('Affinit{ea} IRQ d''origine de '+$okIrq.SubKeyCount+' p{ea}riph{ea}rique(s) sauvegard{ea}e. [V], [D], [A] la remet.')}}finally{$okIrq.Dispose()}}
 ::HISTPS     $okHid=$lm.OpenSubKey('SOFTWARE\WindowsOptimizer\HidUsbPower',$false)
-::HISTPS     if($okHid){try{if($okHid.SubKeyCount -gt 0){$notes+=('Veille USB/HID d''origine de '+$okHid.SubKeyCount+' p{ea}riph{ea}rique(s) sauvegard{ea}e. [D] la remet.')}}finally{$okHid.Dispose()}}
+::HISTPS     if($okHid){try{if($okHid.SubKeyCount -gt 0){$notes+=('Veille USB/HID d''origine de '+$okHid.SubKeyCount+' p{ea}riph{ea}rique(s) sauvegard{ea}e. [V], [D], [A] la remet.')}}finally{$okHid.Dispose()}}
 ::HISTPS     foreach($v in 'useplatformclock','useplatformtick','tscsyncpolicy'){if($bcd -match ('(?im)^'+$v+'\s')){$legacy+=('BCD '+$v)}}
 ::HISTPS     if($legacy.Count){$notes+=('Anciens elements du timer : '+($legacy -join ', ')+'. Tout optimiser les retire.')}
 ::HISTPS     if($env:WINOPT_HISTORY_NV -and $null -eq $cache.Nvc){$notes+='Profil NVIDIA non lu : verifiez le pilote et Profile Inspector.'}
@@ -6684,15 +6717,15 @@ exit /b 0
 ::HISTPS function Test-Profile{
 ::HISTPS     $k=[Microsoft.Win32.Registry]::LocalMachine.OpenSubKey($profil,$false)
 ::HISTPS     if(!$k){
-::HISTPS         $bilan.Code+=16
-::HISTPS         Write-Host '  [ .. ] Tout optimiser n''a pas encore {ea}t{ea} lanc{ea} sur ce PC.' -ForegroundColor Yellow
+::HISTPS         $bilan.Code+=16;$bilan.Jamais=$true
+::HISTPS         Write-Host '  Ce PC n''a pas encore {ea}t{ea} optimis{ea} par ce script.'
 ::HISTPS         return
 ::HISTPS     }
 ::HISTPS     try{$usage=[string]$k.GetValue('Usage');$power=[string]$k.GetValue('Energie');$date=$k.GetValue('Date');$zone=$k.GetValue('Script');$saved=@($k.GetValue('Valeurs'))}finally{$k.Dispose()}
 ::HISTPS     if($usage -notin '0','1' -or $power -notin '0','1' -or !$saved.Count){throw 'Profil enregistre illisible'}
 ::HISTPS     $bilan.Code+=4*[int]$usage+8*[int]$power
 ::HISTPS     if(!$date){$date='date inconnue'}
-::HISTPS     Write-Host ('  Derni{eg}re optimisation : '+$date+' - '+@('Jeux / Performance','Jeux / {EA}quilibre','Montage vid{ea}o et cr{ea}ation 3D','Internet, films et bureautique')[2*[int]$usage+[int]$power])
+::HISTPS     Write-Host ('  Optimis{ea} le '+$date+' pour : '+@('Jeux / Performance','Jeux / {EA}quilibre','Montage vid{ea}o et cr{ea}ation 3D','Internet, films et bureautique')[2*[int]$usage+[int]$power])
 ::HISTPS     $now=@{};foreach($e in Get-Follow){$now[$e]=$true}
 ::HISTPS     $total=0;$illisibles=0;$diff=@()
 ::HISTPS     foreach($v in $saved){
@@ -6704,17 +6737,19 @@ exit /b 0
 ::HISTPS         $total++
 ::HISTPS         if($apres -cne $avant){$diff+=[pscustomobject]@{Nom=$n;Avant=$avant;Apres=$apres;Chemin=$p}}
 ::HISTPS     }
+::HISTPS     $bilan.Total=$total;$bilan.Ecarts=$diff.Count
 ::HISTPS     if($diff.Count){
 ::HISTPS         $bilan.Code+=2
-::HISTPS         Write-Host ('  [VOIR] '+$diff.Count+' r{ea}glages sur '+$total+' ont chang{ea} depuis.') -ForegroundColor Yellow
-::HISTPS         if($mode -eq 'audit'){foreach($d in $diff){Write-Host ('   '+$d.Nom+' : '+$d.Avant+' -> '+$d.Apres+'  ('+$(if($d.Chemin -match '\\Services\\'){'service '}else{''})+($d.Chemin -split '\\')[-1]+')')}}
-::HISTPS         Write-Host '         Souvent apr{eg}s une mise {ag} jour de Windows ou d''un pilote.' -ForegroundColor DarkGray
-::HISTPS     }elseif($total){Write-Host ('  [ OK ] '+$total+' r{ea}glages v{ea}rifi{ea}s, tous en place.') -ForegroundColor Green}
-::HISTPS     if(!$total -or $illisibles){
-::HISTPS         $bilan.Code+=32
-::HISTPS         Write-Host $(if(!$total){'  [VOIR] Aucun r{ea}glage comparable. Relancez Tout optimiser.'}else{'  [VOIR] Lecture impossible pour '+$illisibles+' r{ea}glage(s).'}) -ForegroundColor Yellow
+::HISTPS         if($mode -eq 'audit'){
+::HISTPS             Write-Host ('  [VOIR] '+$diff.Count+' r{ea}glages sur '+$total+' ont chang{ea} depuis.')
+::HISTPS             foreach($d in $diff){Write-Host ('   '+$d.Nom+' : '+$d.Avant+' -> '+$d.Apres+'  ('+$(if($d.Chemin -match '\\Services\\'){'service '}else{''})+($d.Chemin -split '\\')[-1]+')')}
+::HISTPS         }
 ::HISTPS     }
-::HISTPS     if($zone -cne (Get-ZoneHash)){Write-Host '  [INFO] Nouvelle version du script : relancez Tout optimiser pour en profiter.' -ForegroundColor Cyan}
+::HISTPS     if(!$total -or $illisibles){
+::HISTPS         $bilan.Code+=32;$bilan.Flou=$true
+::HISTPS         if($mode -eq 'audit'){Write-Host ('  [VOIR] R{ea}glages compar{ea}s : '+$total+', illisibles : '+$illisibles+'.')}
+::HISTPS     }
+::HISTPS     if($zone -cne (Get-ZoneHash)){$bilan.Code+=64;$bilan.Neuf=$true}
 ::HISTPS }
 ::HISTPS if($mode -match '^amorce(\d+)$'){
 ::HISTPS     $from=[int]$Matches[1]
@@ -6741,7 +6776,7 @@ exit /b 0
 ::HISTPS                         $expAc=if($acP -eq 1){$acV}else{$null}
 ::HISTPS                         $expDc=if($dcP -eq 1){$dcV}else{$null}
 ::HISTPS                         if($curAc -ne $expAc -or $curDc -ne $expDc){
-::HISTPS                             if((Ask 'Retablir le mode d alimentation (overlay) precedent ? [O/N]') -eq 'O'){
+::HISTPS                             if((Ask-Origine) -eq 'O'){
 ::HISTPS                                 if($acP -eq 1){$pk.SetValue('ActiveOverlayAcPowerScheme',$acV,[Microsoft.Win32.RegistryValueKind]::String)}else{$pk.DeleteValue('ActiveOverlayAcPowerScheme',$false)}
 ::HISTPS                                 if($dcP -eq 1){$pk.SetValue('ActiveOverlayDcPowerScheme',$dcV,[Microsoft.Win32.RegistryValueKind]::String)}else{$pk.DeleteValue('ActiveOverlayDcPowerScheme',$false)}
 ::HISTPS                                 if(-not ('WinOptOverlayApi' -as [type])){Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class WinOptOverlayApi { [DllImport("powrprof.dll")] public static extern uint PowerSetUserConfiguredACPowerMode(ref Guid g); [DllImport("powrprof.dll")] public static extern uint PowerSetUserConfiguredDCPowerMode(ref Guid g); }' -ErrorAction SilentlyContinue}
@@ -6753,8 +6788,8 @@ exit /b 0
 ::HISTPS                                 $chkDc=if($pk.GetValueNames() -contains 'ActiveOverlayDcPowerScheme'){[string]$pk.GetValue('ActiveOverlayDcPowerScheme')}else{$null}
 ::HISTPS                                 if($chkAc -eq $expAc -and $chkDc -eq $expDc){
 ::HISTPS                                     $lm.DeleteSubKeyTree('SOFTWARE\WindowsOptimizer\PowerOverlay',$false)
-::HISTPS                                     Write-Host '[OK] Mode d''alimentation pr{ea}c{ea}dent r{ea}tabli.' -ForegroundColor Green
-::HISTPS                                 }else{Write-Host '[AVERTISSEMENT] Mode d''alimentation partiellement r{ea}tabli ; sauvegarde conserv{ea}e.' -ForegroundColor Yellow}
+::HISTPS                                     Write-Host '  [ OK ] Mode d''alimentation pr{ea}c{ea}dent r{ea}tabli.' -ForegroundColor Green
+::HISTPS                                 }else{Write-Host '  [VOIR] Mode d''alimentation remis en partie. R{ea}essayez apr{eg}s un red{ea}marrage.' -ForegroundColor Yellow}
 ::HISTPS                             }
 ::HISTPS                         }
 ::HISTPS                     }finally{$pk.Dispose()}
@@ -6773,14 +6808,14 @@ exit /b 0
 ::HISTPS                         $curP=$dk.GetValueNames() -contains 'DisableCoInstallers'
 ::HISTPS                         $curV=if($curP){$dk.GetValue('DisableCoInstallers')}else{$null}
 ::HISTPS                         if(($pr -eq 0 -and $curP) -or ($pr -eq 1 -and (-not $curP -or [string]$curV -cne [string]$vl))){
-::HISTPS                             if((Ask 'Retablir DisableCoInstallers a son etat precedent ? [O/N]') -eq 'O'){
+::HISTPS                             if((Ask-Origine) -eq 'O'){
 ::HISTPS                                 if($pr -eq 1){$rk=[Microsoft.Win32.RegistryValueKind]::Parse([Microsoft.Win32.RegistryValueKind],$kd);$dk.SetValue('DisableCoInstallers',$vl,$rk)}else{$dk.DeleteValue('DisableCoInstallers',$false)}
 ::HISTPS                                 $chkP=$dk.GetValueNames() -contains 'DisableCoInstallers'
 ::HISTPS                                 $chkV=if($chkP){$dk.GetValue('DisableCoInstallers')}else{$null}
 ::HISTPS                                 if(($pr -eq 0 -and -not $chkP) -or ($pr -eq 1 -and $chkP -and [string]$chkV -ceq [string]$vl)){
 ::HISTPS                                     $lm.DeleteSubKeyTree('SOFTWARE\WindowsOptimizer\DeviceInstaller',$false)
-::HISTPS                                     Write-Host '[OK] DisableCoInstallers r{ea}tabli.' -ForegroundColor Green
-::HISTPS                                 }else{Write-Host '[AVERTISSEMENT] DisableCoInstallers non confirm{ea} ; sauvegarde conserv{ea}e.' -ForegroundColor Yellow}
+::HISTPS                                     Write-Host '  [ OK ] Installation des pilotes remise comme avant.' -ForegroundColor Green
+::HISTPS                                 }else{Write-Host '  [VOIR] Installation des pilotes : Windows a refus{ea} le changement.' -ForegroundColor Yellow}
 ::HISTPS                             }
 ::HISTPS                         }
 ::HISTPS                     }finally{$dk.Dispose()}
@@ -6811,18 +6846,18 @@ exit /b 0
 ::HISTPS                 if($skw){
 ::HISTPS                     try{
 ::HISTPS                         foreach($sn in $same){$skw.DeleteValue($sn,$false)}
-::HISTPS                         foreach($sn in $missing){Write-Host ('[INFO] Service '+$sn+' absent : entr{ea}e de sauvegarde retir{ea}e.') -ForegroundColor Cyan;$skw.DeleteValue($sn,$false)}
+::HISTPS                         foreach($sn in $missing){$skw.DeleteValue($sn,$false)}
 ::HISTPS                         $remain=$skw.ValueCount
 ::HISTPS                     }finally{$skw.Dispose()}
 ::HISTPS                     if($remain -eq 0){
 ::HISTPS                         $lm.DeleteSubKeyTree('SOFTWARE\WindowsOptimizer\Services',$false)
-::HISTPS                         Write-Host '[OK] Services d{ea}j{ag} {ag} leur {ea}tat initial ; sauvegarde nettoy{ea}e.' -ForegroundColor Green
+::HISTPS                         Write-Host '  [ OK ] Services Windows d{ea}j{ag} {ag} leur {ea}tat d''origine.' -ForegroundColor Green
 ::HISTPS                     }
 ::HISTPS                 }
 ::HISTPS             }else{
-::HISTPS                 Write-Host ('[AVERTISSEMENT] '+$bad.Count+' entr{ea}e(s) invalide(s) conserv{ea}e(s) dans la sauvegarde des services.') -ForegroundColor Yellow
+::HISTPS                 Write-Host ('  [VOIR] '+$bad.Count+' service(s) Windows impossibles {ag} remettre : copie illisible.') -ForegroundColor Yellow
 ::HISTPS             }
-::HISTPS         }elseif((Ask ('Retablir '+$pending.Count+' service(s) Windows a leur etat initial ? [O/N]')) -eq 'O'){
+::HISTPS         }elseif((Ask-Origine) -eq 'O'){
 ::HISTPS             $svcOk=0;$svcKo=$bad.Count
 ::HISTPS             $skw=$lm.OpenSubKey('SOFTWARE\WindowsOptimizer\Services',$true)
 ::HISTPS             if($skw){
@@ -6837,19 +6872,19 @@ exit /b 0
 ::HISTPS                             if(-not($chk -is [int] -and $chk -eq $item.Exp)){throw 'verify'}
 ::HISTPS                             $skw.DeleteValue($item.Nom,$false)
 ::HISTPS                             $svcOk++
-::HISTPS                         }catch{$svcKo++;Write-Host ('[AVERTISSEMENT] Service '+$item.Nom+' non confirm{ea} (Start attendu '+$item.Exp+').') -ForegroundColor Yellow}
+::HISTPS                         }catch{$svcKo++;}
 ::HISTPS                     }
 ::HISTPS                     foreach($sn in $same){$skw.DeleteValue($sn,$false)}
-::HISTPS                     foreach($sn in $missing){Write-Host ('[INFO] Service '+$sn+' absent : entr{ea}e de sauvegarde retir{ea}e.') -ForegroundColor Cyan;$skw.DeleteValue($sn,$false)}
+::HISTPS                     foreach($sn in $missing){$skw.DeleteValue($sn,$false)}
 ::HISTPS                     $remain=$skw.ValueCount
 ::HISTPS                 }finally{$skw.Dispose()}
 ::HISTPS                 if($svcKo -eq 0 -and $remain -eq 0){
 ::HISTPS                     $lm.DeleteSubKeyTree('SOFTWARE\WindowsOptimizer\Services',$false)
-::HISTPS                     Write-Host ('[OK] '+$svcOk+' service(s) r{ea}tabli(s) {ag} leur {ea}tat initial.') -ForegroundColor Green
+::HISTPS                     Write-Host ('  [ OK ] '+$svcOk+' service(s) r{ea}tabli(s) {ag} leur {ea}tat initial.') -ForegroundColor Green
 ::HISTPS                 }else{
-::HISTPS                     Write-Host ('[AVERTISSEMENT] '+$svcOk+' service(s) r{ea}tabli(s), '+$svcKo+' {ea}chec(s) ; sauvegarde conserv{ea}e pour les services restants.') -ForegroundColor Yellow
+::HISTPS                     Write-Host ('  [VOIR] '+$svcOk+' service(s) r{ea}tabli(s), '+$svcKo+' {ea}chec(s). R{ea}essayez apr{eg}s un red{ea}marrage.') -ForegroundColor Yellow
 ::HISTPS                 }
-::HISTPS                 if($svcOk -gt 0){Write-Host 'Red{ea}marrez le PC pour appliquer les services r{ea}tablis.'}
+::HISTPS                 if($svcOk -gt 0){Write-Host '  Red{ea}marrez le PC pour terminer.'}
 ::HISTPS             }
 ::HISTPS         }
 ::HISTPS     }
@@ -6858,7 +6893,7 @@ exit /b 0
 ::HISTPS         $subs=@()
 ::HISTPS         try{$subs=@($qk.GetSubKeyNames() | Sort-Object)}finally{$qk.Dispose()}
 ::HISTPS         if($subs.Count -eq 0){$lm.DeleteSubKeyTree('SOFTWARE\WindowsOptimizer\IrqAffinity',$false)}
-::HISTPS         elseif((Ask ('Retablir l affinite IRQ d origine de '+$subs.Count+' peripherique(s) ? [O/N]')) -eq 'O'){
+::HISTPS         elseif((Ask-Origine) -eq 'O'){
 ::HISTPS             $irqOk=0;$irqKo=0
 ::HISTPS             foreach($sn in $subs){
 ::HISTPS                 try{
@@ -6890,11 +6925,11 @@ exit /b 0
 ::HISTPS             $rem=if($qchk){try{$qchk.SubKeyCount}finally{$qchk.Dispose()}}else{0}
 ::HISTPS             if($irqKo -eq 0 -and $rem -eq 0){
 ::HISTPS                 $lm.DeleteSubKeyTree('SOFTWARE\WindowsOptimizer\IrqAffinity',$false)
-::HISTPS                 Write-Host ('[OK] Affinit{ea} IRQ r{ea}tablie pour '+$irqOk+' p{ea}riph{ea}rique(s).') -ForegroundColor Green
+::HISTPS                 Write-Host ('  [ OK ] Gestion de la souris et du r{ea}seau remise pour '+$irqOk+' p{ea}riph{ea}rique(s).') -ForegroundColor Green
 ::HISTPS             }else{
-::HISTPS                 Write-Host ('[AVERTISSEMENT] Affinit{ea} IRQ partiellement r{ea}tablie ('+$irqOk+' ok, '+$irqKo+' {ea}chec).') -ForegroundColor Yellow
+::HISTPS                 Write-Host ('  [VOIR] Gestion de la souris et du r{ea}seau remise en partie ('+$irqOk+' ok, '+$irqKo+' {ea}chec).') -ForegroundColor Yellow
 ::HISTPS             }
-::HISTPS             if($irqOk -gt 0){Write-Host 'Red{ea}marrez le PC pour appliquer l''affinit{ea} IRQ r{ea}tablie.'}
+::HISTPS             if($irqOk -gt 0){Write-Host '  Red{ea}marrez le PC pour terminer.'}
 ::HISTPS         }
 ::HISTPS     }
 ::HISTPS     $hk=$lm.OpenSubKey('SOFTWARE\WindowsOptimizer\HidUsbPower',$false)
@@ -6902,7 +6937,7 @@ exit /b 0
 ::HISTPS         $hSubs=@()
 ::HISTPS         try{$hSubs=@($hk.GetSubKeyNames() | Sort-Object)}finally{$hk.Dispose()}
 ::HISTPS         if($hSubs.Count -eq 0){$lm.DeleteSubKeyTree('SOFTWARE\WindowsOptimizer\HidUsbPower',$false)}
-::HISTPS         elseif((Ask ('Retablir la veille USB/HID d origine de '+$hSubs.Count+' peripherique(s) ? [O/N]')) -eq 'O'){
+::HISTPS         elseif((Ask-Origine) -eq 'O'){
 ::HISTPS             $hidVals=@('EnhancedPowerManagementEnabled','AllowIdleIrpInD3','DeviceSelectiveSuspended')
 ::HISTPS             $hidOk=0;$hidKo=0
 ::HISTPS             foreach($sn in $hSubs){
@@ -6942,11 +6977,11 @@ exit /b 0
 ::HISTPS             $hrem=if($hchk){try{$hchk.SubKeyCount}finally{$hchk.Dispose()}}else{0}
 ::HISTPS             if($hidKo -eq 0 -and $hrem -eq 0){
 ::HISTPS                 $lm.DeleteSubKeyTree('SOFTWARE\WindowsOptimizer\HidUsbPower',$false)
-::HISTPS                 Write-Host ('[OK] Veille USB/HID r{ea}tablie pour '+$hidOk+' p{ea}riph{ea}rique(s).') -ForegroundColor Green
+::HISTPS                 Write-Host ('  [ OK ] Veille de la souris et du clavier remise pour '+$hidOk+' p{ea}riph{ea}rique(s).') -ForegroundColor Green
 ::HISTPS             }else{
-::HISTPS                 Write-Host ('[AVERTISSEMENT] Veille USB/HID partiellement r{ea}tablie ('+$hidOk+' ok, '+$hidKo+' {ea}chec).') -ForegroundColor Yellow
+::HISTPS                 Write-Host ('  [VOIR] Veille de la souris et du clavier remise en partie ('+$hidOk+' ok, '+$hidKo+' {ea}chec).') -ForegroundColor Yellow
 ::HISTPS             }
-::HISTPS             if($hidOk -gt 0){Write-Host 'Rebranchez le p{ea}riph{ea}rique ou red{ea}marrez le PC pour appliquer la veille USB/HID.'}
+::HISTPS             if($hidOk -gt 0){Write-Host '  Red{ea}marrez le PC pour terminer.'}
 ::HISTPS         }
 ::HISTPS     }
 ::HISTPS }
@@ -6962,24 +6997,27 @@ exit /b 0
 ::HISTPS }
 ::HISTPS if($mode -eq 'bilan'){
 ::HISTPS     $pNew=@($list | Where-Object {$_.Classe -eq 'P' -and !$_.Deja}).Count
-::HISTPS     $pDeja=$n.P-$pNew
 ::HISTPS     if($n.R+$n.S+$pNew){$bilan.Code=1}
-::HISTPS     if($n.R){Write-Host ('  [VOIR] '+$n.R+' reste(s) d''une ancienne version.') -ForegroundColor Yellow}else{Write-Host '  [ OK ] Aucun reste d''une ancienne version.' -ForegroundColor Green}
-::HISTPS     if($n.S){Write-Host ('  [VOIR] '+$n.S+' protection(s) de Windows affaiblie(s) par une ancienne version.') -ForegroundColor Yellow}else{Write-Host '  [ OK ] Aucune protection affaiblie par une ancienne version.' -ForegroundColor Green}
-::HISTPS     if($pNew){Write-Host ('  [VOIR] '+$pNew+' ancienne(s) pr{ea}f{ea}rence(s) {ag} remettre comme Windows.') -ForegroundColor Yellow}
-::HISTPS     if($pDeja){Write-Host ('  [INFO] '+$pDeja+' ancienne(s) pr{ea}f{ea}rence(s) revenue(s). Pour les revoir : [D].') -ForegroundColor Cyan}
-::HISTPS     if($n.D){Write-Host ('  [INFO] '+$n.D+' valeur(s) conserv{ea}e(s), peut-{ex}tre choisie(s) par vous. Pour les voir : [D].') -ForegroundColor Cyan}
-::HISTPS     Write-Host ''
 ::HISTPS     Test-Profile
+::HISTPS     Write-Host ''
+::HISTPS     $revoir=$n.R+$pNew+$bilan.Ecarts
+::HISTPS     if($n.S){Write-Host ('  [VOIR] '+(Get-Count $n.S 'protection')+' de Windows {ag} remettre en place.') -ForegroundColor Yellow}
+::HISTPS     if($revoir){
+::HISTPS         Write-Host ('  [VOIR] '+(Get-Count $revoir 'r{ea}glage')+' {ag} remettre en ordre.') -ForegroundColor Yellow
+::HISTPS         Write-Host '         Souvent apr{eg}s une mise {ag} jour de Windows, d''un pilote ou de ce script.' -ForegroundColor DarkGray
+::HISTPS     }
+::HISTPS     if($bilan.Flou){Write-Host '  [VOIR] Une partie du PC n''a pas pu {ex}tre v{ea}rifi{ea}e. Red{ea}marrez, puis r{ea}essayez.' -ForegroundColor Yellow}
+::HISTPS     elseif(!$n.S -and !$revoir -and !$bilan.Jamais){Write-Host ('  [ OK ] '+(Get-Count $bilan.Total 'r{ea}glage')+' v{ea}rifi{ea}s. Rien {ag} corriger.') -ForegroundColor Green}
+::HISTPS     if($bilan.Neuf){Write-Host '  [INFO] Le script a {ea}t{ea} am{ea}lior{ea} depuis : relancez Tout optimiser.' -ForegroundColor Cyan}
 ::HISTPS     $bilan.Code+=100
 ::HISTPS }
 ::HISTPS if($mode -eq 'audit'){
 ::HISTPS     $sure=@($list | Where-Object Classe -ne 'D');$autres=@($list | Where-Object Classe -eq 'D')
-::HISTPS     if($sure.Count){foreach($r in $sure){Show-Item $r $false}}else{Show-Line '[OK] Aucun reste d''une ancienne version a corriger.'}
+::HISTPS     if($sure.Count){foreach($r in $sure){Show-Item $r}}else{Show-Line '[OK] Aucun reste d''une ancienne version a corriger.'}
 ::HISTPS     if($autres.Count){
 ::HISTPS         Write-Host ''
-::HISTPS         Show-Line 'Valeurs conserv{ea}es : origine incertaine, peut-{ex}tre votre choix. Pour d{ea}cider un par un : [B].'
-::HISTPS         foreach($r in $autres){Show-Item $r $true}
+::HISTPS         Show-Line 'Valeurs inhabituelles, laiss{ea}es en place. Le script ne sait pas qui les a {ea}crites. Pour les revoir : [V], [D], [B].'
+::HISTPS         foreach($r in $autres){Show-Item $r}
 ::HISTPS         Write-Host ''
 ::HISTPS     }
 ::HISTPS     try{Get-Plans}catch{Write-Warning $_}
@@ -6989,28 +7027,28 @@ exit /b 0
 ::HISTPS     Write-Host ''
 ::HISTPS     Test-Profile
 ::HISTPS }
-::HISTPS if($mode -in 'all','one'){
-::HISTPS     $pool=@($list | Where-Object {!(($_.Classe -eq 'D' -and ($mode -ne 'one' -or !$_.Choix)))})
-::HISTPS     if($mode -eq 'one' -and $pool.Count){
-::HISTPS         Write-Host ('Mode pas {ag} pas ('+$pool.Count+' {ea}l{ea}ment(s)) : [O] = appliquer | [N] ou [Entr{ea}e] = ne rien changer.') -ForegroundColor Cyan
+::HISTPS if($mode -eq 'one'){
+::HISTPS     $pool=@($list | Where-Object {($_.Classe -eq 'D' -and $_.Choix) -or ($_.Classe -eq 'P' -and $_.Deja)} | Group-Object {Get-Theme $_} | Sort-Object {[int]$_.Name})
+::HISTPS     if(!$pool.Count){Write-Host '  [ OK ] Aucun r{ea}glage inhabituel sur ce PC.' -ForegroundColor Green}
+::HISTPS     else{
+::HISTPS         Write-Host '  Un autre outil, une ancienne version de ce script ou vous-m{ex}me avez pu'
+::HISTPS         Write-Host '  changer ces r{ea}glages. Les remettre comme Windows ne promet pas de gain.'
 ::HISTPS         Write-Host ''
+::HISTPS         $idx=0
+::HISTPS         $items=@(foreach($g in $pool){
+::HISTPS             $idx++
+::HISTPS             $t=if([int]$g.Name -lt 0){@('','Anciennes pr{ea}f{ea}rences','Une ancienne version les avait chang{ea}es, et elles sont revenues.','N si cela vous convient')}else{$themes[[int]$g.Name]}
+::HISTPS             Write-Host ('  '+$idx+' / '+$pool.Count+'  '+$t[1]) -ForegroundColor Cyan
+::HISTPS             Write-Host ('         '+$t[2])
+::HISTPS             Write-Host ('         Conseil : '+$t[3]+'.') -ForegroundColor DarkGray
+::HISTPS             if((Ask '         Remettre comme Windows ? [O/N]') -eq 'O'){$g.Group}
+::HISTPS             Write-Host ''
+::HISTPS         })
+::HISTPS         if($items.Count){
+::HISTPS             Invoke-Batch $false
+::HISTPS             if($bilan.Ok){Write-Host '  Pour revenir en arri{eg}re : Annuler la derni{eg}re correction.'}
+::HISTPS         }else{Write-Host '  Rien n''a {ea}t{ea} modifi{ea}.'}
 ::HISTPS     }
-::HISTPS     $idx=0
-::HISTPS     $items=@(foreach($r in $pool){
-::HISTPS         if($mode -ne 'one'){$r;continue}
-::HISTPS         $idx++
-::HISTPS         Write-Host ('--- '+$idx+' / '+$pool.Count+' ---')
-::HISTPS         Show-Item $r $true
-::HISTPS         if((Ask 'Appliquer ce changement ? [O=Oui / N ou Entree=Conserver]') -eq 'O'){$r}
-::HISTPS         Write-Host ''
-::HISTPS     })
-::HISTPS     if($mode -ne 'one'){
-::HISTPS         foreach($r in ($items | Select-Object -First 15)){Show-Item $r $false}
-::HISTPS         if($items.Count -gt 15){Write-Host ('  ... et '+($items.Count-15)+' autre(s). Liste compl{eg}te : [A] Tout afficher.')}
-::HISTPS     }
-::HISTPS     if(!$items.Count){Write-Host 'Aucun changement s{ea}lectionn{ea}.'}
-::HISTPS     elseif((Ask ("Appliquer ces "+$items.Count+" changements apres sauvegarde ? [O/N]")) -eq 'O'){Invoke-Batch $false}
-::HISTPS     else{Write-Host 'Rien n''a {ea}t{ea} modifi{ea}.'}
 ::HISTPS }
 ::HISTPS exit $bilan.Code
 
@@ -10149,8 +10187,11 @@ exit /b 0
 ::PSHOST         'JOURNAL' {
 ::PSHOST             $files = @(Get-ChildItem -LiteralPath $v['ARG1'] -File -ErrorAction SilentlyContinue | Sort-Object { [int]($_.Name -replace '\D.*$') }, Name | ForEach-Object { $_.FullName })
 ::PSHOST             $suite = $v['ARG2'] -like '+*'
-::PSHOST             if ($v['ARG2'] -and !$suite) { $files += $v['ARG2'] }
+::PSHOST             $rapport = $v['ARG2'] -eq '=RAPPORT'
+::PSHOST             if ($v['ARG2'] -and !$suite -and !$rapport) { $files += $v['ARG2'] }
+::PSHOST             if ($rapport -and !$files.Count) { return 1 }
 ::PSHOST             $text = New-Object Text.StringBuilder; $brut = [Text.Encoding]::GetEncoding(28591); $u8 = New-Object Text.UTF8Encoding($false, $true)
+::PSHOST             if ($rapport) { [void]$text.AppendLine('WindowsOptimizer - rapport technique du ' + (Get-Date -Format 'dd/MM/yyyy HH:mm') + [Environment]::NewLine) }
 ::PSHOST             if ($suite) { [void]$text.AppendLine('==== ' + (Get-Date -Format 'dd/MM/yyyy HH:mm') + ' - ' + $v['ARG2'].Substring(1)) }
 ::PSHOST             foreach ($f in $files) {
 ::PSHOST                 try {
@@ -10158,7 +10199,7 @@ exit /b 0
 ::PSHOST                     try { foreach ($l in $in.ReadToEnd() -split "`r?`n") { $o = $brut.GetBytes($l); [void]$text.AppendLine($(try { $u8.GetString($o) } catch { [Console]::OutputEncoding.GetString($o) })) } } finally { $in.Dispose() }
 ::PSHOST                 } catch {}
 ::PSHOST             }
-::PSHOST             $path = Join-Path (Split-Path $env:WINOPT_BACKUP_DIR) 'Journal.txt'; $body = $text.ToString() -replace '\x1b\[[0-9;]*[A-Za-z]|\f', ''; $utf = New-Object Text.UTF8Encoding($true)
+::PSHOST             $path = Join-Path (Split-Path $env:WINOPT_BACKUP_DIR) $(if ($rapport) { 'Rapport.txt' } else { 'Journal.txt' }); $body = $text.ToString() -replace '\x1b\[[0-9;]*[A-Za-z]|\f', ''; $utf = New-Object Text.UTF8Encoding($true)
 ::PSHOST             if ($suite) { [IO.File]::AppendAllText($path, $body, $utf) } else { [IO.File]::WriteAllText($path, $body, $utf) }
 ::PSHOST             return 0
 ::PSHOST         }
