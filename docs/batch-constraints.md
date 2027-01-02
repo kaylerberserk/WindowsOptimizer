@@ -40,6 +40,7 @@
 - Match the adapter `InterfaceGuid` to `NetCfgInstanceId` to locate its device class key; do not infer that key from adapter order.
 - Assignment consumes caret escaping before `for /f`.
 - `STEP_ERRORS` aggregates helper failures; `STEP_RESULT` consumes/resets it and must not report unconditional success.
+- `APPLIQUER_SECURITE_GAMING` / `_PERF_MAX` re-read the six decisive values through `PROTECTIONS_LUES` and return 1 on any mismatch, so a refused write reaches the menu and *Tout optimiser*. Cleanup `reg delete` exit codes are not errors: an absent value also returns 1. `GAME_PREFS` resets `STEP_ERRORS`: an error raised before it must use another flag (RSC uses `NIC_PROFILE_ERROR`).
 - Read `ERRORLEVEL` before `set` resets it.
 - Keep `goto` routing where inline `if`/`else` assignment is ambiguous.
 - Missing services may be ignored; verify existing services after writing.

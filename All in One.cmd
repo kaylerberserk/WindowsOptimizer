@@ -2708,19 +2708,20 @@ set "POWER_PLAN_ALREADY_ACTIVE="
 
 REM  7.2 - GPU Power Management (ULPS & PowerMizer)
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%R%EA%glage de la gestion d'%EA%nergie du GPU AMD et NVIDIA...%COLOR_RESET%
+set "STEP_ERRORS=0"
 for /f "tokens=*" %%K in ('%WINOPT_QUERY_GPU_CLASS%') do (
   reg query "%%K" /v ProviderName 2>nul | findstr /i /c:"Advanced Micro Devices" /c:"ATI Technologies" >nul 2>&1
   if !errorlevel! EQU 0 (
-    reg add "%%K" /v EnableUlps /t REG_DWORD /d 0 /f >nul 2>&1
-    reg add "%%K" /v EnableUlps_NA /t REG_DWORD /d 0 /f >nul 2>&1
+    reg add "%%K" /v EnableUlps /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
+    reg add "%%K" /v EnableUlps_NA /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
   )
   reg query "%%K" /v ProviderName 2>nul | findstr /i "NVIDIA" >nul 2>&1
   if !errorlevel! EQU 0 (
-    reg add "%%K" /v DisableDynamicPstate /t REG_DWORD /d 1 /f >nul 2>&1
+    reg add "%%K" /v DisableDynamicPstate /t REG_DWORD /d 1 /f >nul 2>&1 || set "STEP_ERRORS=1"
     reg delete "%%K" /v RmDisableRegistryCaching /f >nul 2>&1
   )
 )
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Gestion d'%EA%nergie du GPU r%EA%gl%EA%e pour les performances.%COLOR_RESET%
+call :STEP_RESULT "Gestion d'%EA%nergie du GPU r%EA%gl%EA%e pour les performances" "" "Gestion d'%EA%nergie du GPU r%EA%gl%EA%e en partie"
 
 REM  7.3 - Parametres avances du plan d'alimentation (user standard)
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Configuration avanc%EA%e du plan d'alimentation...%COLOR_RESET%
@@ -2914,16 +2915,16 @@ set "NIC_PROFILE_ERROR=0"
 if not "!AIO_MODE!"=="1" (
     echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Synchronisation du profil r%EA%seau avec Performance max...%COLOR_RESET%
     if "!PROFIL_USAGE!"=="0" (
-        netsh int tcp set global rsc=disabled >nul 2>&1
+        netsh int tcp set global rsc=disabled >nul 2>&1 || set "NIC_PROFILE_ERROR=1"
     ) else (
-        netsh int tcp set global rsc=enabled >nul 2>&1
+        netsh int tcp set global rsc=enabled >nul 2>&1 || set "NIC_PROFILE_ERROR=1"
     )
     call :APPLIQUER_PACING_TCP
     call :GAME_PREFS "ENERGIE CARTE" 0
     if not "!STEP_ERRORS!"=="0" call :STEP_RESULT "" "" "R%EA%glages de r%EA%activit%EA% appliqu%EA%s en partie"
     call :SET_NIC_PROFILE 0 !PROFIL_USAGE!
-    if !errorlevel! NEQ 0 (
-        set "NIC_PROFILE_ERROR=1"
+    if !errorlevel! NEQ 0 set "NIC_PROFILE_ERROR=1"
+    if "!NIC_PROFILE_ERROR!"=="1" (
         echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Synchronisation r%EA%seau appliqu%EA%e partiellement.%COLOR_RESET%
     ) else (
         echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Synchronisation avec Performance max demand%EA%e.%COLOR_RESET%
@@ -3074,7 +3075,7 @@ if errorlevel 1 set "NIC_ECO_PROFILE_ERROR=1"
 powercfg /setactive SCHEME_CURRENT >nul 2>&1
 if errorlevel 1 set "NIC_ECO_PROFILE_ERROR=1"
 if not "!AIO_MODE!"=="1" (
-    netsh int tcp set global rsc=enabled >nul 2>&1
+    netsh int tcp set global rsc=enabled >nul 2>&1 || set "NIC_ECO_PROFILE_ERROR=1"
     call :APPLIQUER_PACING_TCP
     call :SET_TCP_PROFILE RESTORE
     if !errorlevel! NEQ 0 set "NIC_ECO_PROFILE_ERROR=1"
@@ -3215,7 +3216,6 @@ echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%R%EA%glage des protectio
 reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management" /v FeatureSettings /t REG_DWORD /d 0 /f >nul 2>&1
 reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management" /v FeatureSettingsOverride /t REG_DWORD /d 33554435 /f >nul 2>&1
 reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management" /v FeatureSettingsOverrideMask /t REG_DWORD /d 3 /f >nul 2>&1
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Protections CPU r%EA%gl%EA%es pour la performance.%COLOR_RESET%
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Application de VBS/HVCI et des protections Gaming...%COLOR_RESET%
 call :REG_BLOCK RBLK_29 && goto :REG_DONE_RBLK_29
 REM WINOPT_REG_START RBLK_29
@@ -3237,6 +3237,11 @@ REM WINOPT_REG_END RBLK_29
 bcdedit /deletevalue hypervisorlaunchtype >nul 2>&1
 reg add "HKLM\SYSTEM\CurrentControlSet\Control\CI\Config" /v VulnerableDriverBlocklistEnable /t REG_DWORD /d 0 /f >nul 2>&1
 call :SET_CFG_SEHOP_NOTSET
+call :PROTECTIONS_LUES 1
+if !errorlevel! NEQ 0 (
+    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Windows a refus%EA% une partie du mode de s%EA%curit%EA% Gaming.%COLOR_RESET%
+    exit /b 1
+)
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Mode de s%EA%curit%EA% Gaming demand%EA%.%COLOR_RESET%
 exit /b 0
 
@@ -3275,6 +3280,11 @@ REM WINOPT_REG_END RBLK_30
 bcdedit /deletevalue hypervisorlaunchtype >nul 2>&1
 reg add "HKLM\SYSTEM\CurrentControlSet\Control\CI\Config" /v VulnerableDriverBlocklistEnable /t REG_DWORD /d 0 /f >nul 2>&1
 call :SET_CFG_SEHOP_NOTSET
+call :PROTECTIONS_LUES 0
+if !errorlevel! NEQ 0 (
+    echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Windows a refus%EA% une partie du mode de s%EA%curit%EA% Performance max.%COLOR_RESET%
+    exit /b 1
+)
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Mode de s%EA%curit%EA% Performance max demand%EA%.%COLOR_RESET%
 exit /b 0
 
@@ -3319,6 +3329,19 @@ REM WINOPT_REG_END RBLK_31
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Base de s%EA%curit%EA% stock Windows 25H2 appliqu%EA%e.%COLOR_RESET%
 set "SECURITY_RESTORE_RC="
 exit /b 0
+
+:PROTECTIONS_LUES
+call :REG_VAUT "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management" FeatureSettingsOverride 0x2000003 || exit /b 1
+call :REG_VAUT "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management" FeatureSettingsOverrideMask 0x3 || exit /b 1
+call :REG_VAUT "HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard" EnableVirtualizationBasedSecurity 0x%~1 || exit /b 1
+call :REG_VAUT "HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity" Enabled 0x%~1 || exit /b 1
+call :REG_VAUT "HKLM\SYSTEM\CurrentControlSet\Control\CI\Config" VulnerableDriverBlocklistEnable 0x0 || exit /b 1
+call :REG_VAUT "HKLM\SYSTEM\CurrentControlSet\Control\Lsa" RunAsPPL 0x2
+exit /b !errorlevel!
+
+:REG_VAUT
+reg query "%~1" /v "%~2" 2>nul | findstr /r /i /c:"REG_DWORD  *%~3$" >nul
+exit /b !errorlevel!
 
 :SET_CFG_SEHOP_NOTSET
 call :PS_CALL MITIGATION_RESET
