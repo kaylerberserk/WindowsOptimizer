@@ -6575,6 +6575,13 @@ exit /b 0
 ::HISTPS     if($prefs){$notes+=('L''{ea}tat d''origine de '+$prefs+' r{ea}glages de jeu est sauvegard{ea}. [V], [D], [A] le remet.')}
 ::HISTPS     foreach($v in 'useplatformclock','useplatformtick','tscsyncpolicy'){if($bcd -match ('(?im)^'+$v+'\s')){$legacy+=('BCD '+$v)}}
 ::HISTPS     if($legacy.Count){$notes+=('Anciens elements du timer : '+($legacy -join ', ')+'. Tout optimiser les retire.')}
+::HISTPS     $nk=$lm.OpenSubKey('SOFTWARE\WindowsOptimizer\NvidiaBase',$false)
+::HISTPS     if($nk){try{if($null -ne $cache.Nvc){
+::HISTPS         $ids=@($nk.GetValueNames() | Where-Object {$_ -match '^\d+$'})
+::HISTPS         $ok=@($ids | Where-Object {$cache.Nvc[$_] -ceq [string]$nk.GetValue($_)}).Count
+::HISTPS         $perdus=@($ids | Where-Object {!$cache.Nvc.ContainsKey($_)}).Count
+::HISTPS         if($ids.Count){Show-Line ('[INFO] Profil NVIDIA : '+$ok+' r{ea}glages conformes, '+($ids.Count-$ok-$perdus)+' modifi{ea}s ensuite, '+$perdus+' revenus au choix du pilote.')}
+::HISTPS     }}finally{$nk.Dispose()}}
 ::HISTPS     if($env:WINOPT_HISTORY_NV -and $null -eq $cache.Nvc){$notes+='Profil NVIDIA non lu : verifiez le pilote et Profile Inspector.'}
 ::HISTPS     try{$o=Get-CimInstance Win32_Process -Filter "Name='explorer.exe'" | Select-Object -First 1 | Invoke-CimMethod -MethodName GetOwner;if($o.User -and $o.User -ne $env:USERNAME){$notes+=('Reglages utilisateur lus pour '+$env:USERNAME+', session ouverte par '+$o.User+' : lancez le script depuis cette session.')}}catch{}
 ::HISTPS     foreach($n in $notes){Show-Line $(if($n -match 'sauvegard|prevue'){'[INFO] '+$n}else{'[A VERIFIER] '+$n})}
@@ -6968,7 +6975,7 @@ exit /b 0
 ::HISTPS                         $kEx=[int]$ek.GetValue('KeyExisted',0)
 ::HISTPS                         $appliedCpu = $ek.GetValue('AppliedCpu',$null)
 ::HISTPS                     }finally{$ek.Dispose()}
-::HISTPS                     if(-not $inst){$irqKo++;continue}
+::HISTPS                     if(-not $inst){$lm.DeleteSubKeyTree('SOFTWARE\WindowsOptimizer\IrqAffinity\'+$sn,$false);continue}
 ::HISTPS                     $apSub='SYSTEM\CurrentControlSet\Enum\'+$inst+'\Device Parameters\Interrupt Management\Affinity Policy'
 ::HISTPS                     $ak = $lm.OpenSubKey($apSub,$true)
 ::HISTPS                     if (!$ak -or $null -eq $appliedCpu) { if ($ak) { $ak.Dispose() }; throw 'Affinite non verifiable' }
@@ -7015,7 +7022,7 @@ exit /b 0
 ::HISTPS                             $saved[$vn]=@{Present=[int]$ek.GetValue($vn+'_Present',-1);Kind=[string]$ek.GetValue($vn+'_Kind','');Value=$ek.GetValue($vn+'_Value',$null)}
 ::HISTPS                         }
 ::HISTPS                     }finally{$ek.Dispose()}
-::HISTPS                     if(-not $inst){$hidKo++;continue}
+::HISTPS                     if(-not $inst){$lm.DeleteSubKeyTree('SOFTWARE\WindowsOptimizer\HidUsbPower\'+$sn,$false);continue}
 ::HISTPS                     $dp=$lm.OpenSubKey('SYSTEM\CurrentControlSet\Enum\'+$inst+'\Device Parameters',$true)
 ::HISTPS                     if (!$dp) { throw 'Peripherique absent' }
 ::HISTPS                     try {
@@ -8771,7 +8778,31 @@ exit /b 0
 ::PSHOST     $ErrorActionPreference = 'Stop'
 ::PSHOST     try {
 ::PSHOST         if ([string]::IsNullOrWhiteSpace($s) -or -not (Test-Path -LiteralPath $s)) { return 1 }
+::PSHOST         $root = Split-Path $d
+::PSHOST         foreach ($p in $root, $d) {
+::PSHOST             $it = Get-Item -LiteralPath $p -Force -EA SilentlyContinue
+::PSHOST             if ($it -and ($it.Attributes -band [IO.FileAttributes]::ReparsePoint)) { return 1 }
+::PSHOST         }
 ::PSHOST         New-Item -ItemType Directory -Path $d -Force | Out-Null
+::PSHOST         if (-not (Get-Acl -LiteralPath $root).AreAccessRulesProtected) {
+::PSHOST             $admins = New-Object Security.Principal.SecurityIdentifier 'S-1-5-32-544'
+::PSHOST             $sure = 'S-1-5-18', 'S-1-5-32-544', [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+::PSHOST             $acl = New-Object Security.AccessControl.DirectorySecurity
+::PSHOST             $acl.SetSecurityDescriptorSddlForm('O:BAG:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1200a9;;;BU)')
+::PSHOST             $todo = New-Object Collections.Generic.Queue[string]; $todo.Enqueue($root)
+::PSHOST             Set-Acl -LiteralPath $root -AclObject $acl
+::PSHOST             while ($todo.Count) {
+::PSHOST                 foreach ($it in Get-ChildItem -LiteralPath $todo.Dequeue() -Force) {
+::PSHOST                     if ($it.Attributes -band [IO.FileAttributes]::ReparsePoint) { return 1 }
+::PSHOST                     $who = (Get-Acl -LiteralPath $it.FullName).GetOwner([Security.Principal.SecurityIdentifier]).Value
+::PSHOST                     $a = if ($it.PSIsContainer) { New-Object Security.AccessControl.DirectorySecurity } else { New-Object Security.AccessControl.FileSecurity }
+::PSHOST                     $a.SetOwner($admins); $a.SetAccessRuleProtection($false, $false)
+::PSHOST                     Set-Acl -LiteralPath $it.FullName -AclObject $a
+::PSHOST                     if ($it.PSIsContainer) { $todo.Enqueue($it.FullName) }
+::PSHOST                     elseif ($who -notin $sure) { Move-Item -LiteralPath $it.FullName -Destination ($it.FullName + '.non-verifie') -Force }
+::PSHOST                 }
+::PSHOST             }
+::PSHOST         }
 ::PSHOST         $dst = Join-Path $d ('All in One_' + [guid]::NewGuid().ToString('N') + '.cmd')
 ::PSHOST         Copy-Item -LiteralPath $s -Destination $dst -Force
 ::PSHOST         if (-not (Test-Path -LiteralPath $dst) -or ((Get-Item -LiteralPath $dst).Length -ne (Get-Item -LiteralPath $s).Length)) { return 1 }
@@ -8965,7 +8996,7 @@ exit /b 0
 ::PSHOST         }
 ::PSHOST         if ($gaming) {
 ::PSHOST             New-Item -ItemType Directory -Path $pdir -Force | Out-Null
-::PSHOST             $items = if (Test-Path -LiteralPath $file) { @(Import-Clixml -LiteralPath $file) } else { @() }
+::PSHOST             $items = @(if (Test-Path -LiteralPath $file) { Import-Clixml -LiteralPath $file })
 ::PSHOST             $known = @{}; foreach ($item in $items) { $known[[string]$item.Path] = $true }
 ::PSHOST             foreach ($d in $devices) {
 ::PSHOST                 $p = 'HKLM:\SYSTEM\CurrentControlSet\Enum\' + $d.InstanceId + '\Device Parameters\Interrupt Management\MessageSignaledInterruptProperties'
@@ -8974,7 +9005,12 @@ exit /b 0
 ::PSHOST                 $items += [pscustomobject]@{Path=$p;Present=$present;Kind=if($present){[string]$k.GetValueKind('MSISupported')}else{$null};Value=if($present){$k.GetValue('MSISupported',$null,[Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)}else{$null}}
 ::PSHOST                 $known[$p] = $true
 ::PSHOST             }
-::PSHOST             if ($items.Count -or (Test-Path -LiteralPath $file)) { $items | Export-Clixml -LiteralPath $file -Force }
+::PSHOST             if ($items.Count) {
+::PSHOST                 $final = $file; $file = $final + '.tmp'
+::PSHOST                 $items | Export-Clixml -LiteralPath $file -Force
+::PSHOST                 if (@(Import-Clixml -LiteralPath $file).Count -ne $items.Count) { throw 'Sauvegarde MSI illisible' }
+::PSHOST                 Move-Item -LiteralPath $file -Destination $final -Force
+::PSHOST             }
 ::PSHOST             foreach ($d in $devices) {
 ::PSHOST                 $p = 'HKLM:\SYSTEM\CurrentControlSet\Enum\' + $d.InstanceId + '\Device Parameters\Interrupt Management\MessageSignaledInterruptProperties'
 ::PSHOST                 if (Test-Path -LiteralPath $p) { New-ItemProperty -LiteralPath $p -Name MSISupported -PropertyType DWord -Value 1 -Force | Out-Null }
@@ -9085,7 +9121,7 @@ exit /b 0
 ::PSHOST                         $kEx = [int]$ek.GetValue('KeyExisted', 0)
 ::PSHOST                         $appliedCpu = $ek.GetValue('AppliedCpu',$null)
 ::PSHOST                     } finally { $ek.Dispose() }
-::PSHOST                     if (-not $inst) { $ko++; continue }
+::PSHOST                     if (-not $inst) { $lm.DeleteSubKeyTree($bRoot + '\' + $sn, $false); continue }
 ::PSHOST                     $apSub = 'SYSTEM\CurrentControlSet\Enum\' + $inst + '\Device Parameters\Interrupt Management\Affinity Policy'
 ::PSHOST                     $ak = $lm.OpenSubKey($apSub,$true)
 ::PSHOST                     if (!$ak -or $null -eq $appliedCpu) { if ($ak) { $ak.Dispose() }; throw 'Affinite non verifiable' }
@@ -9174,7 +9210,7 @@ exit /b 0
 ::PSHOST             }
 ::PSHOST             $sn = ($t.Id -replace '[^A-Za-z0-9_-]', '_')
 ::PSHOST             $prev = $lm.OpenSubKey($bRoot + '\' + $sn,$false)
-::PSHOST             if ($prev) { $prev.Dispose(); continue }
+::PSHOST             if ($prev) { $whole = $prev.GetValue('InstanceId'); $prev.Dispose(); if ($whole) { continue }; $lm.DeleteSubKeyTree($bRoot + '\' + $sn, $false) }
 ::PSHOST             $ek = $lm.CreateSubKey($bRoot + '\' + $sn)
 ::PSHOST             try {
 ::PSHOST                 $ek.SetValue('KeyExisted',$kEx,[Microsoft.Win32.RegistryValueKind]::DWord)
@@ -9229,6 +9265,7 @@ exit /b 0
 ::PSHOST                 if (-not $hasAny) { continue }
 ::PSHOST                 $sn = ($inst -replace '[^A-Za-z0-9_-]', '_')
 ::PSHOST                 $ekR = $lm.OpenSubKey($bRoot + '\' + $sn, $false)
+::PSHOST                 if ($ekR -and -not $ekR.GetValue('InstanceId')) { $ekR.Dispose(); $ekR = $null; $lm.DeleteSubKeyTree($bRoot + '\' + $sn, $false) }
 ::PSHOST                 if ($ekR) { $complete = $ekR.GetValue('InstanceId') -eq $inst; $ekR.Dispose(); if (!$complete) { $ko++ }; continue } else {
 ::PSHOST                     $ekW = $lm.CreateSubKey($bRoot + '\' + $sn)
 ::PSHOST                     if (!$ekW) { throw 'Capture HID impossible' } else {
@@ -9271,7 +9308,7 @@ exit /b 0
 ::PSHOST                             $saved[$vn] = @{ Present = [int]$ek.GetValue($vn + '_Present', -1); Kind = [string]$ek.GetValue($vn + '_Kind', ''); Value = $ek.GetValue($vn + '_Value', $null) }
 ::PSHOST                         }
 ::PSHOST                     } finally { $ek.Dispose() }
-::PSHOST                     if (-not $inst) { $ko++; continue }
+::PSHOST                     if (-not $inst) { $lm.DeleteSubKeyTree($bRoot + '\' + $sn, $false); continue }
 ::PSHOST                     $dp = $lm.OpenSubKey('SYSTEM\CurrentControlSet\Enum\' + $inst + '\Device Parameters', $true)
 ::PSHOST                     if (!$dp) { throw 'Peripherique absent' }
 ::PSHOST                     try {
