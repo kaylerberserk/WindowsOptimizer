@@ -6568,6 +6568,9 @@ exit /b 0
 ::HISTPS     if($okIrq){try{if($okIrq.SubKeyCount -gt 0){$notes+=('Affinit{ea} IRQ d''origine de '+$okIrq.SubKeyCount+' p{ea}riph{ea}rique(s) sauvegard{ea}e. [V], [D], [A] la remet.')}}finally{$okIrq.Dispose()}}
 ::HISTPS     $okHid=$lm.OpenSubKey('SOFTWARE\WindowsOptimizer\HidUsbPower',$false)
 ::HISTPS     if($okHid){try{if($okHid.SubKeyCount -gt 0){$notes+=('Veille USB/HID d''origine de '+$okHid.SubKeyCount+' p{ea}riph{ea}rique(s) sauvegard{ea}e. [V], [D], [A] la remet.')}}finally{$okHid.Dispose()}}
+::HISTPS     $avant=Get-State 'HKLM\SOFTWARE\WindowsOptimizer\NvidiaBase' 'Pilote'
+::HISTPS     $pilote=@(Get-Paths 'HKLM\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\*' | Where-Object {(Get-State $_ 'MatchingDeviceId') -match 'ven_10de'} | ForEach-Object {Get-State $_ 'DriverVersion'})
+::HISTPS     if($avant -ne 'absent' -and $pilote.Count -and $pilote -notcontains $avant){$notes+=('Pilote NVIDIA chang{ea} depuis le profil ('+$avant+' -> '+$pilote[0]+') : relancez Tout optimiser pour contr{ox}ler ses r{ea}glages.')}
 ::HISTPS     $prefs=@(Get-GamePrefs).Count
 ::HISTPS     if($prefs){$notes+=('L''{ea}tat d''origine de '+$prefs+' r{ea}glages de jeu est sauvegard{ea}. [V], [D], [A] le remet.')}
 ::HISTPS     foreach($v in 'useplatformclock','useplatformtick','tscsyncpolicy'){if($bcd -match ('(?im)^'+$v+'\s')){$legacy+=('BCD '+$v)}}
@@ -7299,6 +7302,7 @@ exit /b 0
 ::NPIPS $store=$base.GetMethod('StoreDwordValue',$flags)
 ::NPIPS $save=$base.GetMethod('SaveSettings',$flags)
 ::NPIPS $receipt=[Microsoft.Win32.Registry]::LocalMachine.CreateSubKey('SOFTWARE\WindowsOptimizer\NvidiaBase')
+::NPIPS $driver=[string](Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\0*' -ErrorAction SilentlyContinue | Where-Object {$_.MatchingDeviceId -match 'ven_10de'} | Select-Object -First 1).DriverVersion
 ::NPIPS $pending=@{}
 ::NPIPS $apply=[Action[IntPtr]]{
 ::NPIPS     param([IntPtr]$h)
@@ -7362,7 +7366,9 @@ exit /b 0
 ::NPIPS         }
 ::NPIPS     }
 ::NPIPS     if($failed){throw "Relecture NVIDIA non conforme pour $failed reglage(s)."}
+::NPIPS     if($env:NPI_MODE-eq'restore'){$receipt.DeleteValue('Pilote',$false)}
 ::NPIPS     if($env:NPI_MODE-eq'apply'){
+::NPIPS         if($driver){$receipt.SetValue('Pilote',$driver,'String')}
 ::NPIPS         if($actual.ContainsKey($powerId) -and $actual[$powerId] -eq $targets[$powerId]){Write-Host '[OK] Gestion alimentation NVIDIA (Performances maximales) verifiee dans le profil global.'}
 ::NPIPS     }
 ::NPIPS }finally{$receipt.Dispose()}
@@ -9017,7 +9023,7 @@ exit /b 0
 ::PSHOST             $seenLp[$lp] = $true
 ::PSHOST             if ($eff -gt $maxEff) { $maxEff = $eff }
 ::PSHOST             if (-not $byCore.ContainsKey($core)) { $byCore[$core] = @() }
-::PSHOST             $byCore[$core] += [pscustomobject]@{ Lp=$lp; Eff=$eff; Busy=($buf[$offset+19] -band 11); Rank=[int]$buf[$offset+20] }
+::PSHOST             $byCore[$core] += [pscustomobject]@{ Lp=$lp; Eff=$eff; Llc=[int]$buf[$offset+16]; Busy=($buf[$offset+19] -band 11); Rank=[int]$buf[$offset+20] }
 ::PSHOST         }
 ::PSHOST         if ($seenLp.Count -ne $cap -or $byCore.Count -ne $cores) { return }
 ::PSHOST         $pinned = @()
@@ -9040,10 +9046,16 @@ exit /b 0
 ::PSHOST             if ($siblings.Count -notin 1,2 -or @($siblings | Select-Object -ExpandProperty Rank | Sort-Object -Unique).Count -ne 1 -or @($siblings | Select-Object -ExpandProperty Eff | Sort-Object -Unique).Count -ne 1) { return }
 ::PSHOST             if ($siblings[0].Eff -eq $maxEff) { ,$siblings }
 ::PSHOST         })
+::PSHOST         $llc0 = ($byCore.Values | ForEach-Object { $_ } | Where-Object { $_.Lp -eq 0 }).Llc
 ::PSHOST         $free = @(foreach ($siblings in $pCores) {
 ::PSHOST             if (@($siblings | Where-Object { $_.Busy -or $_.Lp -eq 0 -or $pinned -contains $_.Lp }).Count) { continue }
 ::PSHOST             $siblings | Sort-Object Lp | Select-Object -First 1
 ::PSHOST         })
+::PSHOST         $near = @($free | Where-Object { $_.Llc -eq $llc0 })
+::PSHOST         if ($near.Count -ge 2) {
+::PSHOST             $free = $near
+::PSHOST             $pCores = @($pCores | Where-Object { $_[0].Llc -eq $llc0 } | ForEach-Object { ,$_ })
+::PSHOST         }
 ::PSHOST         $peak = ($pCores | ForEach-Object { $_ } | Measure-Object Rank -Maximum).Maximum
 ::PSHOST         $other = @($free | Where-Object { $_.Rank -lt $peak })
 ::PSHOST         if ($other.Count -ge 2) {
