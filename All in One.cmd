@@ -628,6 +628,7 @@ tasklist /fi "imagename eq explorer.exe" 2>nul | find /i "explorer.exe" >nul || 
 exit /b 0
 
 :OUTIL_DEBUT
+set "ETAPE_REFUSEE="
 set "OUTIL_NOM=%~2"
 set "AIO_DIR=!WINOPT_PS_DIR!"
 if not defined AIO_DIR set "AIO_DIR=%TEMP%"
@@ -645,7 +646,7 @@ set "WINOPT_PS_ARG2=+!OUTIL_NOM!"
 call :PS_CALL JOURNAL
 set "WINOPT_PS_ARG1="
 set "WINOPT_PS_ARG2="
-if "%~1"=="0" (
+if "%~1!ETAPE_REFUSEE!"=="0" (
     echo   %COLOR_GREEN%[ OK ]%COLOR_RESET% %COLOR_WHITE%!OUTIL_NOM!%COLOR_RESET%
     echo.
     if not "%~2"=="" echo   %COLOR_WHITE%%~2%COLOR_RESET%
@@ -1588,6 +1589,7 @@ if "!PROFIL_USAGE!!HW_VALORANT!!AIO_VALORANT!"=="01B" (
 exit /b !AIO_PREF_ERREURS!
 
 :AIO_DEBUT
+set "ETAPE_REFUSEE="
 set /a "AIO_ETAPE+=1"
 set "AIO_TITRE=%~1"
 set "AIO_LOG=!AIO_DIR!\!AIO_ETAPE!.txt"
@@ -1596,7 +1598,7 @@ exit /b 0
 
 :AIO_FIN
 if defined ESC <nul set /p "=!ESC![2K!ESC![1G"
-if "%~1"=="0" (
+if "%~1!ETAPE_REFUSEE!"=="0" (
     echo   !COLOR_GREEN![ OK ]!COLOR_RESET! !COLOR_WHITE!!AIO_TITRE!!COLOR_RESET!
     exit /b 0
 )
@@ -1714,9 +1716,9 @@ echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%R%EA%glage de la r%EA%ac
 call :REG_BLOCK RBLK_19 && goto :REG_DONE_RBLK_19
 REM WINOPT_REG_START RBLK_19
 if "!PROFIL_USAGE!"=="0" (
-    reg add "HKLM\SYSTEM\CurrentControlSet\Control\PriorityControl" /v "Win32PrioritySeparation" /t REG_DWORD /d 38 /f >nul 2>&1
+    reg add "HKLM\SYSTEM\CurrentControlSet\Control\PriorityControl" /v "Win32PrioritySeparation" /t REG_DWORD /d 38 /f >nul 2>&1 || set "STEP_ERRORS=1"
 ) else (
-    reg add "HKLM\SYSTEM\CurrentControlSet\Control\PriorityControl" /v "Win32PrioritySeparation" /t REG_DWORD /d 2 /f >nul 2>&1
+    reg add "HKLM\SYSTEM\CurrentControlSet\Control\PriorityControl" /v "Win32PrioritySeparation" /t REG_DWORD /d 2 /f >nul 2>&1 || set "STEP_ERRORS=1"
 )
 REM WINOPT_REG_END RBLK_19
 :REG_DONE_RBLK_19
@@ -1728,40 +1730,40 @@ echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Configuration du profil 
 call :REG_BLOCK RBLK_20 && goto :REG_DONE_RBLK_20
 REM WINOPT_REG_START RBLK_20
 if "!PROFIL_USAGE!"=="0" (
-    reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games" /v "Scheduling Category" /t REG_SZ /d "High" /f >nul 2>&1
+    reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games" /v "Scheduling Category" /t REG_SZ /d "High" /f >nul 2>&1 || set "STEP_ERRORS=1"
 ) else (
-    reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games" /v "Scheduling Category" /t REG_SZ /d "Medium" /f >nul 2>&1
+    reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games" /v "Scheduling Category" /t REG_SZ /d "Medium" /f >nul 2>&1 || set "STEP_ERRORS=1"
 )
-reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games" /v "Priority" /t REG_DWORD /d 2 /f >nul 2>&1
+reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games" /v "Priority" /t REG_DWORD /d 2 /f >nul 2>&1 || set "STEP_ERRORS=1"
 REM WINOPT_REG_END RBLK_20
 :REG_DONE_RBLK_20
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Profil de jeu et r%EA%activit%EA% multim%EA%dia configur%EA%s%COLOR_RESET%
+call :STEP_RESULT "Profil de jeu et r%EA%activit%EA% multim%EA%dia configur%EA%s"
 
 REM  1.3 - Interface Windows
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Optimisation de l'interface Windows...%COLOR_RESET%
 call :REG_BLOCK RBLK_21 && goto :REG_DONE_RBLK_21
 REM WINOPT_REG_START RBLK_21
-reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v "ShowTaskViewButton" /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v "TaskbarMn" /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v "HideFileExt" /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v "DontPrettyPath" /t REG_DWORD /d 1 /f >nul 2>&1
-reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v "IconsOnly" /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v "SeparateProcess" /t REG_DWORD /d 1 /f >nul 2>&1
-reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\Windows Chat" /v ChatIcon /t REG_DWORD /d 3 /f >nul 2>&1
-reg add "HKCU\SOFTWARE\Policies\Microsoft\Windows\Explorer" /v DisableSearchBoxSuggestions /t REG_DWORD /d 1 /f >nul 2>&1
-reg add "HKCU\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32" /ve /t REG_SZ /d "" /f >nul 2>&1
-reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v Start_IrisRecommendations /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Start" /v ShowRecentList /t REG_DWORD /d 0 /f >nul 2>&1
+reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v "ShowTaskViewButton" /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v "TaskbarMn" /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v "HideFileExt" /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v "DontPrettyPath" /t REG_DWORD /d 1 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v "IconsOnly" /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v "SeparateProcess" /t REG_DWORD /d 1 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\Windows Chat" /v ChatIcon /t REG_DWORD /d 3 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKCU\SOFTWARE\Policies\Microsoft\Windows\Explorer" /v DisableSearchBoxSuggestions /t REG_DWORD /d 1 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKCU\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32" /ve /t REG_SZ /d "" /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v Start_IrisRecommendations /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Start" /v ShowRecentList /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
 if "!PROFIL_USAGE!"=="0" (
-    reg add "HKCU\SOFTWARE\Policies\Microsoft\Windows\Explorer" /v HideRecommendedSection /t REG_DWORD /d 1 /f >nul 2>&1
-    reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Explorer" /v NoStartMenuMorePrograms /t REG_DWORD /d 1 /f >nul 2>&1
+    reg add "HKCU\SOFTWARE\Policies\Microsoft\Windows\Explorer" /v HideRecommendedSection /t REG_DWORD /d 1 /f >nul 2>&1 || set "STEP_ERRORS=1"
+    reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Explorer" /v NoStartMenuMorePrograms /t REG_DWORD /d 1 /f >nul 2>&1 || set "STEP_ERRORS=1"
 ) else (
     reg delete "HKCU\SOFTWARE\Policies\Microsoft\Windows\Explorer" /v HideRecommendedSection /f >nul 2>&1
     reg delete "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Explorer" /v NoStartMenuMorePrograms /f >nul 2>&1
 )
-reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer" /v ShowFrequent /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer" /v DesktopProcess /t REG_DWORD /d 1 /f >nul 2>&1
-reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced\TaskbarDeveloperSettings" /v TaskbarEndTask /t REG_DWORD /d 1 /f >nul 2>&1
+reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer" /v ShowFrequent /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer" /v DesktopProcess /t REG_DWORD /d 1 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced\TaskbarDeveloperSettings" /v TaskbarEndTask /t REG_DWORD /d 1 /f >nul 2>&1 || set "STEP_ERRORS=1"
 REM WINOPT_REG_END RBLK_21
 :REG_DONE_RBLK_21
 
@@ -1769,70 +1771,70 @@ REM  1.4 - Telemetrie et vie privee
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%D%EA%sactivation de la t%EA%l%EA%m%EA%trie et des publicit%EA%s...%COLOR_RESET%
 call :REG_BLOCK RBLK_4 && goto :REG_DONE_RBLK_4
 REM WINOPT_REG_START RBLK_4
-reg add "HKCU\Software\Microsoft\InputPersonalization" /v "RestrictImplicitInkCollection" /t REG_DWORD /d 1 /f >nul 2>&1
-reg add "HKCU\Software\Microsoft\InputPersonalization" /v "RestrictImplicitTextCollection" /t REG_DWORD /d 1 /f >nul 2>&1
-reg add "HKCU\Software\Microsoft\InputPersonalization\TrainedDataStore" /v HarvestContacts /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKCU\Software\Microsoft\Personalization\Settings" /v AcceptedPrivacyPolicy /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKCU\Control Panel\International\User Profile" /v HttpAcceptLanguageOptOut /t REG_DWORD /d 1 /f >nul 2>&1
-reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\SearchSettings" /v IsDeviceSearchHistoryEnabled /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\AutoplayHandlers" /v DisableAutoplay /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\Windows.SystemToast.Suggested" /v Enabled /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\SystemSettings\AccountNotifications" /v EnableAccountNotifications /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v Start_AccountNotifications /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v Start_RecoPersonalizedSites /t REG_DWORD /d 0 /f >nul 2>&1
+reg add "HKCU\Software\Microsoft\InputPersonalization" /v "RestrictImplicitInkCollection" /t REG_DWORD /d 1 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKCU\Software\Microsoft\InputPersonalization" /v "RestrictImplicitTextCollection" /t REG_DWORD /d 1 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKCU\Software\Microsoft\InputPersonalization\TrainedDataStore" /v HarvestContacts /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKCU\Software\Microsoft\Personalization\Settings" /v AcceptedPrivacyPolicy /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKCU\Control Panel\International\User Profile" /v HttpAcceptLanguageOptOut /t REG_DWORD /d 1 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\SearchSettings" /v IsDeviceSearchHistoryEnabled /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\AutoplayHandlers" /v DisableAutoplay /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\Windows.SystemToast.Suggested" /v Enabled /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\SystemSettings\AccountNotifications" /v EnableAccountNotifications /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v Start_AccountNotifications /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v Start_RecoPersonalizedSites /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
 
-reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer" /v "Max Cached Icons" /t REG_DWORD /d 8192 /f >nul 2>&1
-reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer" /v DisableThumbsDBOnNetworkFolders /t REG_DWORD /d 1 /f >nul 2>&1
+reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer" /v "Max Cached Icons" /t REG_DWORD /d 8192 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer" /v DisableThumbsDBOnNetworkFolders /t REG_DWORD /d 1 /f >nul 2>&1 || set "STEP_ERRORS=1"
 
-reg add "HKCU\Control Panel\Desktop" /v JPEGImportQuality /t REG_DWORD /d 100 /f >nul 2>&1
+reg add "HKCU\Control Panel\Desktop" /v JPEGImportQuality /t REG_DWORD /d 100 /f >nul 2>&1 || set "STEP_ERRORS=1"
 REM WINOPT_REG_END RBLK_4
 :REG_DONE_RBLK_4
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Interface et confidentialit%EA% de base optimis%EA%es%COLOR_RESET%
+call :STEP_RESULT "Interface et confidentialit%EA% de base optimis%EA%es"
 
 REM  1.5 - Telemetrie systeme et vie privee approfondie
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%D%EA%sactivation de la t%EA%l%EA%m%EA%trie et des traceurs...%COLOR_RESET%
 call :REG_BLOCK RBLK_5 && goto :REG_DONE_RBLK_5
 REM WINOPT_REG_START RBLK_5
-reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\DataCollection" /v "MaxTelemetryAllowed" /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\DataCollection" /v "AllowTelemetry" /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\AdvertisingInfo" /v "Enabled" /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\CloudContent" /v "DisableWindowsConsumerFeatures" /t REG_DWORD /d 1 /f >nul 2>&1
-reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\CloudContent" /v "DisableConsumerAccountStateContent" /t REG_DWORD /d 1 /f >nul 2>&1
-reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\CloudContent" /v "DisableSoftLanding" /t REG_DWORD /d 1 /f >nul 2>&1
-reg add "HKCU\SOFTWARE\Microsoft\Siuf\Rules" /v "NumberOfSIUFInPeriod" /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\Windows Error Reporting" /v "Disabled" /t REG_DWORD /d 1 /f >nul 2>&1
-reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\Feedback" /v "AllowTelemetry" /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKCU\Software\Microsoft\Input\TIPC" /v "Enabled" /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\Device Metadata" /v "PreventDeviceMetadataFromNetwork" /t REG_DWORD /d 1 /f >nul 2>&1
-reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer" /v "ShowSyncProviderNotifications" /t REG_DWORD /d 0 /f >nul 2>&1
+reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\DataCollection" /v "MaxTelemetryAllowed" /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\DataCollection" /v "AllowTelemetry" /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\AdvertisingInfo" /v "Enabled" /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\CloudContent" /v "DisableWindowsConsumerFeatures" /t REG_DWORD /d 1 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\CloudContent" /v "DisableConsumerAccountStateContent" /t REG_DWORD /d 1 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\CloudContent" /v "DisableSoftLanding" /t REG_DWORD /d 1 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKCU\SOFTWARE\Microsoft\Siuf\Rules" /v "NumberOfSIUFInPeriod" /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\Windows Error Reporting" /v "Disabled" /t REG_DWORD /d 1 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\Feedback" /v "AllowTelemetry" /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKCU\Software\Microsoft\Input\TIPC" /v "Enabled" /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\Device Metadata" /v "PreventDeviceMetadataFromNetwork" /t REG_DWORD /d 1 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer" /v "ShowSyncProviderNotifications" /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
 
 for %%V in (ContentDeliveryAllowed FeatureManagementEnabled OemPreInstalledAppsEnabled PreInstalledAppsEnabled PreInstalledAppsEverEnabled RemediationRequired RotatingLockScreenEnabled RotatingLockScreenOverlayEnabled SoftLandingEnabled SubscribedContentEnabled SubscribedContent-310093Enabled SubscribedContent-314563Enabled SubscribedContent-338380Enabled SubscribedContent-338381Enabled SubscribedContent-338387Enabled SubscribedContent-338393Enabled SubscribedContent-353694Enabled SubscribedContent-353696Enabled SubscribedContent-353698Enabled) do (
-  reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager" /v %%V /t REG_DWORD /d 0 /f >nul 2>&1
+  reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager" /v %%V /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
 )
 
-reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\Windows Search" /v "AllowCortana" /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v "ShowCortanaButton" /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\Search" /v "BingSearchEnabled" /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\Search" /v "CortanaConsent" /t REG_DWORD /d 0 /f >nul 2>&1
+reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\Windows Search" /v "AllowCortana" /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v "ShowCortanaButton" /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\Search" /v "BingSearchEnabled" /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\Search" /v "CortanaConsent" /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
 REM WINOPT_REG_END RBLK_5
 :REG_DONE_RBLK_5
 reg query "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Appx\AppxAllUserStore" /s /k /f "Microsoft.549981C3F5F10" 2>nul | findstr /l /i "549981C3F5F10" | findstr /v /l /i "\\Config\\ \\Deprovisioned\\ \\Deleted\\ \\EndOfLife\\" >nul
 if !errorlevel! EQU 0 powershell -NoProfile -Command "$ErrorActionPreference='SilentlyContinue'; Get-AppxPackage -AllUsers Microsoft.549981C3F5F10 -ErrorAction SilentlyContinue | Remove-AppxPackage -AllUsers -ErrorAction SilentlyContinue; Get-AppxProvisionedPackage -Online -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -eq 'Microsoft.549981C3F5F10' } | Remove-AppxProvisionedPackage -Online -ErrorAction SilentlyContinue" >nul 2>&1
 call :REG_BLOCK RBLK_6 && goto :REG_DONE_RBLK_6
 REM WINOPT_REG_START RBLK_6
-reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\Windows Search" /v "ConnectedSearchUseWeb" /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\Windows Search" /v "AllowCloudSearch" /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\Windows Search" /v "AllowSearchToUseLocation" /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\SearchSettings" /v "SafeSearchMode" /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\SearchSettings" /v "IsAADCloudSearchEnabled" /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\SearchSettings" /v "IsMSACloudSearchEnabled" /t REG_DWORD /d 0 /f >nul 2>&1
+reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\Windows Search" /v "ConnectedSearchUseWeb" /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\Windows Search" /v "AllowCloudSearch" /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\Windows Search" /v "AllowSearchToUseLocation" /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\SearchSettings" /v "SafeSearchMode" /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\SearchSettings" /v "IsAADCloudSearchEnabled" /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\SearchSettings" /v "IsMSACloudSearchEnabled" /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
 
-reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\System" /v "EnableActivityFeed" /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\System" /v "PublishUserActivities" /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\System" /v "UploadUserActivities" /t REG_DWORD /d 0 /f >nul 2>&1
+reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\System" /v "EnableActivityFeed" /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\System" /v "PublishUserActivities" /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\System" /v "UploadUserActivities" /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
 REM WINOPT_REG_END RBLK_6
 :REG_DONE_RBLK_6
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%R%EA%duction des diagnostics et suggestions demand%EA%e - selon l'%EA%dition%COLOR_RESET%
+call :STEP_RESULT "R%EA%duction des diagnostics et suggestions demand%EA%e - selon l'%EA%dition"
 
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%D%EA%sactivation des t%AX%ches planifi%EA%es de t%EA%l%EA%m%EA%trie...%COLOR_RESET%
 set "WINOPT_TELEMETRY_TASKS="
@@ -1861,14 +1863,15 @@ if !errorlevel! NEQ 0 (
 set "WINOPT_TELEMETRY_TASKS="
 
 for %%L in (AppModel Cellcore SQMLogger Diagtrack-Listener) do (
-  reg add "HKLM\SYSTEM\CurrentControlSet\Control\WMI\Autologger\%%~L" /v Start /t REG_DWORD /d 0 /f >nul 2>&1
+  reg add "HKLM\SYSTEM\CurrentControlSet\Control\WMI\Autologger\%%~L" /v Start /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
 )
 if "!IS_NORMAL_ECO_LAPTOP!"=="1" (
-  reg add "HKLM\SYSTEM\CurrentControlSet\Control\WMI\Autologger\DiagLog" /v Start /t REG_DWORD /d 1 /f >nul 2>&1
+  reg add "HKLM\SYSTEM\CurrentControlSet\Control\WMI\Autologger\DiagLog" /v Start /t REG_DWORD /d 1 /f >nul 2>&1 || set "STEP_ERRORS=1"
 ) else (
-  reg add "HKLM\SYSTEM\CurrentControlSet\Control\WMI\Autologger\DiagLog" /v Start /t REG_DWORD /d 0 /f >nul 2>&1
+  reg add "HKLM\SYSTEM\CurrentControlSet\Control\WMI\Autologger\DiagLog" /v Start /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
 )
-reg add "HKLM\SYSTEM\CurrentControlSet\Control\WMI\Autologger\ReadyBoot" /v Start /t REG_DWORD /d 1 /f >nul 2>&1
+reg add "HKLM\SYSTEM\CurrentControlSet\Control\WMI\Autologger\ReadyBoot" /v Start /t REG_DWORD /d 1 /f >nul 2>&1 || set "STEP_ERRORS=1"
+call :STEP_RESULT "Journaux de diagnostic r%EA%duits"
 
 
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Pr%EA%paration du blocage de la t%EA%l%EA%m%EA%trie...%COLOR_RESET%
@@ -1938,15 +1941,15 @@ REM  1.7 - Optimisations demarrage et systeme
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Optimisations syst%EG%me diverses...%COLOR_RESET%
 call :REG_BLOCK RBLK_7 && goto :REG_DONE_RBLK_7
 REM WINOPT_REG_START RBLK_7
-reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Serialize" /v "StartupDelayInMSec" /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Serialize" /v "WaitForIdleState" /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\AppCompat" /v "DisableInventory" /t REG_DWORD /d 1 /f >nul 2>&1
-reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\AppCompat" /v "DisableUAR" /t REG_DWORD /d 1 /f >nul 2>&1
-reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\AppCompat" /v "AITEnable" /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Configuration Manager" /v EnablePeriodicBackup /t REG_DWORD /d 1 /f >nul 2>&1
+reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Serialize" /v "StartupDelayInMSec" /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Serialize" /v "WaitForIdleState" /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\AppCompat" /v "DisableInventory" /t REG_DWORD /d 1 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\AppCompat" /v "DisableUAR" /t REG_DWORD /d 1 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\AppCompat" /v "AITEnable" /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Configuration Manager" /v EnablePeriodicBackup /t REG_DWORD /d 1 /f >nul 2>&1 || set "STEP_ERRORS=1"
 REM WINOPT_REG_END RBLK_7
 :REG_DONE_RBLK_7
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Optimisations d%EA%marrage et stockage termin%EA%es%COLOR_RESET%
+call :STEP_RESULT "Optimisations d%EA%marrage et stockage termin%EA%es"
 
 REM  1.8 - Utilitaires et Bloatwares (Automatique)
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Ajout de l'option Devenir Proprietaire au menu contextuel...%COLOR_RESET%
@@ -1976,20 +1979,20 @@ set "RUNAS_APPLY_RC="
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Application des r%EA%glages de confidentialit%EA% avances...%COLOR_RESET%
 call :REG_BLOCK RBLK_8 && goto :REG_DONE_RBLK_8
 REM WINOPT_REG_START RBLK_8
-reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\Handwriting" /v Enabled /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\TabletPC" /v PreventHandwritingDataSharing /t REG_DWORD /d 1 /f >nul 2>&1
-reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\PerfTrack" /v Disabled /t REG_DWORD /d 1 /f >nul 2>&1
-reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Diagnostics\PerfTrack" /v Enabled /t REG_DWORD /d 0 /f >nul 2>&1
+reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\Handwriting" /v Enabled /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\TabletPC" /v PreventHandwritingDataSharing /t REG_DWORD /d 1 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\PerfTrack" /v Disabled /t REG_DWORD /d 1 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Diagnostics\PerfTrack" /v Enabled /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
 REM WINOPT_REG_END RBLK_8
 :REG_DONE_RBLK_8
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%R%EA%glages de confidentialit%EA% avanc%EA%s appliqu%EA%s%COLOR_RESET%
+call :STEP_RESULT "R%EA%glages de confidentialit%EA% avanc%EA%s appliqu%EA%s"
 
 REM  1.9 - Navigateurs
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Optimisation navigateurs...%COLOR_RESET%
 call :REG_BLOCK RBLK_9 && goto :REG_DONE_RBLK_9
 REM WINOPT_REG_START RBLK_9
-reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v HideFirstRunExperience /t REG_DWORD /d 1 /f >nul 2>&1
-reg add "HKCU\Software\Policies\Microsoft\Edge" /v UserFeedbackAllowed /t REG_DWORD /d 0 /f >nul 2>&1
+reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v HideFirstRunExperience /t REG_DWORD /d 1 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKCU\Software\Policies\Microsoft\Edge" /v UserFeedbackAllowed /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
 REM WINOPT_REG_END RBLK_9
 :REG_DONE_RBLK_9
 for %%B in ("Microsoft\Edge" "Google\Chrome") do (
@@ -2003,55 +2006,55 @@ if not "!AIO_MODE!"=="1" (
     set "WINOPT_SAFE_GROUPS="
     call :SET_BROWSER_POLICIES setup
     if !errorlevel! EQU 0 (
-        echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Optimisation des navigateurs demand%EA%e.%COLOR_RESET%
+        call :STEP_RESULT "Optimisation des navigateurs demand%EA%e"
     ) else (
         echo %COLOR_YELLOW%[ATTENTION]%COLOR_RESET% %COLOR_WHITE%Strat%EA%gies des navigateurs appliqu%EA%es partiellement.%COLOR_RESET%
     )
 ) else (
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Optimisation des navigateurs demand%EA%e.%COLOR_RESET%
+    call :STEP_RESULT "Optimisation des navigateurs demand%EA%e"
 )
 
 REM  1.10 - Desactivation du stockage reserve
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%D%EA%sactivation du stockage r%EA%serv%EA% Windows...%COLOR_RESET%
-reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\ReserveManager" /v PassedPolicy /t REG_DWORD /d 0 /f >nul 2>&1
+reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\ReserveManager" /v PassedPolicy /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
 if "!AIO_BG_JOBS!"=="1" if defined WINOPT_PS_PIPE (
     rem RESV runs in parallel and is awaited before AIO summary
 ) else (
     call :PS_CALL RESV_STORAGE
 )
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%D%EA%sactivation du stockage r%EA%serv%EA% demand%EA%e.%COLOR_RESET%
+call :STEP_RESULT "D%EA%sactivation du stockage r%EA%serv%EA% demand%EA%e"
 echo %COLOR_WHITE%Windows appliquera ce r%EA%glage selon son %EA%tat.%COLOR_RESET%
 
 REM  1.11 - Desactivation P2P Windows Update (Delivery Optimization)
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%D%EA%sactivation du P2P Windows Update...%COLOR_RESET%
-reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization" /v DODownloadMode /t REG_DWORD /d 0 /f >nul 2>&1
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Mises a jour Windows t%EA%l%EA%charg%EA%es depuis Microsoft uniquement%COLOR_RESET%
+reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization" /v DODownloadMode /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
+call :STEP_RESULT "Mises a jour Windows t%EA%l%EA%charg%EA%es depuis Microsoft uniquement"
 
 REM  1.12 - Le Store reste accessible. Ancien refus NTFS retire du profil.
 
 REM  1.13 - Affichage du code erreur BSoD
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Activation de l'affichage des cod%EA%s erreur BSoD...%COLOR_RESET%
-reg add "HKLM\SYSTEM\CurrentControlSet\Control\CrashControl" /v DisplayParameters /t REG_DWORD /d 1 /f >nul 2>&1
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Cod%EA%s d'erreur BSoD visibles pour faciliter le diagnostic%COLOR_RESET%
+reg add "HKLM\SYSTEM\CurrentControlSet\Control\CrashControl" /v DisplayParameters /t REG_DWORD /d 1 /f >nul 2>&1 || set "STEP_ERRORS=1"
+call :STEP_RESULT "Cod%EA%s d'erreur BSoD visibles pour faciliter le diagnostic"
 
 REM  1.14 - F1 et les inscriptions COM restent intacts.
 
 REM  1.15 - Optimisations audio (latence)
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%D%EA%sactivation de l'att%EA%nuation audio Windows...%COLOR_RESET%
-reg add "HKCU\Software\Microsoft\Multimedia\Audio" /v UserDuckingPreference /t REG_DWORD /d 3 /f >nul 2>&1
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Att%EA%nuation audio d%EA%sactiv%EA%e, y compris pendant les appels%COLOR_RESET%
+reg add "HKCU\Software\Microsoft\Multimedia\Audio" /v UserDuckingPreference /t REG_DWORD /d 3 /f >nul 2>&1 || set "STEP_ERRORS=1"
+call :STEP_RESULT "Att%EA%nuation audio d%EA%sactiv%EA%e, y compris pendant les appels"
 
 REM  1.16 - Desactivation Windows Platform Binary Table (WPBT)
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%D%EA%sactivation de WPBT pour limiter les logiciels pr%EA%install%EA%s...%COLOR_RESET%
-reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager" /v DisableWpbtExecution /t REG_DWORD /d 1 /f >nul 2>&1
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%WPBT d%EA%sactive%COLOR_RESET%
+reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager" /v DisableWpbtExecution /t REG_DWORD /d 1 /f >nul 2>&1 || set "STEP_ERRORS=1"
+call :STEP_RESULT "WPBT d%EA%sactive"
 
 REM  1.17 - Intel Thread Director / Core Parking
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Configuration de la planification des coeurs du processeur...%COLOR_RESET%
-reg add "HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerSettings\54533251-82be-4824-96c1-47b60b740d00\93b8b6dc-0698-4d1c-9ee4-0644e900c85d" /v Attributes /t REG_DWORD /d 2 /f >nul 2>&1
-reg add "HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerSettings\54533251-82be-4824-96c1-47b60b740d00\0cc5b647-c1df-4637-891a-dec35c318584" /v Attributes /t REG_DWORD /d 2 /f >nul 2>&1
-reg add "HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerSettings\54533251-82be-4824-96c1-47b60b740d00\0cc5b647-c1df-4637-891a-dec35c318583" /v Attributes /t REG_DWORD /d 2 /f >nul 2>&1
 set "STEP_ERRORS=0"
+reg add "HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerSettings\54533251-82be-4824-96c1-47b60b740d00\93b8b6dc-0698-4d1c-9ee4-0644e900c85d" /v Attributes /t REG_DWORD /d 2 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerSettings\54533251-82be-4824-96c1-47b60b740d00\0cc5b647-c1df-4637-891a-dec35c318584" /v Attributes /t REG_DWORD /d 2 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerSettings\54533251-82be-4824-96c1-47b60b740d00\0cc5b647-c1df-4637-891a-dec35c318583" /v Attributes /t REG_DWORD /d 2 /f >nul 2>&1 || set "STEP_ERRORS=1"
 if "!PROFIL_USAGE!"=="0" (
     powercfg /setacvalueindex SCHEME_CURRENT 54533251-82be-4824-96c1-47b60b740d00 93b8b6dc-0698-4d1c-9ee4-0644e900c85d 2 >nul 2>&1
     if !errorlevel! NEQ 0 set /a "STEP_ERRORS+=1"
@@ -2088,14 +2091,14 @@ echo.
 
 REM  2.1 - Memory Management
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Optimisation de la gestion m%EA%moire...%COLOR_RESET%
-reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management" /v "ClearPageFileAtShutdown" /t REG_DWORD /d 0 /f >nul 2>&1
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Gestion m%EA%moire optimis%EA%e%COLOR_RESET%
+reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management" /v "ClearPageFileAtShutdown" /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
+call :STEP_RESULT "Gestion m%EA%moire optimis%EA%e"
 
 REM  2.2 - Prefetch/SysMain
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Configuration de Prefetch et SuperFetch...%COLOR_RESET%
-reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\PrefetchParameters" /v EnableSuperfetch /t REG_DWORD /d 3 /f >nul 2>&1
-reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\PrefetchParameters" /v EnablePrefetcher /t REG_DWORD /d 3 /f >nul 2>&1
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Prefetch et SuperFetch configur%EA%s pour acc%EA%l%EA%rer le chargement%COLOR_RESET%
+reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\PrefetchParameters" /v EnableSuperfetch /t REG_DWORD /d 3 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\PrefetchParameters" /v EnablePrefetcher /t REG_DWORD /d 3 /f >nul 2>&1 || set "STEP_ERRORS=1"
+call :STEP_RESULT "Prefetch et SuperFetch configur%EA%s pour acc%EA%l%EA%rer le chargement"
 
 call :SET_MEMORY_POWER_PROFILE
 set "MEMORY_POWER_PROFILE_RC=!errorlevel!"
@@ -2147,13 +2150,9 @@ if "!PROFIL_USAGE!"=="0" (
 )
 
 REM  3.2 - Chemins longs NTFS
-echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Activation des chemins longs de plus de 260 caract%EG%res...%COLOR_RESET%
-if "!PROFIL_USAGE!"=="0" (
-    reg add "HKLM\SYSTEM\CurrentControlSet\Control\FileSystem" /v LongPathsEnabled /t REG_DWORD /d 1 /f >nul 2>&1
-) else (
-    reg add "HKLM\SYSTEM\CurrentControlSet\Control\FileSystem" /v LongPathsEnabled /t REG_DWORD /d 0 /f >nul 2>&1
-)
-if "!PROFIL_USAGE!"=="0" (echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Support des chemins longs activ%EA% pour Gaming.%COLOR_RESET%) else (echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Chemins longs rendus au stock Windows.%COLOR_RESET%)
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Chemins longs de plus de 260 caract%EG%res...%COLOR_RESET%
+call :GAME_PREFS CHEMINS !PROFIL_POWER!
+if "!PROFIL_USAGE!"=="0" (call :STEP_RESULT "Support des chemins longs activ%EA% pour Gaming") else (call :STEP_RESULT "Chemins longs rendus %AG% leur %EA%tat d'origine")
 
 REM  3.3 - TRIM sur volumes SSD
 if "!AIO_MODE!"=="1" if "!AIO_TRIM_IN_PSHOST!"=="1" (
@@ -2295,24 +2294,21 @@ REM  4.1 - GameDVR desactive - Game Mode ON
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%D%EA%sactivation de l'enregistrement automatique de gameplay...%COLOR_RESET%
 call :REG_BLOCK RBLK_13 && goto :REG_DONE_RBLK_13
 REM WINOPT_REG_START RBLK_13
-reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\GameDVR" /v "AppCaptureEnabled" /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\GameDVR" /v "AudioCaptureEnabled" /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\GameDVR" /v "CursorCaptureEnabled" /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\GameDVR" /v "HistoricalCaptureEnabled" /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKCU\Software\Microsoft\GameBar" /v AutoGameModeEnabled /t REG_DWORD /d 1 /f >nul 2>&1
-reg add "HKCU\Software\Microsoft\GameBar" /v UseNexusForGameBarEnabled /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKCU\Software\Microsoft\GameBar" /v "AllowAutoGameMode" /t REG_DWORD /d 1 /f >nul 2>&1
-reg add "HKCU\Software\Microsoft\GameBar" /v "ShowStartupPanel" /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKCU\System\GameConfigStore" /v GameDVR_Enabled /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\GameDVR" /v "AllowGameDVR" /t REG_DWORD /d 0 /f >nul 2>&1
+reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\GameDVR" /v "AppCaptureEnabled" /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\GameDVR" /v "AudioCaptureEnabled" /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\GameDVR" /v "CursorCaptureEnabled" /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\GameDVR" /v "HistoricalCaptureEnabled" /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKCU\Software\Microsoft\GameBar" /v AutoGameModeEnabled /t REG_DWORD /d 1 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKCU\Software\Microsoft\GameBar" /v UseNexusForGameBarEnabled /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKCU\Software\Microsoft\GameBar" /v "AllowAutoGameMode" /t REG_DWORD /d 1 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKCU\Software\Microsoft\GameBar" /v "ShowStartupPanel" /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKCU\System\GameConfigStore" /v GameDVR_Enabled /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\GameDVR" /v "AllowGameDVR" /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
 REM WINOPT_REG_END RBLK_13
 :REG_DONE_RBLK_13
 call :GAME_PREFS JEU !PROFIL_POWER!
-if not "!STEP_ERRORS!"=="0" (
-    set "GPU_SECTION_ERROR=1"
-    call :STEP_RESULT "" "" "Plein %EA%cran des jeux r%EA%gl%EA% en partie"
-)
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%GameDVR d%EA%sactiv%EA%. Le mode Jeu reste actif pour les performances%COLOR_RESET%
+if not "!STEP_ERRORS!"=="0" set "GPU_SECTION_ERROR=1"
+call :STEP_RESULT "GameDVR d%EA%sactiv%EA%. Le mode Jeu reste actif pour les performances"
 
 REM  4.2 - Preferences DirectX (profil-aware : Gaming=latence, Normal=confort visuel)
 call :PS_CALL DIRECTX
@@ -2331,9 +2327,9 @@ if !errorlevel! NEQ 0 set /a "STEP_ERRORS+=1"
 call :REG_BLOCK RBLK_23 && goto :REG_DONE_RBLK_23
 REM WINOPT_REG_START RBLK_23
 if "!PROFIL_USAGE!"=="0" (
-    reg add "HKLM\SOFTWARE\NVIDIA Corporation\NvControlPanel2\Client" /v "OptInOrOutPreference" /t REG_DWORD /d 0 /f >nul 2>&1
-    reg add "HKLM\SOFTWARE\NVIDIA Corporation\Global\NvSvc\Telemetry" /v "FeatureControl" /t REG_DWORD /d 0 /f >nul 2>&1
-    reg add "HKLM\SOFTWARE\NVIDIA Corporation\Global\NvSvc\Telemetry" /v "NvMessageBus" /t REG_DWORD /d 0 /f >nul 2>&1
+    reg add "HKLM\SOFTWARE\NVIDIA Corporation\NvControlPanel2\Client" /v "OptInOrOutPreference" /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
+    reg add "HKLM\SOFTWARE\NVIDIA Corporation\Global\NvSvc\Telemetry" /v "FeatureControl" /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
+    reg add "HKLM\SOFTWARE\NVIDIA Corporation\Global\NvSvc\Telemetry" /v "NvMessageBus" /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
 ) else (
     reg delete "HKLM\SOFTWARE\NVIDIA Corporation\NvControlPanel2\Client" /v "OptInOrOutPreference" /f >nul 2>&1
     for %%V in (FeatureControl NvMessageBus) do reg delete "HKLM\SOFTWARE\NVIDIA Corporation\Global\NvSvc\Telemetry" /v "%%V" /f >nul 2>&1
@@ -2346,13 +2342,13 @@ call :STEP_RESULT "Interruptions GPU reglees" "" "Reglage MSI GPU applique parti
 REM  4.4 - Desactivation AMD telemetry
 if "!PROFIL_USAGE!"=="0" (echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%D%EA%sactivation de la t%EA%l%EA%m%EA%trie AMD...%COLOR_RESET%) else (echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Restauration des overrides de t%EA%l%EA%m%EA%trie AMD...%COLOR_RESET%)
 if "!PROFIL_USAGE!"=="0" (
-    reg add "HKLM\SOFTWARE\AMD\CN" /v "CollectGIData" /t REG_DWORD /d 0 /f >nul 2>&1
-    reg add "HKLM\SOFTWARE\ATI ACE\AUEPLauncher" /v "ReportProcessedEvents" /t REG_DWORD /d 0 /f >nul 2>&1
+    reg add "HKLM\SOFTWARE\AMD\CN" /v "CollectGIData" /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
+    reg add "HKLM\SOFTWARE\ATI ACE\AUEPLauncher" /v "ReportProcessedEvents" /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
 ) else (
     reg delete "HKLM\SOFTWARE\AMD\CN" /v "CollectGIData" /f >nul 2>&1
     reg delete "HKLM\SOFTWARE\ATI ACE\AUEPLauncher" /v "ReportProcessedEvents" /f >nul 2>&1
 )
-if "!PROFIL_USAGE!"=="0" (echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%T%EA%l%EA%m%EA%trie AMD d%EA%sactiv%EA%e%COLOR_RESET%) else (echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Overrides AMD retir%EA%s.%COLOR_RESET%)
+if "!PROFIL_USAGE!"=="0" (call :STEP_RESULT "T%EA%l%EA%m%EA%trie AMD d%EA%sactiv%EA%e") else (call :STEP_RESULT "Overrides AMD retir%EA%s")
 
 REM  4.5 - NVIDIA Low Latency
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Nettoyage des anciens r%EA%glages de latence NVIDIA...%COLOR_RESET%
@@ -2367,22 +2363,22 @@ echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Latence NVIDIA rendue au pilo
 REM  4.6 - HAGS Enable
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Activation de la planification GPU acc%EA%l%EA%r%EA%e...%COLOR_RESET%
 if "!PROFIL_USAGE!"=="0" (
-    reg add "HKLM\SYSTEM\CurrentControlSet\Control\GraphicsDrivers" /v HwSchMode /t REG_DWORD /d 2 /f >nul 2>&1
+    reg add "HKLM\SYSTEM\CurrentControlSet\Control\GraphicsDrivers" /v HwSchMode /t REG_DWORD /d 2 /f >nul 2>&1 || set "STEP_ERRORS=1"
 ) else (
     reg delete "HKLM\SYSTEM\CurrentControlSet\Control\GraphicsDrivers" /v HwSchMode /f >nul 2>&1
 )
-if "!PROFIL_USAGE!"=="0" (echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Planification GPU acc%EA%l%EA%r%EA%e demand%EA%e.%COLOR_RESET%) else (echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Planification GPU rendue au comportement natif.%COLOR_RESET%)
+if "!PROFIL_USAGE!"=="0" (call :STEP_RESULT "Planification GPU acc%EA%l%EA%r%EA%e demand%EA%e") else (call :STEP_RESULT "Planification GPU rendue au comportement natif")
 echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Le gain d%EA%pend du GPU, du pilote et du jeu.%COLOR_RESET%
 echo %COLOR_WHITE%Des saccades sont possibles selon la configuration.%COLOR_RESET%
 
 REM  4.7 - Preemption GPU
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Activation de la gestion des priorit%EA%s GPU...%COLOR_RESET%
 if "!PROFIL_USAGE!"=="0" (
-    reg add "HKLM\SYSTEM\CurrentControlSet\Control\GraphicsDrivers\Scheduler" /v EnablePreemption /t REG_DWORD /d 1 /f >nul 2>&1
+    reg add "HKLM\SYSTEM\CurrentControlSet\Control\GraphicsDrivers\Scheduler" /v EnablePreemption /t REG_DWORD /d 1 /f >nul 2>&1 || set "STEP_ERRORS=1"
 ) else (
     reg delete "HKLM\SYSTEM\CurrentControlSet\Control\GraphicsDrivers\Scheduler" /v EnablePreemption /f >nul 2>&1
 )
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%R%EA%glage des priorit%EA%s demand%EA% au pilote GPU.%COLOR_RESET%
+call :STEP_RESULT "R%EA%glage des priorit%EA%s demand%EA% au pilote GPU"
 
 REM  4.8 - NVIDIA Profile Inspector
 if not "!HAS_NVIDIA!"=="1" (
@@ -2425,12 +2421,12 @@ echo.
 REM  5.1 - MMCSS reseau
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%R%EA%glage de la priorit%EA% r%EA%seau pour les applications multim%EA%dia...%COLOR_RESET%
 if "!PROFIL_USAGE!"=="0" (
-    reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile" /v SystemResponsiveness /t REG_DWORD /d 10 /f >nul 2>&1
+    reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile" /v SystemResponsiveness /t REG_DWORD /d 10 /f >nul 2>&1 || set "STEP_ERRORS=1"
 ) else (
-    reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile" /v SystemResponsiveness /t REG_DWORD /d 20 /f >nul 2>&1
+    reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile" /v SystemResponsiveness /t REG_DWORD /d 20 /f >nul 2>&1 || set "STEP_ERRORS=1"
 )
-reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile" /v NetworkThrottlingIndex /t REG_DWORD /d 10 /f >nul 2>&1
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Priorit%EA% r%EA%seau configur%EA%e selon l'usage.%COLOR_RESET%
+reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile" /v NetworkThrottlingIndex /t REG_DWORD /d 10 /f >nul 2>&1 || set "STEP_ERRORS=1"
+call :STEP_RESULT "Priorit%EA% r%EA%seau configur%EA%e selon l'usage"
 
 REM  5.2 - Pile TCP/IP Win11
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%R%EA%glage de la connexion pour r%EA%duire les d%EA%lais...%COLOR_RESET%
@@ -2445,23 +2441,23 @@ if errorlevel 1 (
 REM  5.3 - Parametres TCP registre
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Param%EG%tres TCP registre...%COLOR_RESET%
 if "!PROFIL_USAGE!"=="0" (
-    netsh int ipv4 set global loopbacklargemtu=disabled >nul 2>&1
-    netsh int ipv6 set global loopbacklargemtu=disabled >nul 2>&1
+    netsh int ipv4 set global loopbacklargemtu=disabled >nul 2>&1 || set "STEP_ERRORS=1"
+    netsh int ipv6 set global loopbacklargemtu=disabled >nul 2>&1 || set "STEP_ERRORS=1"
 ) else (
-    netsh int ipv4 set global loopbacklargemtu=enabled >nul 2>&1
-    netsh int ipv6 set global loopbacklargemtu=enabled >nul 2>&1
+    netsh int ipv4 set global loopbacklargemtu=enabled >nul 2>&1 || set "STEP_ERRORS=1"
+    netsh int ipv6 set global loopbacklargemtu=enabled >nul 2>&1 || set "STEP_ERRORS=1"
 )
 call :REG_BLOCK RBLK_24 && goto :REG_DONE_RBLK_24
 REM WINOPT_REG_START RBLK_24
 if "!PROFIL_USAGE!"=="0" (
-    reg add "HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters" /v EnablePMTUDiscovery /t REG_DWORD /d 1 /f >nul 2>&1
-    reg add "HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters" /v TcpMaxDataRetransmissions /t REG_DWORD /d 5 /f >nul 2>&1
+    reg add "HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters" /v EnablePMTUDiscovery /t REG_DWORD /d 1 /f >nul 2>&1 || set "STEP_ERRORS=1"
+    reg add "HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters" /v TcpMaxDataRetransmissions /t REG_DWORD /d 5 /f >nul 2>&1 || set "STEP_ERRORS=1"
 ) else (
     for %%V in (EnablePMTUDiscovery TcpMaxDataRetransmissions) do reg delete "HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters" /v "%%V" /f >nul 2>&1
 )
 REM WINOPT_REG_END RBLK_24
 :REG_DONE_RBLK_24
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Registre TCP configure%COLOR_RESET%
+call :STEP_RESULT "Registre TCP configure"
 REM  5.4 - MSI Mode cartes reseau
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%R%EA%glage des interruptions r%EA%seau...%COLOR_RESET%
 call :SET_DEVICE_MSI_PROFILE Net !PROFIL_USAGE!
@@ -2561,12 +2557,12 @@ REM  5.11 - Desactivation NetBIOS over TCP/IP
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%D%EA%sactivation de NetBIOS sur TCP/IP...%COLOR_RESET%
 for /f "tokens=*" %%i in ('reg query "HKLM\SYSTEM\CurrentControlSet\Services\NetBT\Parameters\Interfaces" /s ^| findstr /i /r "\\Tcpip_.*$" 2^>nul') do (
   if "!PROFIL_USAGE!"=="0" (
-    reg add "%%i" /v NetbiosOptions /t REG_DWORD /d 2 /f >nul 2>&1
+    reg add "%%i" /v NetbiosOptions /t REG_DWORD /d 2 /f >nul 2>&1 || set "STEP_ERRORS=1"
   ) else (
-    reg add "%%i" /v NetbiosOptions /t REG_DWORD /d 0 /f >nul 2>&1
+    reg add "%%i" /v NetbiosOptions /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
   )
 )
-if "!PROFIL_USAGE!"=="0" (echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%NetBIOS d%EA%sactive%COLOR_RESET%) else (echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%NetBIOS rendu au stock Windows%COLOR_RESET%)
+if "!PROFIL_USAGE!"=="0" (call :STEP_RESULT "NetBIOS d%EA%sactive") else (call :STEP_RESULT "NetBIOS rendu au stock Windows")
 
 REM  5.12 - RssBaseCpu (interrupts NIC decales du core 0)
 
@@ -2604,33 +2600,33 @@ if "!PROFIL_USAGE!"=="0" echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE
 call :REG_BLOCK RBLK_26 && goto :REG_DONE_RBLK_26
 REM WINOPT_REG_START RBLK_26
 if "!IS_NORMAL_ECO_LAPTOP!"=="1" (
-    reg add "HKCU\Control Panel\Mouse" /v "MouseSpeed" /t REG_SZ /d "1" /f >nul 2>&1
-    reg add "HKCU\Control Panel\Mouse" /v "MouseThreshold1" /t REG_SZ /d "6" /f >nul 2>&1
-    reg add "HKCU\Control Panel\Mouse" /v "MouseThreshold2" /t REG_SZ /d "10" /f >nul 2>&1
+    reg add "HKCU\Control Panel\Mouse" /v "MouseSpeed" /t REG_SZ /d "1" /f >nul 2>&1 || set "STEP_ERRORS=1"
+    reg add "HKCU\Control Panel\Mouse" /v "MouseThreshold1" /t REG_SZ /d "6" /f >nul 2>&1 || set "STEP_ERRORS=1"
+    reg add "HKCU\Control Panel\Mouse" /v "MouseThreshold2" /t REG_SZ /d "10" /f >nul 2>&1 || set "STEP_ERRORS=1"
 ) else (
-    reg add "HKCU\Control Panel\Mouse" /v "MouseSpeed" /t REG_SZ /d "0" /f >nul 2>&1
-    reg add "HKCU\Control Panel\Mouse" /v "MouseThreshold1" /t REG_SZ /d "0" /f >nul 2>&1
-    reg add "HKCU\Control Panel\Mouse" /v "MouseThreshold2" /t REG_SZ /d "0" /f >nul 2>&1
+    reg add "HKCU\Control Panel\Mouse" /v "MouseSpeed" /t REG_SZ /d "0" /f >nul 2>&1 || set "STEP_ERRORS=1"
+    reg add "HKCU\Control Panel\Mouse" /v "MouseThreshold1" /t REG_SZ /d "0" /f >nul 2>&1 || set "STEP_ERRORS=1"
+    reg add "HKCU\Control Panel\Mouse" /v "MouseThreshold2" /t REG_SZ /d "0" /f >nul 2>&1 || set "STEP_ERRORS=1"
 )
-reg add "HKCU\Control Panel\Mouse" /v "SnapToDefaultButton" /t REG_SZ /d "0" /f >nul 2>&1
+reg add "HKCU\Control Panel\Mouse" /v "SnapToDefaultButton" /t REG_SZ /d "0" /f >nul 2>&1 || set "STEP_ERRORS=1"
 if "!PROFIL_USAGE!"=="0" (
-    reg add "HKLM\SYSTEM\CurrentControlSet\Services\mouhid\Parameters" /v "TreatAbsolutePointerAsAbsolute" /t REG_DWORD /d 1 /f >nul 2>&1
-    reg add "HKLM\SYSTEM\CurrentControlSet\Services\mouhid\Parameters" /v "TreatAbsoluteAsRelative" /t REG_DWORD /d 0 /f >nul 2>&1
+    reg add "HKLM\SYSTEM\CurrentControlSet\Services\mouhid\Parameters" /v "TreatAbsolutePointerAsAbsolute" /t REG_DWORD /d 1 /f >nul 2>&1 || set "STEP_ERRORS=1"
+    reg add "HKLM\SYSTEM\CurrentControlSet\Services\mouhid\Parameters" /v "TreatAbsoluteAsRelative" /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
 ) else (
-    reg add "HKLM\SYSTEM\CurrentControlSet\Services\mouhid\Parameters" /v "TreatAbsolutePointerAsAbsolute" /t REG_DWORD /d 0 /f >nul 2>&1
-    reg add "HKLM\SYSTEM\CurrentControlSet\Services\mouhid\Parameters" /v "TreatAbsoluteAsRelative" /t REG_DWORD /d 0 /f >nul 2>&1
+    reg add "HKLM\SYSTEM\CurrentControlSet\Services\mouhid\Parameters" /v "TreatAbsolutePointerAsAbsolute" /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
+    reg add "HKLM\SYSTEM\CurrentControlSet\Services\mouhid\Parameters" /v "TreatAbsoluteAsRelative" /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
 )
 REM WINOPT_REG_END RBLK_26
 :REG_DONE_RBLK_26
 if "!PROFIL_USAGE!"=="0" (
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Acc%EA%l%EA%ration souris d%EA%sactiv%EA%e - Mouvement 1:1 actif%COLOR_RESET%
+    call :STEP_RESULT "Acc%EA%l%EA%ration souris d%EA%sactiv%EA%e - Mouvement 1:1 actif"
 ) else if "!IS_NORMAL_ECO_LAPTOP!"=="1" (
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Comportement pointeur Windows conserv%EA% pour Normal + %EM%co sur portable.%COLOR_RESET%
+    call :STEP_RESULT "Comportement pointeur Windows conserv%EA% pour Normal + %EM%co sur portable"
 ) else (
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Acc%EA%l%EA%ration souris conserv%EA%e d%EA%sactiv%EA%e pour ce profil Normal.%COLOR_RESET%
+    call :STEP_RESULT "Acc%EA%l%EA%ration souris conserv%EA%e d%EA%sactiv%EA%e pour ce profil Normal"
 )
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Files d'attente souris et clavier demand%EA%es aux valeurs Windows.%COLOR_RESET%
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Param%EG%tres souris et HID optimis%EA%s%COLOR_RESET%
+call :STEP_RESULT "Files d'attente souris et clavier demand%EA%es aux valeurs Windows"
+call :STEP_RESULT "Param%EG%tres souris et HID optimis%EA%s"
 
 REM  6.2 - Clavier optimise
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Optimisation de la r%EA%activit%EA% clavier...%COLOR_RESET%
@@ -2663,16 +2659,16 @@ if not "!STEP_ERRORS!"=="0" (
 call :REG_BLOCK RBLK_27 && goto :REG_DONE_RBLK_27
 REM WINOPT_REG_START RBLK_27
 if "!PROFIL_USAGE!"=="0" (
-    reg add "HKCU\Control Panel\Accessibility\StickyKeys" /v "Flags" /t REG_SZ /d "0" /f >nul 2>&1
-    reg add "HKCU\Control Panel\Accessibility\FilterKeys" /v "Flags" /t REG_SZ /d "0" /f >nul 2>&1
-    reg add "HKCU\Control Panel\Accessibility\ToggleKeys" /v "Flags" /t REG_SZ /d "0" /f >nul 2>&1
+    reg add "HKCU\Control Panel\Accessibility\StickyKeys" /v "Flags" /t REG_SZ /d "0" /f >nul 2>&1 || set "STEP_ERRORS=1"
+    reg add "HKCU\Control Panel\Accessibility\FilterKeys" /v "Flags" /t REG_SZ /d "0" /f >nul 2>&1 || set "STEP_ERRORS=1"
+    reg add "HKCU\Control Panel\Accessibility\ToggleKeys" /v "Flags" /t REG_SZ /d "0" /f >nul 2>&1 || set "STEP_ERRORS=1"
 ) else (
-    reg add "HKCU\Control Panel\Accessibility\StickyKeys" /v "Flags" /t REG_SZ /d "510" /f >nul 2>&1
-    reg add "HKCU\Control Panel\Accessibility\ToggleKeys" /v "Flags" /t REG_SZ /d "62" /f >nul 2>&1
+    reg add "HKCU\Control Panel\Accessibility\StickyKeys" /v "Flags" /t REG_SZ /d "510" /f >nul 2>&1 || set "STEP_ERRORS=1"
+    reg add "HKCU\Control Panel\Accessibility\ToggleKeys" /v "Flags" /t REG_SZ /d "62" /f >nul 2>&1 || set "STEP_ERRORS=1"
 )
 REM WINOPT_REG_END RBLK_27
 :REG_DONE_RBLK_27
-if "!PROFIL_USAGE!"=="0" (echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Raccourcis d'accessibilit%EA% d%EA%sactiv%EA%s%COLOR_RESET%) else (echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Raccourcis d'accessibilit%EA% rendus au stock Windows%COLOR_RESET%)
+if "!PROFIL_USAGE!"=="0" (call :STEP_RESULT "Raccourcis d'accessibilit%EA% d%EA%sactiv%EA%s") else (call :STEP_RESULT "Raccourcis d'accessibilit%EA% rendus au stock Windows")
 
 REM  6.6 - HID parse optimise
 
@@ -2767,9 +2763,10 @@ call :STEP_RESULT "Mise en veille des peripheriques HID et USB reduite" "" "Mise
 
 REM  7.8 - Configuration generale du systeme d'alimentation
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Configuration du syst%EG%me d'alimentation...%COLOR_RESET%
-reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\WcmSvc\GroupPolicy" /v fDisablePowerManagement /t REG_DWORD /d 1 /f >nul 2>&1
+reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\WcmSvc\GroupPolicy" /v fDisablePowerManagement /t REG_DWORD /d 1 /f >nul 2>&1 || set "STEP_ERRORS=1"
 reg delete "HKLM\SYSTEM\CurrentControlSet\Control\Power" /v SleepStudyDisabled /f >nul 2>&1
-reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Power" /v SleepStudyDisabled /t REG_DWORD /d 1 /f >nul 2>&1
+reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Power" /v SleepStudyDisabled /t REG_DWORD /d 1 /f >nul 2>&1 || set "STEP_ERRORS=1"
+call :STEP_RESULT "Syst%EG%me d'alimentation r%EA%gl%EA% pour les performances"
 
 REM  7.9 - Desactivation des Timer Coalescing et DPC
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Les interruptions du processeur sont r%EA%duites.%COLOR_RESET%
@@ -2777,8 +2774,8 @@ set "WINOPT_GTR_WAS_ON=0"
 reg query "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Kernel" /v GlobalTimerResolutionRequests 2>nul | findstr /i "0x1" >nul 2>&1 && set "WINOPT_GTR_WAS_ON=1"
 call :REG_BLOCK RBLK_17 && goto :REG_DONE_RBLK_17
 REM WINOPT_REG_START RBLK_17
-reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Kernel" /v GlobalTimerResolutionRequests /t REG_DWORD /d 1 /f >nul 2>&1
-reg add "HKLM\SYSTEM\CurrentControlSet\Control\Power" /v EnergyEstimationEnabled /t REG_DWORD /d 0 /f >nul 2>&1
+reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Kernel" /v GlobalTimerResolutionRequests /t REG_DWORD /d 1 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKLM\SYSTEM\CurrentControlSet\Control\Power" /v EnergyEstimationEnabled /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
 REM WINOPT_REG_END RBLK_17
 :REG_DONE_RBLK_17
 set "WINOPT_GTR_SET=0"
@@ -2798,7 +2795,7 @@ if errorlevel 1 (
     echo %COLOR_RED%[ERREUR]%COLOR_RESET% %COLOR_WHITE%%EM%chec de la configuration de Dynamic Tick dans le BCD.%COLOR_RESET%
 ) else (
     set "WINOPT_DTICK_SET=1"
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%D%EA%sactivation de Dynamic Tick inscrite dans le BCD. Red%EA%marrez pour appliquer un changement.%COLOR_RESET%
+    call :STEP_RESULT "D%EA%sactivation de Dynamic Tick inscrite dans le BCD. Red%EA%marrez pour appliquer un changement"
 )
 
 REM  7.10 - Installation SetTimerResolution
@@ -2888,17 +2885,17 @@ set "WINOPT_GTR_SET="
 
 REM  7.11 - Desactivation du PDC et Power Throttling
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Le processeur ne sera plus limite automatiquement.%COLOR_RESET%
-reg add "HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerThrottling" /v PowerThrottlingOff /t REG_DWORD /d 1 /f >nul 2>&1
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%R%EA%glage de la limitation automatique demand%EA%.%COLOR_RESET%
+reg add "HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerThrottling" /v PowerThrottlingOff /t REG_DWORD /d 1 /f >nul 2>&1 || set "STEP_ERRORS=1"
+call :STEP_RESULT "R%EA%glage de la limitation automatique demand%EA%"
 
 REM  7.12 - Desactivation ASPM
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Lien PCI Express g%EA%r%EA% par le plan d'alimentation.%COLOR_RESET%
 
 REM  7.13 - Optimisations stockage et disques
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%R%EA%glage de la gestion d'%EA%nergie du stockage...%COLOR_RESET%
-reg add "HKLM\SYSTEM\CurrentControlSet\Control\Storage" /v StorageD3InModernStandby /t REG_DWORD /d 0 /f >nul 2>&1
+reg add "HKLM\SYSTEM\CurrentControlSet\Control\Storage" /v StorageD3InModernStandby /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
 call :SET_POWERCFG_ACDC "0012ee47-9041-4b5d-9b77-535fba8b1442 fc95af4d-40e7-4b6d-835a-56d131dbc80e 0" "0012ee47-9041-4b5d-9b77-535fba8b1442 dbc9e238-6de9-49e3-92cd-8c2b4946b472 0"
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Gestion d'%EA%nergie du stockage r%EA%gl%EA%e pour les performances.%COLOR_RESET%
+call :STEP_RESULT "Gestion d'%EA%nergie du stockage r%EA%gl%EA%e pour les performances"
 
 REM  7.15 - GPU PreferMaxPerf
 
@@ -3014,13 +3011,13 @@ call :REG_BLOCK RBLK_18 && goto :REG_DONE_RBLK_18
 REM WINOPT_REG_START RBLK_18
 reg delete "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Kernel" /v GlobalTimerResolutionRequests /f >nul 2>&1
 reg delete "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Windows" /v TimerCoalescing /f >nul 2>&1
-reg add "HKLM\SYSTEM\CurrentControlSet\Control\Power" /v EnergyEstimationEnabled /t REG_DWORD /d 1 /f >nul 2>&1
+reg add "HKLM\SYSTEM\CurrentControlSet\Control\Power" /v EnergyEstimationEnabled /t REG_DWORD /d 1 /f >nul 2>&1 || set "STEP_ERRORS=1"
 REM WINOPT_REG_END RBLK_18
 :REG_DONE_RBLK_18
 call :RESET_BCD_TIMER_OVERRIDES
 bcdedit /deletevalue disabledynamictick >nul 2>&1
 call :PS_CALL ECO_HPET
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Timer Coalescing, BCD des timers et HPET rendus a Windows.%COLOR_RESET%
+call :STEP_RESULT "Timer Coalescing, BCD des timers et HPET rendus a Windows"
 
 REM  7.5 - SetTimerResolution de la connexion
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Suppression de SetTimerResolution de la connexion...%COLOR_RESET%
@@ -3037,22 +3034,23 @@ echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Autolancement SetTimerResolut
 
 REM  7.6 - Restaurer Intel Thread Director (visibilite panneau)
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Windows peut a nouveau r%EA%gler la r%EA%partition des t%AX%ches.%COLOR_RESET%
-reg add "HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerSettings\54533251-82be-4824-96c1-47b60b740d00\93b8b6dc-0698-4d1c-9ee4-0644e900c85d" /v Attributes /t REG_DWORD /d 1 /f >nul 2>&1
+reg add "HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerSettings\54533251-82be-4824-96c1-47b60b740d00\93b8b6dc-0698-4d1c-9ee4-0644e900c85d" /v Attributes /t REG_DWORD /d 1 /f >nul 2>&1 || set "STEP_ERRORS=1"
 if not "!PROFIL_USAGE!"=="0" (
-    powercfg /setacvalueindex SCHEME_CURRENT 54533251-82be-4824-96c1-47b60b740d00 93b8b6dc-0698-4d1c-9ee4-0644e900c85d 5 >nul 2>&1
-    powercfg /setdcvalueindex SCHEME_CURRENT 54533251-82be-4824-96c1-47b60b740d00 93b8b6dc-0698-4d1c-9ee4-0644e900c85d 5 >nul 2>&1
+    powercfg /setacvalueindex SCHEME_CURRENT 54533251-82be-4824-96c1-47b60b740d00 93b8b6dc-0698-4d1c-9ee4-0644e900c85d 5 >nul 2>&1 || set "STEP_ERRORS=1"
+    powercfg /setdcvalueindex SCHEME_CURRENT 54533251-82be-4824-96c1-47b60b740d00 93b8b6dc-0698-4d1c-9ee4-0644e900c85d 5 >nul 2>&1 || set "STEP_ERRORS=1"
 )
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%R%EA%glage de la r%EA%partition des t%AX%ches demand%EA%.%COLOR_RESET%
+call :STEP_RESULT "R%EA%glage de la r%EA%partition des t%AX%ches demand%EA%"
 
 REM  7.7 - Restaurer Core Parking (powercfg + visibilite panneau)
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Les coeurs peuvent de nouveau se mettre en veille.%COLOR_RESET%
-reg add "HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerSettings\54533251-82be-4824-96c1-47b60b740d00\0cc5b647-c1df-4637-891a-dec35c318584" /v Attributes /t REG_DWORD /d 1 /f >nul 2>&1
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Mise en veille des coeurs rendue au plan %EM%quilibr%EA%.%COLOR_RESET%
+reg add "HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerSettings\54533251-82be-4824-96c1-47b60b740d00\0cc5b647-c1df-4637-891a-dec35c318584" /v Attributes /t REG_DWORD /d 1 /f >nul 2>&1 || set "STEP_ERRORS=1"
+call :STEP_RESULT "Mise en veille des coeurs rendue au plan %EM%quilibr%EA%"
 
 REM  7.8 - Power Throttling
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Windows peut de nouveau limiter le processeur si n%EA%cessaire.%COLOR_RESET%
 reg delete "HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerThrottling" /v PowerThrottlingOff /f >nul 2>&1
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Limitation automatique rendue a Windows.%COLOR_RESET%
+reg query "HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerThrottling" /v PowerThrottlingOff >nul 2>&1 && set "STEP_ERRORS=1"
+call :STEP_RESULT "Limitation automatique rendue a Windows"
 
 REM  7.9 - Seuils d'economie d'energie (20 %% dans le plan Equilibre, pas de restauration necessaire)
 
@@ -3093,8 +3091,8 @@ if "!NIC_ECO_PROFILE_ERROR!"=="1" (
 
 REM  7.12 - Visibilite des parametres processeur dans le panneau
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Restauration de la visibilit%EA% des param%EG%tres processeur...%COLOR_RESET%
-reg add "HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerSettings\54533251-82be-4824-96c1-47b60b740d00\0cc5b647-c1df-4637-891a-dec35c318583" /v Attributes /t REG_DWORD /d 1 /f >nul 2>&1
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Visibilit%EA% des param%EG%tres restaur%EA%e%COLOR_RESET%
+reg add "HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerSettings\54533251-82be-4824-96c1-47b60b740d00\0cc5b647-c1df-4637-891a-dec35c318583" /v Attributes /t REG_DWORD /d 1 /f >nul 2>&1 || set "STEP_ERRORS=1"
+call :STEP_RESULT "Visibilit%EA% des param%EG%tres restaur%EA%e"
 
 REM  7.13 - ASPM (PCI Express)
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Restauration de la gestion d'%EA%nergie PCI Express...%COLOR_RESET%
@@ -3103,8 +3101,9 @@ echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Gestion PCI Express rendue a 
 REM  7.14 - Mise en veille des disques et stockage
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Restauration des param%EG%tres de stockage...%COLOR_RESET%
 reg delete "HKLM\SYSTEM\CurrentControlSet\Control\Storage" /v StorageD3InModernStandby /f >nul 2>&1
+reg query "HKLM\SYSTEM\CurrentControlSet\Control\Storage" /v StorageD3InModernStandby >nul 2>&1 && set "STEP_ERRORS=1"
 call :FOR_STORAGE_CLASS
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Param%EG%tres de stockage restaures%COLOR_RESET%
+call :STEP_RESULT "Param%EG%tres de stockage restaures"
 
 REM  7.15 - Limites de latence I/O : IoLatencyCap, retire ci-dessus
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Limites de latence I/O restaur%EA%es%COLOR_RESET%
@@ -3121,9 +3120,11 @@ echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Gestion d'%EA%nergie PCI rend
 REM  7.18 - Systeme d'alimentation
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Restauration du syst%EG%me d'alimentation...%COLOR_RESET%
 reg delete "HKLM\SOFTWARE\Policies\Microsoft\Windows\WcmSvc\GroupPolicy" /v fDisablePowerManagement /f >nul 2>&1
+reg query "HKLM\SOFTWARE\Policies\Microsoft\Windows\WcmSvc\GroupPolicy" /v fDisablePowerManagement >nul 2>&1 && set "STEP_ERRORS=1"
 reg delete "HKLM\SYSTEM\CurrentControlSet\Control\Power" /v SleepStudyDisabled /f >nul 2>&1
 reg delete "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Power" /v SleepStudyDisabled /f >nul 2>&1
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Syst%EG%me d'alimentation restaure%COLOR_RESET%
+reg query "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Power" /v SleepStudyDisabled >nul 2>&1 && set "STEP_ERRORS=1"
+call :STEP_RESULT "Syst%EG%me d'alimentation restaure"
 
 REM  7.19 - Peripheriques ACPI/HID/PCI/USB
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Restauration de l'%EA%conomie des p%EA%riph%EA%riques...%COLOR_RESET%
@@ -3131,8 +3132,8 @@ echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Param%EG%tres d'%EA%conomie d
 
 REM  7.20 - Gestion d'energie PCIe (visibilite panneau)
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Restauration de la visibilit%EA% PCIe...%COLOR_RESET%
-reg add "HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerSettings\501a4d13-42af-4429-9fd1-a8218c268e20\ee12f906-d277-404b-b6da-e5fa1a576df5" /v Attributes /t REG_DWORD /d 2 /f >nul 2>&1
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Visibilit%EA% PCIe restaur%EA%e%COLOR_RESET%
+reg add "HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerSettings\501a4d13-42af-4429-9fd1-a8218c268e20\ee12f906-d277-404b-b6da-e5fa1a576df5" /v Attributes /t REG_DWORD /d 2 /f >nul 2>&1 || set "STEP_ERRORS=1"
+call :STEP_RESULT "Visibilit%EA% PCIe restaur%EA%e"
 
 REM  7.21 - Energie PCIe GPU (ASPM restaure en 7.13, valeurs powercfg via 7.0)
 
@@ -3313,20 +3314,20 @@ if "!SECURITY_RESTORE_RC!"=="1" (
 call :REG_BLOCK RBLK_31 && goto :REG_DONE_RBLK_31
 REM WINOPT_REG_START RBLK_31
 for %%V in (MoveImages EnableGdsMitigation PerformMmioMitigation RestrictIndirectBranchPrediction EnableKvashadow KvaOpt DisableStibp EnableRetpoline DisableBranchPrediction FeatureSettingsOverride FeatureSettingsOverrideMask) do reg delete "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management" /v "%%V" /f >nul 2>&1
-reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management" /v FeatureSettings /t REG_DWORD /d 0 /f >nul 2>&1
+reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management" /v FeatureSettings /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
 for %%V in (KernelSEHOPEnabled DisableExceptionChainValidation MitigationOptions MitigationAuditOptions) do reg delete "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Kernel" /v "%%V" /f >nul 2>&1
 for %%V in (EnableVirtualizationBasedSecurity RequirePlatformSecurityFeatures Locked) do reg delete "HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard" /v "%%V" /f >nul 2>&1
 reg delete "HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity" /v Locked /f >nul 2>&1
 for %%V in (EnableVirtualizationBasedSecurity RequirePlatformSecurityFeatures HypervisorEnforcedCodeIntegrity LsaCfgFlags) do reg delete "HKLM\SOFTWARE\Policies\Microsoft\Windows\DeviceGuard" /v "%%V" /f >nul 2>&1
 reg delete "HKLM\SOFTWARE\Policies\Microsoft\Windows\System" /v RunAsPPL /f >nul 2>&1
 reg delete "HKLM\SYSTEM\CurrentControlSet\Control\Lsa" /v LsaCfgFlags /f >nul 2>&1
-reg add "HKLM\SYSTEM\CurrentControlSet\Control\Lsa" /v RunAsPPL /t REG_DWORD /d 2 /f >nul 2>&1
+reg add "HKLM\SYSTEM\CurrentControlSet\Control\Lsa" /v RunAsPPL /t REG_DWORD /d 2 /f >nul 2>&1 || set "STEP_ERRORS=1"
 reg delete "HKLM\SYSTEM\CurrentControlSet\Control\Lsa" /v RunAsPPLBoot /f >nul 2>&1
 reg delete "HKLM\SYSTEM\CurrentControlSet\Control\CI\Policy" /v WHQLSettings /f >nul 2>&1
-reg add "HKLM\SYSTEM\CurrentControlSet\Control\CI\Config" /v VulnerableDriverBlocklistEnable /t REG_DWORD /d 1 /f >nul 2>&1
+reg add "HKLM\SYSTEM\CurrentControlSet\Control\CI\Config" /v VulnerableDriverBlocklistEnable /t REG_DWORD /d 1 /f >nul 2>&1 || set "STEP_ERRORS=1"
 REM WINOPT_REG_END RBLK_31
 :REG_DONE_RBLK_31
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Base de s%EA%curit%EA% stock Windows 25H2 appliqu%EA%e.%COLOR_RESET%
+call :STEP_RESULT "Base de s%EA%curit%EA% stock Windows 25H2 appliqu%EA%e"
 set "SECURITY_RESTORE_RC="
 exit /b 0
 
@@ -3458,17 +3459,17 @@ echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%La protection peut %EX%tre r
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%D%EA%sactivation de SmartScreen sur Windows, AppHost et Edge...%COLOR_RESET%
 call :REG_BLOCK RBLK_32 && goto :REG_DONE_RBLK_32
 REM WINOPT_REG_START RBLK_32
-reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\System" /v "EnableSmartScreen" /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\System" /v "ShellSmartScreenLevel" /t REG_SZ /d "Off" /f >nul 2>&1
-reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer" /v "SmartScreenEnabled" /t REG_SZ /d "Off" /f >nul 2>&1
-reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\AppHost" /v "EnableWebContentEvaluation" /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\AppHost" /v "EnableWebContentEvaluation" /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v "SmartScreenEnabled" /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v "SmartScreenPuaEnabled" /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v "TyposquattingCheckerEnabled" /t REG_DWORD /d 0 /f >nul 2>&1
+reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\System" /v "EnableSmartScreen" /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\System" /v "ShellSmartScreenLevel" /t REG_SZ /d "Off" /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer" /v "SmartScreenEnabled" /t REG_SZ /d "Off" /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\AppHost" /v "EnableWebContentEvaluation" /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\AppHost" /v "EnableWebContentEvaluation" /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v "SmartScreenEnabled" /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v "SmartScreenPuaEnabled" /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v "TyposquattingCheckerEnabled" /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
 REM WINOPT_REG_END RBLK_32
 :REG_DONE_RBLK_32
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%SmartScreen d%EA%sactiv%EA% sur les principales surfaces Windows.%COLOR_RESET%
+call :STEP_RESULT "SmartScreen d%EA%sactiv%EA% sur les principales surfaces Windows"
 exit /b
 
 :RESTORE_SMARTSCREEN_DEFAULT_EXTRA
@@ -3635,9 +3636,9 @@ echo.
 echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%Les demandes de confirmation administrateur seront de nouveau affich%EA%es.%COLOR_RESET%
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Activation de l'UAC...%COLOR_RESET%
 reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System" /v EnableLUA /t REG_DWORD /d 1 /f >nul 2>&1 || exit /b 1
-reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System" /v ConsentPromptBehaviorAdmin /t REG_DWORD /d 5 /f >nul 2>&1
-reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System" /v PromptOnSecureDesktop /t REG_DWORD /d 1 /f >nul 2>&1
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Activation de l'UAC demand%EA%e.%COLOR_RESET%
+reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System" /v ConsentPromptBehaviorAdmin /t REG_DWORD /d 5 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System" /v PromptOnSecureDesktop /t REG_DWORD /d 1 /f >nul 2>&1 || set "STEP_ERRORS=1"
+call :STEP_RESULT "Activation de l'UAC demand%EA%e"
 exit /b 0
 
 :DESACTIVER_UAC_SECTION
@@ -3662,10 +3663,10 @@ echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Activation des animation
 call :REG_BLOCK RBLK_37 && goto :REG_DONE_RBLK_37
 REM WINOPT_REG_START RBLK_37
 reg delete "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\VisualEffects" /v VisualFXSetting /f >nul 2>&1
-reg add "HKCU\Control Panel\Desktop\WindowMetrics" /v MinAnimate /t REG_SZ /d "1" /f >nul 2>&1
-reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v TaskbarAnimations /t REG_DWORD /d 1 /f >nul 2>&1
+reg add "HKCU\Control Panel\Desktop\WindowMetrics" /v MinAnimate /t REG_SZ /d "1" /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v TaskbarAnimations /t REG_DWORD /d 1 /f >nul 2>&1 || set "STEP_ERRORS=1"
 reg delete "HKCU\Software\Microsoft\Windows\CurrentVersion\Accessibility\AnimationEffects" /v Enabled /f >nul 2>&1
-reg add "HKCU\Control Panel\Desktop" /v MenuShowDelay /t REG_SZ /d "400" /f >nul 2>&1
+reg add "HKCU\Control Panel\Desktop" /v MenuShowDelay /t REG_SZ /d "400" /f >nul 2>&1 || set "STEP_ERRORS=1"
 for %%V in (MenuAnimation TooltipAnimation SelectionFade MenuFade) do reg delete "HKCU\Control Panel\Desktop" /v "%%V" /f >nul 2>&1
 for %%V in (AnimateWindow ComboboxAnimation ListBoxSmoothScrolling) do reg delete "HKCU\Control Panel\Desktop" /v "%%V" /f >nul 2>&1
 reg delete "HKCU\Control Panel\Desktop" /v UserUIEffects /f >nul 2>&1
@@ -3675,19 +3676,19 @@ call :SET_UI_ANIMATIONS 1
 set "UI_ANIMATIONS_RC=!errorlevel!"
 call :REG_BLOCK RBLK_38 && goto :REG_DONE_RBLK_38
 REM WINOPT_REG_START RBLK_38
-reg add "HKCU\Software\Microsoft\Windows\DWM" /v EnableAeroPeek /t REG_DWORD /d 1 /f >nul 2>&1
-reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize" /v EnableTransparency /t REG_DWORD /d 1 /f >nul 2>&1
+reg add "HKCU\Software\Microsoft\Windows\DWM" /v EnableAeroPeek /t REG_DWORD /d 1 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize" /v EnableTransparency /t REG_DWORD /d 1 /f >nul 2>&1 || set "STEP_ERRORS=1"
 
-reg add "HKCU\Control Panel\Desktop" /v DragFullWindows /t REG_SZ /d "1" /f >nul 2>&1
-reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v ListviewAlphaSelect /t REG_DWORD /d 1 /f >nul 2>&1
-reg add "HKCU\Control Panel\Desktop" /v FontSmoothing /t REG_SZ /d "2" /f >nul 2>&1
-reg add "HKCU\Control Panel\Desktop" /v FontSmoothingType /t REG_DWORD /d 2 /f >nul 2>&1
-reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v ListviewShadow /t REG_DWORD /d 1 /f >nul 2>&1
+reg add "HKCU\Control Panel\Desktop" /v DragFullWindows /t REG_SZ /d "1" /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v ListviewAlphaSelect /t REG_DWORD /d 1 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKCU\Control Panel\Desktop" /v FontSmoothing /t REG_SZ /d "2" /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKCU\Control Panel\Desktop" /v FontSmoothingType /t REG_DWORD /d 2 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v ListviewShadow /t REG_DWORD /d 1 /f >nul 2>&1 || set "STEP_ERRORS=1"
 REM WINOPT_REG_END RBLK_38
 :REG_DONE_RBLK_38
 
 if "!UI_ANIMATIONS_RC!"=="0" (
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Animations activ%EA%es.%COLOR_RESET%
+    call :STEP_RESULT "Animations activ%EA%es"
 ) else (
     echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Animations non modifi%EA%es ; autres r%EA%glages appliqu%EA%s.%COLOR_RESET%
 )
@@ -3701,27 +3702,27 @@ echo %COLOR_YELLOW%[INFO]%COLOR_RESET% %COLOR_WHITE%R%EA%versible depuis ce menu
 echo.
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%D%EA%sactivation des animations et effets visuels...%COLOR_RESET%
 
-reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\VisualEffects" /v VisualFXSetting /t REG_DWORD /d 3 /f >nul 2>&1
-reg add "HKCU\Control Panel\Desktop\WindowMetrics" /v MinAnimate /t REG_SZ /d "0" /f >nul 2>&1
-reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v TaskbarAnimations /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKCU\Control Panel\Desktop" /v MenuShowDelay /t REG_SZ /d "0" /f >nul 2>&1
+reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\VisualEffects" /v VisualFXSetting /t REG_DWORD /d 3 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKCU\Control Panel\Desktop\WindowMetrics" /v MinAnimate /t REG_SZ /d "0" /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v TaskbarAnimations /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKCU\Control Panel\Desktop" /v MenuShowDelay /t REG_SZ /d "0" /f >nul 2>&1 || set "STEP_ERRORS=1"
 call :SET_UI_ANIMATIONS 0
 set "UI_ANIMATIONS_RC=!errorlevel!"
 call :REG_BLOCK RBLK_39 && goto :REG_DONE_RBLK_39
 REM WINOPT_REG_START RBLK_39
-reg add "HKCU\Software\Microsoft\Windows\DWM" /v EnableAeroPeek /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize" /v EnableTransparency /t REG_DWORD /d 0 /f >nul 2>&1
+reg add "HKCU\Software\Microsoft\Windows\DWM" /v EnableAeroPeek /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize" /v EnableTransparency /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
 
-reg add "HKCU\Control Panel\Desktop" /v DragFullWindows /t REG_SZ /d "1" /f >nul 2>&1
-reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v ListviewAlphaSelect /t REG_DWORD /d 0 /f >nul 2>&1
-reg add "HKCU\Control Panel\Desktop" /v FontSmoothing /t REG_SZ /d "2" /f >nul 2>&1
-reg add "HKCU\Control Panel\Desktop" /v FontSmoothingType /t REG_DWORD /d 2 /f >nul 2>&1
-reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v ListviewShadow /t REG_DWORD /d 0 /f >nul 2>&1
+reg add "HKCU\Control Panel\Desktop" /v DragFullWindows /t REG_SZ /d "1" /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v ListviewAlphaSelect /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKCU\Control Panel\Desktop" /v FontSmoothing /t REG_SZ /d "2" /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKCU\Control Panel\Desktop" /v FontSmoothingType /t REG_DWORD /d 2 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v ListviewShadow /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
 REM WINOPT_REG_END RBLK_39
 :REG_DONE_RBLK_39
 
 if "!UI_ANIMATIONS_RC!"=="0" (
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Animations d%EA%sactiv%EA%es.%COLOR_RESET%
+    call :STEP_RESULT "Animations d%EA%sactiv%EA%es"
 ) else (
     echo %COLOR_YELLOW%[AVERTISSEMENT]%COLOR_RESET% %COLOR_WHITE%Animations non modifi%EA%es ; autres r%EA%glages appliqu%EA%s.%COLOR_RESET%
 )
@@ -4047,7 +4048,8 @@ echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Processus OneDrive arretes.%C
 
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%%EM%tape 2 sur 7 : d%EA%connexion des comptes OneDrive...%COLOR_RESET%
 reg delete "HKCU\SOFTWARE\Microsoft\OneDrive\Accounts" /f >nul 2>&1
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Comptes OneDrive d%EA%connect%EA%s.%COLOR_RESET%
+reg query "HKCU\SOFTWARE\Microsoft\OneDrive\Accounts" >nul 2>&1 && set "STEP_ERRORS=1"
+call :STEP_RESULT "Comptes OneDrive d%EA%connect%EA%s"
 
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%%EM%tape 3 sur 7 : ex%EA%cution du d%EA%sinstalleur OneDrive...%COLOR_RESET%
 set "ONEDRIVE_UNINSTALLER="
@@ -4193,17 +4195,24 @@ echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Dossiers programme Edge suppr
 
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%%EM%tape 5 sur 12 : nettoyage des r%EA%glages Edge...%COLOR_RESET%
 reg delete "HKLM\SOFTWARE\Microsoft\Edge" /f >nul 2>&1
+reg query "HKLM\SOFTWARE\Microsoft\Edge" >nul 2>&1 && set "STEP_ERRORS=1"
 reg delete "HKLM\SOFTWARE\Wow6432Node\Microsoft\Edge" /f >nul 2>&1
+reg query "HKLM\SOFTWARE\Wow6432Node\Microsoft\Edge" >nul 2>&1 && set "STEP_ERRORS=1"
 reg delete "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Microsoft Edge" /f >nul 2>&1
+reg query "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Microsoft Edge" >nul 2>&1 && set "STEP_ERRORS=1"
 reg delete "HKLM\SOFTWARE\Wow6432Node\Microsoft\Windows\CurrentVersion\Uninstall\Microsoft Edge" /f >nul 2>&1
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Cl%EA%s de registre Edge nettoy%EA%es.%COLOR_RESET%
+reg query "HKLM\SOFTWARE\Wow6432Node\Microsoft\Windows\CurrentVersion\Uninstall\Microsoft Edge" >nul 2>&1 && set "STEP_ERRORS=1"
+call :STEP_RESULT "Cl%EA%s de registre Edge nettoy%EA%es"
 
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%%EM%tape 6 sur 12 : traitement des donn%EA%es utilisateur...%COLOR_RESET%
 if "%SUPPR_DATA%"=="1" (
     if exist "%LOCALAPPDATA%\Microsoft\Edge" rd "%LOCALAPPDATA%\Microsoft\Edge" /s /q >nul 2>&1
     if exist "%APPDATA%\Microsoft\Edge" rd "%APPDATA%\Microsoft\Edge" /s /q >nul 2>&1
+    if exist "%LOCALAPPDATA%\Microsoft\Edge" set "STEP_ERRORS=1"
+    if exist "%APPDATA%\Microsoft\Edge" set "STEP_ERRORS=1"
     reg delete "HKEY_CURRENT_USER\Software\Microsoft\Edge" /f >nul 2>&1
-    echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Donn%EA%es utilisateur Edge supprim%EA%es.%COLOR_RESET%
+    reg query "HKEY_CURRENT_USER\Software\Microsoft\Edge" >nul 2>&1 && set "STEP_ERRORS=1"
+    call :STEP_RESULT "Donn%EA%es utilisateur Edge supprim%EA%es"
 ) else (
     reg delete "HKEY_CURRENT_USER\Software\Microsoft\Edge\BrowserSwitcher" /f >nul 2>&1
     reg delete "HKEY_CURRENT_USER\Software\Microsoft\Edge\PreferenceMACs" /f >nul 2>&1
@@ -4248,11 +4257,11 @@ call :RELANCER_EXPLORATEUR
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Caches d'ic%OX%nes nettoy%EA%s, Explorer relance.%COLOR_RESET%
 
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%%EM%tape 12 sur 12 : blocage des r%EA%installations automatiques...%COLOR_RESET%
-reg add "HKLM\SOFTWARE\Policies\Microsoft\EdgeUpdate" /v "InstallDefault" /t REG_DWORD /d 2 /f >nul 2>&1
-reg add "HKLM\SOFTWARE\Policies\Microsoft\EdgeUpdate" /v "Install{56EB18F8-B008-4CBD-B6D2-8C97FE7E9062}" /t REG_DWORD /d 0 /f >nul 2>&1
+reg add "HKLM\SOFTWARE\Policies\Microsoft\EdgeUpdate" /v "InstallDefault" /t REG_DWORD /d 2 /f >nul 2>&1 || set "STEP_ERRORS=1"
+reg add "HKLM\SOFTWARE\Policies\Microsoft\EdgeUpdate" /v "Install{56EB18F8-B008-4CBD-B6D2-8C97FE7E9062}" /t REG_DWORD /d 0 /f >nul 2>&1 || set "STEP_ERRORS=1"
 reg delete "HKLM\SOFTWARE\Microsoft\EdgeUpdate" /v "DoNotUpdateToEdgeWithChromium" /f >nul 2>&1
 reg delete "HKLM\SOFTWARE\Policies\Microsoft\MicrosoftEdge\Main" /v "PreventFirstRunPage" /f >nul 2>&1
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Strat%EA%gie anti-r%EA%installation Edge appliqu%EA%e si prise en charge.%COLOR_RESET%
+call :STEP_RESULT "Strat%EA%gie anti-r%EA%installation Edge appliqu%EA%e si prise en charge"
 call :PS_CALL EDGE_PACKAGE
 if !errorlevel! EQU 0 (
     echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%Paquet syst%EG%me Edge retire.%COLOR_RESET%
@@ -4928,13 +4937,14 @@ goto :STEP_RESULT_TEST
 set "STEP_TAG=%~2"
 :STEP_RESULT_TEST
 if "!STEP_ERRORS!"=="0" goto :STEP_RESULT_OK
+if "!STEP_TAG!"=="AVERTISSEMENT" set "ETAPE_REFUSEE=1"
 if "%~3"=="" goto :STEP_RESULT_WARN
 echo %COLOR_YELLOW%[!STEP_TAG!]%COLOR_RESET% %COLOR_WHITE%%~3.%COLOR_RESET%
 if not "%~5"=="" echo %COLOR_WHITE%%~5%COLOR_RESET%
 goto :STEP_RESULT_END
 
 :STEP_RESULT_WARN
-echo %COLOR_YELLOW%[!STEP_TAG!]%COLOR_RESET% %COLOR_WHITE%%~1%COLOR_RESET%
+echo %COLOR_YELLOW%[!STEP_TAG!]%COLOR_RESET% %COLOR_WHITE%%~1 : Windows en a refus%EA% une partie.%COLOR_RESET%
 goto :STEP_RESULT_END
 
 :STEP_RESULT_OK
@@ -5343,7 +5353,6 @@ if "!NIC_RESULT!"=="2" (set "NIC_CONVERGENCE=1" & set "NIC_RESULT=0")
 endlocal & set "WINOPT_PS_PIPE=%WINOPT_PS_PIPE%" & set "NIC_CONVERGENCE=%NIC_CONVERGENCE%" & exit /b %NIC_RESULT%
 
 :GAME_PREFS
-set "STEP_ERRORS=0"
 set "WINOPT_PS_ARG1=%~1"
 set "WINOPT_PS_ARG2=%~2"
 call :PS_CALL GAME_PREFS
@@ -7531,6 +7540,7 @@ exit /b 0
 ::PREFPS     if($jeu){
 ::PREFPS         foreach($n in 'GameDVR_DXGIHonorFSEWindowsCompatible','GameDVR_EFSEFeatureFlags','GameDVR_FSEBehavior','GameDVR_FSEBehaviorMode','GameDVR_HonorUserFSEBehaviorMode'){Add-Want 'JEU' 'HKCU\System\GameConfigStore' $n 'DWord' 0}
 ::PREFPS         Add-Want 'CLAVIER' 'HKCU\Control Panel\Accessibility\FilterKeys' 'Flags' 'String' '0'
+::PREFPS         Add-Want 'CHEMINS' 'HKLM\SYSTEM\CurrentControlSet\Control\FileSystem' 'LongPathsEnabled' 'DWord' 1
 ::PREFPS         if($zone -contains 'DISQUE' -and !(Test-Compact)){Add-Want 'DISQUE' 'HKLM\SYSTEM\CurrentControlSet\Control\FileSystem' 'NtfsDisableCompression' 'DWord' 1}
 ::PREFPS         if($zone -contains 'RESEAU'){try{Add-Qos $captures}catch{$script:ko++}}
 ::PREFPS     }

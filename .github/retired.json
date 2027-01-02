@@ -102,5 +102,6 @@
   "hklm\\software\\policies\\microsoft\\edge\\diagnosticdata": "Author: 2026-12-29, still managed by SAFEPS (privacy group) with baseline capture and user-reversible restore; duplicate reg add removed from :OPTIMISATIONS_SYSTEME to eliminate dual ownership and [V] drift.",
   "hklm\\software\\policies\\microsoft\\edge\\personalizationreportingenabled": "Author: 2026-12-29, still managed by SAFEPS (privacy group) with baseline capture and user-reversible restore; duplicate reg add removed from :OPTIMISATIONS_SYSTEME to eliminate dual ownership and [V] drift.",
   "hklm\\system\\currentcontrolset\\services\\kbdclass\\parameters\\keyboarddataqueuesize": "Author: 2027-01-01, preserve the keyboard queue as configured, including absence. An observed stock value is not proof of ownership.",
+  "hklm\\system\\currentcontrolset\\control\\filesystem\\longpathsenabled": "Measured: 2027-01-02, VM: Normal replaced a LongPathsEnabled=1 set beforehand with 0. Now managed by PREFPS with capture and restore, it stays 1.",
   "property:intmitiinterval": "Author: 2026-12-31, keep driver-specific Realtek moderation values and absence untouched. No verified universal tuning."
 }

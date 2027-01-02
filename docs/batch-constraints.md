@@ -39,8 +39,8 @@
 - Class enumeration filters numeric `NNNN` subkeys, excluding `Configuration`/`Properties`.
 - Match the adapter `InterfaceGuid` to `NetCfgInstanceId` to locate its device class key; do not infer that key from adapter order.
 - Assignment consumes caret escaping before `for /f`.
-- `STEP_ERRORS` aggregates helper failures; `STEP_RESULT` consumes/resets it and must not report unconditional success.
-- `APPLIQUER_SECURITE_GAMING` / `_PERF_MAX` re-read the six decisive values through `PROTECTIONS_LUES` and return 1 on any mismatch, so a refused write reaches the menu and *Tout optimiser*. Cleanup `reg delete` exit codes are not errors: an absent value also returns 1. `GAME_PREFS` resets `STEP_ERRORS`: an error raised before it must use another flag (RSC uses `NIC_PROFILE_ERROR`).
+- `STEP_ERRORS` aggregates failures of helpers and writes: end each settings write with `|| set "STEP_ERRORS=1"` and report through `STEP_RESULT`, never a bare `[FAIT]`. `STEP_RESULT` consumes/resets it; a partial result also sets `ETAPE_REFUSEE`, which turns the visible line of *Tout optimiser* or of a tool from `[ OK ]` into `[VOIR]`. After a cleanup `reg delete`, query the value: only one still present is a failure.
+- `APPLIQUER_SECURITE_GAMING` / `_PERF_MAX` re-read the six decisive values through `PROTECTIONS_LUES` and return 1 on any mismatch, so a refused write reaches the menu and *Tout optimiser*. Cleanup `reg delete` exit codes are not errors: an absent value also returns 1. `GAME_PREFS` adds to `STEP_ERRORS` without resetting it.
 - Read `ERRORLEVEL` before `set` resets it.
 - Keep `goto` routing where inline `if`/`else` assignment is ambiguous.
 - Missing services may be ignored; verify existing services after writing.
@@ -80,6 +80,7 @@
   | `csrss.exe` `CpuPriorityClass=3`, `IoPriority=3` | Gaming + MaxPerf | never |
   | Five `HKCU\System\GameConfigStore` FSE values `=0` | Gaming | never |
   | `NtfsDisableCompression=1` | Gaming | `HKLM\SYSTEM\Setup\Compact=1` (CompactOS) or system volume under 128 GiB |
+  | `LongPathsEnabled=1` | Gaming | never; Normal used to force `0`, which removed a choice made for development tools |
   | QoS policy `Fortnite`, format `2.0`, DSCP 46, TCP and UDP | Gaming | a working policy already targets Fortnite, or the PC is domain-joined or MDM-enrolled |
   | Realtek `InterruptModerationLevel=1` | Gaming + MaxPerf, PCI Ethernet | the installed driver file does not contain that name |
   | `FilterKeys\Flags=0` | Gaming | never; without a capture, Normal removes only the `0` an older version wrote |
