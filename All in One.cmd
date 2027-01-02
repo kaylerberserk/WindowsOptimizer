@@ -1,7 +1,7 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
 if not defined WINOPT_SOURCE_DIR set "WINOPT_SOURCE_DIR=%~dp0"
-if not defined WINOPT_RELEASE_BASE_URL set "WINOPT_RELEASE_BASE_URL=https://raw.githubusercontent.com/kaylerberserk/WindowsOptimizer/5a5796ac3d187889ff1efda0741d5f7180330da3"
+if not defined WINOPT_RELEASE_BASE_URL set "WINOPT_RELEASE_BASE_URL=https://raw.githubusercontent.com/kaylerberserk/WindowsOptimizer/a6792029bf48379e003b44f519b52c9c0107d16e"
 set "WINOPT_SELF=%~f0"
 set "WINOPT_SELF_BACKUP_SOURCE=%~f0"
 
@@ -1720,7 +1720,8 @@ if "!PROFIL_USAGE!"=="0" (
 )
 REM WINOPT_REG_END RBLK_19
 :REG_DONE_RBLK_19
-echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%R%EA%glages de r%EA%activit%EA% appliqu%EA%s%COLOR_RESET%
+call :GAME_PREFS ENERGIE !PROFIL_POWER!
+call :STEP_RESULT "R%EA%glages de r%EA%activit%EA% appliqu%EA%s" "" "R%EA%glages de r%EA%activit%EA% appliqu%EA%s en partie"
 
 REM  1.2 - Profil Gaming MMCSS SystemProfile\Tasks\Games
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Configuration du profil de jeu et de la r%EA%activit%EA% multim%EA%dia...%COLOR_RESET%
@@ -2138,6 +2139,12 @@ if not "!NTFS_RC!"=="0" (
     echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%R%EA%glages NTFS rendus a Windows%COLOR_RESET%
 )
 set "NTFS_RC="
+call :GAME_PREFS DISQUE !PROFIL_POWER!
+if "!PROFIL_USAGE!"=="0" (
+    call :STEP_RESULT "Compression NTFS : choix adapt%EA% %AG% ce PC" "" "Compression NTFS non r%EA%gl%EA%e"
+) else (
+    call :STEP_RESULT "Compression NTFS rendue %AG% son %EA%tat d'origine" "" "Compression NTFS non r%EA%tablie"
+)
 
 REM  3.2 - Chemins longs NTFS
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Activation des chemins longs de plus de 260 caract%EG%res...%COLOR_RESET%
@@ -2300,6 +2307,11 @@ reg add "HKCU\System\GameConfigStore" /v GameDVR_Enabled /t REG_DWORD /d 0 /f >n
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\GameDVR" /v "AllowGameDVR" /t REG_DWORD /d 0 /f >nul 2>&1
 REM WINOPT_REG_END RBLK_13
 :REG_DONE_RBLK_13
+call :GAME_PREFS JEU !PROFIL_POWER!
+if not "!STEP_ERRORS!"=="0" (
+    set "GPU_SECTION_ERROR=1"
+    call :STEP_RESULT "" "" "Plein %EA%cran des jeux r%EA%gl%EA% en partie"
+)
 echo %COLOR_GREEN%[FAIT]%COLOR_RESET% %COLOR_WHITE%GameDVR d%EA%sactiv%EA%. Le mode Jeu reste actif pour les performances%COLOR_RESET%
 
 REM  4.2 - Preferences DirectX (profil-aware : Gaming=latence, Normal=confort visuel)
@@ -2527,7 +2539,14 @@ if "!USB_POWER_DEFERRED!"=="1" (
 )
 set "USB_POWER_DEFERRED="
 REM  5.9 - QoS Fortnite DSCP 46 (Gaming uniquement)
-echo %COLOR_WHITE%  R%EG%gles QoS existantes conserv%EA%es.%COLOR_RESET%
+echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Priorit%EA% r%EA%seau de Fortnite...%COLOR_RESET%
+call :GAME_PREFS "RESEAU CARTE" !PROFIL_POWER!
+if not "!STEP_ERRORS!"=="0" set "NETWORK_SECTION_ERROR=1"
+if "!PROFIL_USAGE!"=="0" (
+    call :STEP_RESULT "Priorit%EA% r%EA%seau de Fortnite trait%EA%e" "" "Priorit%EA% r%EA%seau de Fortnite non r%EA%gl%EA%e"
+) else (
+    call :STEP_RESULT "Priorit%EA% r%EA%seau de Fortnite rendue %AG% son %EA%tat d'origine" "" "Priorit%EA% r%EA%seau de Fortnite non r%EA%tablie"
+)
 
 REM  5.10 - Nettoyage des protocoles reseau
 echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Configuration des composants r%EA%seau...%COLOR_RESET%
@@ -2636,6 +2655,11 @@ call :STEP_RESULT "Interruptions USB, Audio HD et affinite IRQ reglees" "" "Regl
 
 REM  6.5 - Raccourcis d'accessibilite selon le profil
 if "!PROFIL_USAGE!"=="0" (echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%D%EA%sactivation des raccourcis d'accessibilit%EA%...%COLOR_RESET%) else (echo %COLOR_YELLOW%[EN COURS]%COLOR_RESET% %COLOR_WHITE%Restauration des raccourcis d'accessibilit%EA%...%COLOR_RESET%)
+call :GAME_PREFS CLAVIER !PROFIL_POWER!
+if not "!STEP_ERRORS!"=="0" (
+    set "PERIPH_SECTION_ERROR=1"
+    call :STEP_RESULT "" "" "Touches filtres r%EA%gl%EA%es en partie"
+)
 call :REG_BLOCK RBLK_27 && goto :REG_DONE_RBLK_27
 REM WINOPT_REG_START RBLK_27
 if "!PROFIL_USAGE!"=="0" (
@@ -2644,7 +2668,6 @@ if "!PROFIL_USAGE!"=="0" (
     reg add "HKCU\Control Panel\Accessibility\ToggleKeys" /v "Flags" /t REG_SZ /d "0" /f >nul 2>&1
 ) else (
     reg add "HKCU\Control Panel\Accessibility\StickyKeys" /v "Flags" /t REG_SZ /d "510" /f >nul 2>&1
-    reg delete "HKCU\Control Panel\Accessibility\FilterKeys" /v "Flags" /f >nul 2>&1
     reg add "HKCU\Control Panel\Accessibility\ToggleKeys" /v "Flags" /t REG_SZ /d "62" /f >nul 2>&1
 )
 REM WINOPT_REG_END RBLK_27
@@ -2896,6 +2919,8 @@ if not "!AIO_MODE!"=="1" (
         netsh int tcp set global rsc=enabled >nul 2>&1
     )
     call :APPLIQUER_PACING_TCP
+    call :GAME_PREFS "ENERGIE CARTE" 0
+    if not "!STEP_ERRORS!"=="0" call :STEP_RESULT "" "" "R%EA%glages de r%EA%activit%EA% appliqu%EA%s en partie"
     call :SET_NIC_PROFILE 0 !PROFIL_USAGE!
     if !errorlevel! NEQ 0 (
         set "NIC_PROFILE_ERROR=1"
@@ -3053,6 +3078,8 @@ if not "!AIO_MODE!"=="1" (
     call :APPLIQUER_PACING_TCP
     call :SET_TCP_PROFILE RESTORE
     if !errorlevel! NEQ 0 set "NIC_ECO_PROFILE_ERROR=1"
+    call :GAME_PREFS "ENERGIE CARTE" 1
+    if not "!STEP_ERRORS!"=="0" call :STEP_RESULT "" "" "R%EA%glages de r%EA%activit%EA% r%EA%tablis en partie"
     call :SET_NIC_PROFILE 1 !PROFIL_USAGE!
     if !errorlevel! NEQ 0 set "NIC_ECO_PROFILE_ERROR=1"
     if "!NIC_CONVERGENCE!"=="1" set "NIC_ECO_PROFILE_ERROR=1"
@@ -5292,6 +5319,16 @@ if "!NIC_RESULT!"=="3" set "NIC_CONVERGENCE=1"
 if "!NIC_RESULT!"=="2" (set "NIC_CONVERGENCE=1" & set "NIC_RESULT=0")
 endlocal & set "WINOPT_PS_PIPE=%WINOPT_PS_PIPE%" & set "NIC_CONVERGENCE=%NIC_CONVERGENCE%" & exit /b %NIC_RESULT%
 
+:GAME_PREFS
+set "STEP_ERRORS=0"
+set "WINOPT_PS_ARG1=%~1"
+set "WINOPT_PS_ARG2=%~2"
+call :PS_CALL GAME_PREFS
+if !errorlevel! NEQ 0 set "STEP_ERRORS=1"
+set "WINOPT_PS_ARG1="
+set "WINOPT_PS_ARG2="
+exit /b !STEP_ERRORS!
+
 :SET_USB_POWER
 set "USB_POWER_ERROR=0"
 set "USB_ERRORS_BEFORE=!STEP_ERRORS!"
@@ -5604,12 +5641,8 @@ exit /b 0
 ::HISTPS 'D|HKCU\Software\Microsoft\Windows\CurrentVersion\GameConfigStore|GameDVR_FSEBehaviorMode|0|absent'
 ::HISTPS 'D|HKCU\Software\Microsoft\Windows\CurrentVersion\GameConfigStore|GameDVR_FSEBehavior|2|absent'
 ::HISTPS 'D|HKCU\Software\Microsoft\Windows\CurrentVersion\GameConfigStore|GameDVR_HonorUserFSEBehaviorMode|0|absent'
-::HISTPS 'D|HKCU\System\GameConfigStore|GameDVR_FSEBehaviorMode|0|absent'
 ::HISTPS 'D|HKCU\System\GameConfigStore|GameDVR_FSEBehavior|0,2|absent'
 ::HISTPS 'D|HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Device Installer|DisableCoInstallers|1|absent'
-::HISTPS 'D|HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\csrss.exe\PerfOptions|CpuPriorityClass|3|absent'
-::HISTPS 'D|HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\csrss.exe\PerfOptions|IoPriority|3|absent'
-::HISTPS 'D|HKLM\SYSTEM\CurrentControlSet\Control\FileSystem|NtfsDisableCompression|1|0'
 ::HISTPS 'R|HKLM\SOFTWARE\Microsoft\DirectStorage|EnableDecompressionInGPU|1|absent'
 ::HISTPS 'R|HKLM\SOFTWARE\Microsoft\DirectStorage|EnableDirectStorage|1|absent'
 ::HISTPS 'R|HKLM\SOFTWARE\Microsoft\DirectX|DirectStorageForceIOPriority|1|absent'
@@ -5892,7 +5925,7 @@ exit /b 0
 ::HISTPS 'D|NV\Base Profile|983227|1|absent'
 ::HISTPS 'D|NV\Base Profile|983295|AAAAQAAAAAA=|absent'
 ::HISTPS )
-::HISTPS $annulables=$rows+@('P|HKLM\SOFTWARE\Policies\Microsoft\Edge|ShowRecommendationsEnabled|0|absent','P|HKLM\SOFTWARE\Policies\Microsoft\Edge|SpotlightExperiencesAndRecommendationsEnabled|0|absent','P|HKLM\SOFTWARE\Policies\Microsoft\Edge|ShowAcrobatSubscriptionButton|0|absent','R|HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerSettings\501a4d13-42af-4429-9fd1-a8218c268e20 ee12f906-d277-404b-b6da-e5fa1a558fe8|Attributes|2,0|absent','R|HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerSettings\de830923-a562-41af-a086-e3a2c6bad2da\ee12f906-d277-404b-b6da-e5fa1a576df5|Attributes|0|absent','R|HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerSettings\SUB_ENERGYSAVER\ee12f906-d277-404b-b6da-e5fa1a576df5|Attributes|0|absent','P|HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore|RPSessionInterval|1|0','D|HKCU\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy|04|1|absent','D|HKCU\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy|08|1|absent','D|HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Privacy|TailoredExperiencesWithDiagnosticDataEnabled|0|absent','D|HKLM\SOFTWARE\Microsoft\Internet Explorer\MAIN\FeatureControl\FEATURE_MAXCONNECTIONSPER1_0SERVER|explorer.exe|4|absent','D|HKLM\SOFTWARE\Microsoft\Internet Explorer\MAIN\FeatureControl\FEATURE_MAXCONNECTIONSPERSERVER|explorer.exe|2|absent','D|HKCU\System\GameConfigStore|GameDVR_DXGIHonorFSEWindowsCompatible|0|absent','D|HKCU\System\GameConfigStore|GameDVR_EFSEFeatureFlags|0|absent','D|HKCU\System\GameConfigStore|GameDVR_HonorUserFSEBehaviorMode|0|absent')
+::HISTPS $annulables=$rows+@('D|HKCU\System\GameConfigStore|GameDVR_FSEBehaviorMode|0|absent','D|HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\csrss.exe\PerfOptions|CpuPriorityClass|3|absent','D|HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\csrss.exe\PerfOptions|IoPriority|3|absent','D|HKLM\SYSTEM\CurrentControlSet\Control\FileSystem|NtfsDisableCompression|1|0','P|HKLM\SOFTWARE\Policies\Microsoft\Edge|ShowRecommendationsEnabled|0|absent','P|HKLM\SOFTWARE\Policies\Microsoft\Edge|SpotlightExperiencesAndRecommendationsEnabled|0|absent','P|HKLM\SOFTWARE\Policies\Microsoft\Edge|ShowAcrobatSubscriptionButton|0|absent','R|HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerSettings\501a4d13-42af-4429-9fd1-a8218c268e20 ee12f906-d277-404b-b6da-e5fa1a558fe8|Attributes|2,0|absent','R|HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerSettings\de830923-a562-41af-a086-e3a2c6bad2da\ee12f906-d277-404b-b6da-e5fa1a576df5|Attributes|0|absent','R|HKLM\SYSTEM\CurrentControlSet\Control\Power\PowerSettings\SUB_ENERGYSAVER\ee12f906-d277-404b-b6da-e5fa1a576df5|Attributes|0|absent','P|HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore|RPSessionInterval|1|0','D|HKCU\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy|04|1|absent','D|HKCU\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy|08|1|absent','D|HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Privacy|TailoredExperiencesWithDiagnosticDataEnabled|0|absent','D|HKLM\SOFTWARE\Microsoft\Internet Explorer\MAIN\FeatureControl\FEATURE_MAXCONNECTIONSPER1_0SERVER|explorer.exe|4|absent','D|HKLM\SOFTWARE\Microsoft\Internet Explorer\MAIN\FeatureControl\FEATURE_MAXCONNECTIONSPERSERVER|explorer.exe|2|absent','D|HKCU\System\GameConfigStore|GameDVR_DXGIHonorFSEWindowsCompatible|0|absent','D|HKCU\System\GameConfigStore|GameDVR_EFSEFeatureFlags|0|absent','D|HKCU\System\GameConfigStore|GameDVR_HonorUserFSEBehaviorMode|0|absent')
 ::HISTPS $mode=if($amorce){$amorce}elseif($env:WINOPT_HISTORY_MODE){$env:WINOPT_HISTORY_MODE}else{'audit'}
 ::HISTPS $backup='SOFTWARE\WindowsOptimizer\Recuperation\'+[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 ::HISTPS $labels=@{R='Technique';S='Protection';P='Pr{ea}f{ea}rence';D='Hors script'}
@@ -6311,6 +6344,22 @@ exit /b 0
 ::HISTPS     }
 ::HISTPS     $done
 ::HISTPS }
+::HISTPS function Test-Policy($path,$name){
+::HISTPS     if($path -notmatch '^HK(LM|CU)\\SOFTWARE\\(Policies|Microsoft\\Windows\\CurrentVersion\\Policies)\\'){return $false}
+::HISTPS     if($null -eq $cache.Gere){
+::HISTPS         $cache.Gere=[bool](Get-CimInstance Win32_ComputerSystem -Property PartOfDomain).PartOfDomain
+::HISTPS         foreach($p in (Get-Children 'SOFTWARE\Microsoft\Enrollments')){
+::HISTPS             $e='HKLM\SOFTWARE\Microsoft\Enrollments\'+$p
+::HISTPS             if((Get-State $e 'EnrollmentState') -eq '1' -and (Get-State $e 'DiscoveryServiceFullURL') -ne 'absent'){$cache.Gere=$true}
+::HISTPS         }
+::HISTPS         foreach($z in 'Machine','User'){
+::HISTPS             $f=Join-Path $env:SystemRoot ('System32\GroupPolicy\'+$z+'\Registry.pol')
+::HISTPS             $cache['Pol'+$z]=if([IO.File]::Exists($f)){[Text.Encoding]::Unicode.GetString([IO.File]::ReadAllBytes($f))}else{''}
+::HISTPS         }
+::HISTPS     }
+::HISTPS     if($cache.Gere){return $true}
+::HISTPS     $cache[$(if($path -like 'HKLM\*'){'PolMachine'}else{'PolUser'})].IndexOf('['+$path.Substring(5)+"`0;"+$name+"`0;",[StringComparison]::OrdinalIgnoreCase) -ge 0
+::HISTPS }
 ::HISTPS function Find-Old{
 ::HISTPS     $done=Get-Done
 ::HISTPS     foreach($row in $rows){
@@ -6323,7 +6372,7 @@ exit /b 0
 ::HISTPS                 if($now -eq 'absent' -or ($old -ne '*' -and $old.Split(',') -cnotcontains $now)){continue}
 ::HISTPS                 if($name -eq 'GameDVR_FSEBehavior' -and $now -eq '0'){continue}
 ::HISTPS                 $goal=Get-Target $p $name $target
-::HISTPS                 if($now -ceq $goal -or (Test-Own $p $name)){continue}
+::HISTPS                 if($now -ceq $goal -or (Test-Own $p $name) -or (Test-Policy $p $name)){continue}
 ::HISTPS                 $kind=Get-Kind $p $name
 ::HISTPS                 $id=Get-Identity $p
 ::HISTPS                 $group=$class;$choix=$path -match '^HK'
@@ -6370,7 +6419,7 @@ exit /b 0
 ::HISTPS     if($null -eq $cache.Origine){
 ::HISTPS         Write-Host ''
 ::HISTPS         Write-Host '  Le script a aussi gard{ea} l''{ea}tat de Windows d''avant l''optimisation :'
-::HISTPS         Write-Host '  {ea}nergie, services, pilotes, souris et clavier.'
+::HISTPS         Write-Host '  {ea}nergie, jeux, services, pilotes, souris et clavier.'
 ::HISTPS         Write-Host '  Le remettre annule une partie de Tout optimiser.' -ForegroundColor Yellow
 ::HISTPS         $cache.Origine=Ask '  Remettre aussi cet {ea}tat d''origine ? [O/N]'
 ::HISTPS     }
@@ -6519,6 +6568,8 @@ exit /b 0
 ::HISTPS     if($okIrq){try{if($okIrq.SubKeyCount -gt 0){$notes+=('Affinit{ea} IRQ d''origine de '+$okIrq.SubKeyCount+' p{ea}riph{ea}rique(s) sauvegard{ea}e. [V], [D], [A] la remet.')}}finally{$okIrq.Dispose()}}
 ::HISTPS     $okHid=$lm.OpenSubKey('SOFTWARE\WindowsOptimizer\HidUsbPower',$false)
 ::HISTPS     if($okHid){try{if($okHid.SubKeyCount -gt 0){$notes+=('Veille USB/HID d''origine de '+$okHid.SubKeyCount+' p{ea}riph{ea}rique(s) sauvegard{ea}e. [V], [D], [A] la remet.')}}finally{$okHid.Dispose()}}
+::HISTPS     $prefs=@(Get-GamePrefs).Count
+::HISTPS     if($prefs){$notes+=('L''{ea}tat d''origine de '+$prefs+' r{ea}glages de jeu est sauvegard{ea}. [V], [D], [A] le remet.')}
 ::HISTPS     foreach($v in 'useplatformclock','useplatformtick','tscsyncpolicy'){if($bcd -match ('(?im)^'+$v+'\s')){$legacy+=('BCD '+$v)}}
 ::HISTPS     if($legacy.Count){$notes+=('Anciens elements du timer : '+($legacy -join ', ')+'. Tout optimiser les retire.')}
 ::HISTPS     if($env:WINOPT_HISTORY_NV -and $null -eq $cache.Nvc){$notes+='Profil NVIDIA non lu : verifiez le pilote et Profile Inspector.'}
@@ -6657,6 +6708,15 @@ exit /b 0
 ::HISTPS     }
 ::HISTPS     foreach($h in $hints){Show-Line $h}
 ::HISTPS }
+::HISTPS function Get-GamePrefs{
+::HISTPS     foreach($s in 'PC',[Security.Principal.WindowsIdentity]::GetCurrent().User.Value){
+::HISTPS         $root='SOFTWARE\WindowsOptimizer\GamePrefs\'+$s
+::HISTPS         foreach($n in (Get-Children $root)){
+::HISTPS             $k=[Microsoft.Win32.Registry]::LocalMachine.OpenSubKey($root+'\'+$n,$false)
+::HISTPS             try{if($k.GetValue('Complet') -eq 1){[pscustomobject]@{Path=[string]$k.GetValue('Path');Name=[string]$k.GetValue('Name')}}}finally{$k.Dispose()}
+::HISTPS         }
+::HISTPS     }
+::HISTPS }
 ::HISTPS function Get-Follow{
 ::HISTPS     $seen=@{};$zone=$false
 ::HISTPS     $add={param($p,$n) $id=($p+'|'+$n).ToLowerInvariant();if(!$seen.ContainsKey($id)){$seen[$id]=$true;$p+'|'+$n}}
@@ -6683,6 +6743,7 @@ exit /b 0
 ::HISTPS         $k=(Get-Hive $p).OpenSubKey((Get-Sub $p),$false)
 ::HISTPS         if($k){try{$cid=[string]$k.GetValue('NetCfgInstanceId');$names=if(!$physIds.Count -or $physIds -contains $cid){@($k.GetValueNames() | Where-Object {$_ -like '[*]*' -and $k.GetValueKind($_) -eq 'String'})}else{@()}}finally{$k.Dispose()};foreach($n in $names){& $add $p $n}}
 ::HISTPS     }
+::HISTPS     foreach($c in Get-GamePrefs){& $add $c.Path $c.Name}
 ::HISTPS     'NET\tcp|CongestionProvider'
 ::HISTPS     'PLAN|Plan d alimentation'
 ::HISTPS }
@@ -6985,7 +7046,15 @@ exit /b 0
 ::HISTPS         }
 ::HISTPS     }
 ::HISTPS }
-::HISTPS if($mode -eq 'restore'){Invoke-Batch $true;Restore-SavedOverrides;exit $bilan.Code}
+::HISTPS function Restore-GamePrefs{
+::HISTPS     if(!@(Get-GamePrefs).Count -or (Ask-Origine) -ne 'O'){return}
+::HISTPS     $code=@([IO.File]::ReadAllLines($env:WINOPT_SELF_BACKUP_SOURCE) | Where-Object {$_.StartsWith('::PREFPS ')} | ForEach-Object {$_.Substring(9)}) -join "`n"
+::HISTPS     $env:WINOPT_PREFS='ORIGINE'
+::HISTPS     try{$ko=& ([scriptblock]::Create($code))}catch{$ko=1}finally{$env:WINOPT_PREFS=$null}
+::HISTPS     if($ko){Write-Host '  [VOIR] R{ea}glages de jeu remis en partie. R{ea}essayez apr{eg}s un red{ea}marrage.' -ForegroundColor Yellow}
+::HISTPS     else{Write-Host '  [ OK ] R{ea}glages de jeu d''origine remis. Red{ea}marrez le PC pour terminer.' -ForegroundColor Green}
+::HISTPS }
+::HISTPS if($mode -eq 'restore'){Invoke-Batch $true;Restore-SavedOverrides;Restore-GamePrefs;exit $bilan.Code}
 ::HISTPS $list=@(Find-Old)
 ::HISTPS $n=@{R=0;S=0;P=0;D=0}
 ::HISTPS foreach($r in $list){$n[$r.Classe]++}
@@ -7297,6 +7366,158 @@ exit /b 0
 ::NPIPS         if($actual.ContainsKey($powerId) -and $actual[$powerId] -eq $targets[$powerId]){Write-Host '[OK] Gestion alimentation NVIDIA (Performances maximales) verifiee dans le profil global.'}
 ::NPIPS     }
 ::NPIPS }finally{$receipt.Dispose()}
+
+::PREFPS $ErrorActionPreference='Stop'
+::PREFPS $lm=[Microsoft.Win32.Registry]::LocalMachine
+::PREFPS $sid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+::PREFPS $root='SOFTWARE\WindowsOptimizer\GamePrefs'
+::PREFPS $zone=@($env:WINOPT_PREFS -split ' ')
+::PREFPS $jeu=$env:PROFIL_USAGE -eq '0'
+::PREFPS $perf=$jeu -and $env:PROFIL_POWER -eq '0'
+::PREFPS $script:ko=0
+::PREFPS $want=[ordered]@{}
+::PREFPS function Get-Base($path){if($path -like 'HKCU\*'){[Microsoft.Win32.Registry]::CurrentUser}else{$lm}}
+::PREFPS function Get-Value($path,$name){
+::PREFPS     $k=(Get-Base $path).OpenSubKey($path.Substring(5),$false)
+::PREFPS     if(!$k){return}
+::PREFPS     try{if($k.GetValueNames() -contains $name){[pscustomobject]@{Kind=[string]$k.GetValueKind($name);Value=$k.GetValue($name,$null,'DoNotExpandEnvironmentNames')}}}finally{$k.Dispose()}
+::PREFPS }
+::PREFPS function Get-Store($path){$root+'\'+$(if($path -like 'HKCU\*'){$sid}else{'PC'})}
+::PREFPS function Get-Id($path,$name){($path -replace '\\','/')+'|'+$name}
+::PREFPS function Read-Capture($store,$id){
+::PREFPS     $k=$lm.OpenSubKey($store+'\'+$id,$false)
+::PREFPS     if(!$k){return}
+::PREFPS     try{if($k.GetValue('Complet') -eq 1){[pscustomobject]@{Store=$store;Id=$id;Path=$k.GetValue('Path');Name=$k.GetValue('Name');Zone=$k.GetValue('Zone');Target=$k.GetValue('Target');TargetKind=$k.GetValue('TargetKind');Present=$k.GetValue('Present');Kind=$k.GetValue('Kind');Value=$k.GetValue('Value',$null,'DoNotExpandEnvironmentNames');Parent=$k.GetValue('Parent');Carte=$k.GetValue('Carte')}}}finally{$k.Dispose()}
+::PREFPS }
+::PREFPS function Get-Captures{
+::PREFPS     foreach($s in ($root+'\PC'),($root+'\'+$sid)){
+::PREFPS         $k=$lm.OpenSubKey($s,$false)
+::PREFPS         if(!$k){continue}
+::PREFPS         try{$ids=@($k.GetSubKeyNames())}finally{$k.Dispose()}
+::PREFPS         foreach($i in $ids){Read-Capture $s $i}
+::PREFPS     }
+::PREFPS }
+::PREFPS function Add-Want($z,$path,$name,$kind,$value,$carte){$want[(Get-Id $path $name)]=[pscustomobject]@{Zone=$z;Path=$path;Name=$name;Kind=$kind;Value=$value;Carte=$carte}}
+::PREFPS function Test-Same($now,$kind,$value){$now -and $now.Kind -eq $kind -and [string]$now.Value -ceq [string]$value}
+::PREFPS function Set-Value($path,$name,$kind,$value){
+::PREFPS     $k=(Get-Base $path).CreateSubKey($path.Substring(5))
+::PREFPS     try{$k.SetValue($name,$value,[Microsoft.Win32.RegistryValueKind]$kind)}finally{$k.Dispose()}
+::PREFPS     if(!(Test-Same (Get-Value $path $name) $kind $value)){throw 'Relecture incorrecte'}
+::PREFPS }
+::PREFPS function Get-Parent($path){
+::PREFPS     $sub=$path.Substring(5)
+::PREFPS     while($sub){
+::PREFPS         $k=(Get-Base $path).OpenSubKey($sub,$false)
+::PREFPS         if($k){$k.Dispose();return $sub}
+::PREFPS         $sub=Split-Path $sub
+::PREFPS     }
+::PREFPS }
+::PREFPS function Enter-Pref($r){
+::PREFPS     $store=Get-Store $r.Path;$id=Get-Id $r.Path $r.Name
+::PREFPS     $now=Get-Value $r.Path $r.Name
+::PREFPS     if(Test-Same $now $r.Kind $r.Value){return}
+::PREFPS     if(!(Read-Capture $store $id)){
+::PREFPS         $k=$lm.CreateSubKey($store+'\'+$id)
+::PREFPS         try{
+::PREFPS             foreach($n in 'Path','Name','Zone'){$k.SetValue($n,$r.$n)}
+::PREFPS             $k.SetValue('Target',$r.Value,[Microsoft.Win32.RegistryValueKind]$r.Kind);$k.SetValue('TargetKind',$r.Kind)
+::PREFPS             $k.SetValue('Parent',[string](Get-Parent $r.Path))
+::PREFPS             if($r.Carte){$k.SetValue('Carte',$r.Carte)}
+::PREFPS             $k.SetValue('Present',[int][bool]$now)
+::PREFPS             if($now){$k.SetValue('Kind',$now.Kind);$k.SetValue('Value',$now.Value,[Microsoft.Win32.RegistryValueKind]$now.Kind)}
+::PREFPS             $k.SetValue('Complet',1);$k.Flush()
+::PREFPS         }finally{$k.Dispose()}
+::PREFPS         if(!(Read-Capture $store $id)){throw 'Sauvegarde illisible'}
+::PREFPS     }
+::PREFPS     Set-Value $r.Path $r.Name $r.Kind $r.Value
+::PREFPS }
+::PREFPS function Exit-Pref($c){
+::PREFPS     $base=Get-Base $c.Path;$sub=$c.Path.Substring(5)
+::PREFPS     $carte=if($c.Carte){(Get-Value $c.Path 'NetCfgInstanceId').Value}
+::PREFPS     if((!$c.Carte -or $carte -eq $c.Carte) -and (Test-Same (Get-Value $c.Path $c.Name) $c.TargetKind $c.Target)){
+::PREFPS         if($c.Present){Set-Value $c.Path $c.Name $c.Kind $c.Value}
+::PREFPS         else{
+::PREFPS             $k=$base.OpenSubKey($sub,$true)
+::PREFPS             try{$k.DeleteValue($c.Name,$false)}finally{$k.Dispose()}
+::PREFPS             if(Get-Value $c.Path $c.Name){throw 'Suppression incorrecte'}
+::PREFPS             while($sub -and $sub.Length -gt ([string]$c.Parent).Length){
+::PREFPS                 $k=$base.OpenSubKey($sub,$false)
+::PREFPS                 if($k){try{$used=$k.ValueCount+$k.SubKeyCount}finally{$k.Dispose()};if($used){break};$base.DeleteSubKey($sub,$false)}
+::PREFPS                 $sub=Split-Path $sub
+::PREFPS             }
+::PREFPS         }
+::PREFPS     }
+::PREFPS     $lm.DeleteSubKeyTree($c.Store+'\'+$c.Id,$false)
+::PREFPS }
+::PREFPS function Test-Managed{
+::PREFPS     if((Get-CimInstance Win32_ComputerSystem -Property PartOfDomain).PartOfDomain){return $true}
+::PREFPS     $k=$lm.OpenSubKey('SOFTWARE\Microsoft\Enrollments',$false)
+::PREFPS     if(!$k){return $false}
+::PREFPS     try{foreach($n in $k.GetSubKeyNames()){$e=$k.OpenSubKey($n,$false);if($e){try{if($e.GetValue('EnrollmentState') -eq 1 -and $e.GetValue('DiscoveryServiceFullURL')){return $true}}finally{$e.Dispose()}}}}finally{$k.Dispose()}
+::PREFPS     return $false
+::PREFPS }
+::PREFPS function Test-Compact{
+::PREFPS     if((Get-Value 'HKLM\SYSTEM\Setup' 'Compact').Value -eq 1){return $true}
+::PREFPS     return ([IO.DriveInfo]::new($env:SystemDrive)).TotalSize -lt 137438953472
+::PREFPS }
+::PREFPS function Add-Qos($captures){
+::PREFPS     $exe='FortniteClient-Win64-Shipping.exe'
+::PREFPS     $policies='HKLM\SOFTWARE\Policies\Microsoft\Windows\QoS'
+::PREFPS     $mine=@($captures | Where-Object {$_.Path -like ($policies+'\*')} | ForEach-Object {$_.Path} | Sort-Object -Unique)
+::PREFPS     if(!$mine.Count){
+::PREFPS         $k=$lm.OpenSubKey($policies.Substring(5),$false)
+::PREFPS         if($k){try{foreach($n in $k.GetSubKeyNames()){$p=$k.OpenSubKey($n,$false);try{if($n -like 'Fortnite_*' -or $exe -in $p.GetValue('Application Name'),$p.GetValue('AppName')){return}}finally{$p.Dispose()}}}finally{$k.Dispose()}}
+::PREFPS     }
+::PREFPS     if(Test-Managed){return}
+::PREFPS     foreach($proto in @('TCP','6'),@('UDP','17')){
+::PREFPS         $path=$policies+'\Fortnite_'+$proto[0]
+::PREFPS         foreach($v in @('Version','1.0'),@('Application Name',$exe),@('Protocol',$proto[1]),@('Local Port','*'),@('Remote Port','*'),@('Local IP','*'),@('Remote IP','*'),@('DSCP Value','46')){Add-Want 'RESEAU' $path $v[0] 'String' $v[1]}
+::PREFPS     }
+::PREFPS     Add-Want 'RESEAU' 'HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\QoS' 'Do not use NLA' 'String' '1'
+::PREFPS }
+::PREFPS function Add-Realtek{
+::PREFPS     $class='SYSTEM\CurrentControlSet\Control\Class\{4D36E972-E325-11CE-BFC1-08002bE10318}'
+::PREFPS     $names=$lm.OpenSubKey($class,$false)
+::PREFPS     try{$list=@($names.GetSubKeyNames() | Where-Object {$_ -match '^\d{4}$'})}finally{$names.Dispose()}
+::PREFPS     foreach($n in $list){
+::PREFPS         $k=$lm.OpenSubKey($class+'\'+$n,$false)
+::PREFPS         try{$match=[string]$k.GetValue('MatchingDeviceId');$type=$k.GetValue('*IfType');$device=[string]$k.GetValue('DeviceInstanceID');$carte=[string]$k.GetValue('NetCfgInstanceId')}finally{$k.Dispose()}
+::PREFPS         if($match -notmatch '(?i)^pci\\ven_10ec' -or $type -ne 6 -or !$device -or !$carte){continue}
+::PREFPS         $service=(Get-Value ('HKLM\SYSTEM\CurrentControlSet\Enum\'+$device) 'Service').Value
+::PREFPS         if(!$service){continue}
+::PREFPS         $image=[string](Get-Value ('HKLM\SYSTEM\CurrentControlSet\Services\'+$service) 'ImagePath').Value
+::PREFPS         $file=$image -replace '^\\\?\?\\' -replace '(?i)^\\?(%SystemRoot%|SystemRoot)\\',($env:SystemRoot+'\')
+::PREFPS         if($file -notmatch '^[A-Za-z]:\\'){$file=Join-Path $env:SystemRoot $file}
+::PREFPS         if(![IO.File]::Exists($file)){continue}
+::PREFPS         $latin=[Text.Encoding]::GetEncoding(28591)
+::PREFPS         if($latin.GetString([IO.File]::ReadAllBytes($file)).IndexOf($latin.GetString([Text.Encoding]::Unicode.GetBytes('InterruptModerationLevel')),[StringComparison]::Ordinal) -lt 0){continue}
+::PREFPS         Add-Want 'CARTE' ('HKLM\'+$class+'\'+$n) 'InterruptModerationLevel' 'String' '1' $carte
+::PREFPS     }
+::PREFPS }
+::PREFPS $captures=@(Get-Captures | Sort-Object {([string]$_.Parent).Length} -Descending)
+::PREFPS if($zone -notcontains 'ORIGINE'){
+::PREFPS     if($jeu){
+::PREFPS         foreach($n in 'GameDVR_DXGIHonorFSEWindowsCompatible','GameDVR_EFSEFeatureFlags','GameDVR_FSEBehavior','GameDVR_FSEBehaviorMode','GameDVR_HonorUserFSEBehaviorMode'){Add-Want 'JEU' 'HKCU\System\GameConfigStore' $n 'DWord' 0}
+::PREFPS         Add-Want 'CLAVIER' 'HKCU\Control Panel\Accessibility\FilterKeys' 'Flags' 'String' '0'
+::PREFPS         if($zone -contains 'DISQUE' -and !(Test-Compact)){Add-Want 'DISQUE' 'HKLM\SYSTEM\CurrentControlSet\Control\FileSystem' 'NtfsDisableCompression' 'DWord' 1}
+::PREFPS         if($zone -contains 'RESEAU'){try{Add-Qos $captures}catch{$script:ko++}}
+::PREFPS     }
+::PREFPS     if($perf){
+::PREFPS         foreach($n in 'CpuPriorityClass','IoPriority'){Add-Want 'ENERGIE' 'HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\csrss.exe\PerfOptions' $n 'DWord' 3}
+::PREFPS         if($zone -contains 'CARTE'){try{Add-Realtek}catch{$script:ko++}}
+::PREFPS     }
+::PREFPS }
+::PREFPS if(!$script:ko){
+::PREFPS     foreach($c in $captures){
+::PREFPS         if($zone -contains 'ORIGINE' -or ($zone -contains $c.Zone -and !$want.Contains($c.Id))){try{Exit-Pref $c}catch{$script:ko++}}
+::PREFPS     }
+::PREFPS     foreach($r in $want.Values){if($zone -contains $r.Zone){try{Enter-Pref $r}catch{$script:ko++}}}
+::PREFPS }
+::PREFPS if($zone -contains 'CLAVIER' -and !$jeu -and !($captures | Where-Object {$_.Zone -eq 'CLAVIER'}) -and (Get-Value 'HKCU\Control Panel\Accessibility\FilterKeys' 'Flags').Value -eq '0'){
+::PREFPS     $k=[Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Control Panel\Accessibility\FilterKeys',$true)
+::PREFPS     try{$k.DeleteValue('Flags',$false)}finally{$k.Dispose()}
+::PREFPS }
+::PREFPS $script:ko
 
 ::DXPS $path='HKCU:\Software\Microsoft\DirectX\UserGpuPreferences'
 ::DXPS $name='DirectXUserGlobalSettings'
@@ -9984,6 +10205,11 @@ exit /b 0
 ::PSHOST                 if (-not [WinOptNative]::SystemParametersInfo($a, 0, $val, 3)) { $f = 1 }
 ::PSHOST             }
 ::PSHOST             return $f
+::PSHOST         }
+::PSHOST         'GAME_PREFS' {
+::PSHOST             $prev = $env:PROFIL_USAGE, $env:PROFIL_POWER
+::PSHOST             $env:WINOPT_PREFS = $v['ARG1']; $env:PROFIL_USAGE = $v['PROFIL_USAGE']; $env:PROFIL_POWER = $v['ARG2']
+::PSHOST             try { return [int][bool](& ([scriptblock]::Create((Get-Payload 'PREFPS')))) } catch { return 1 } finally { $env:WINOPT_PREFS = $null; $env:PROFIL_USAGE, $env:PROFIL_POWER = $prev }
 ::PSHOST         }
 ::PSHOST         'DIRECTX' {
 ::PSHOST             $prev = $env:PROFIL_USAGE; $env:PROFIL_USAGE = $v['PROFIL_USAGE']
