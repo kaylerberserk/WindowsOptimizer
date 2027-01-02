@@ -1011,8 +1011,6 @@ set /a "VERIF_USAGE=(VERIF_RC>>2)&1"
 set /a "VERIF_ENERGIE=(VERIF_RC>>3)&1"
 set /a "VERIF_JAMAIS=(VERIF_RC>>4)&1"
 set /a "VERIF_PARTIEL=(VERIF_RC>>5)&1"
-call :PS_CALL DISQUE_WINDOWS SHOW
-if !errorlevel! NEQ 0 echo   %COLOR_YELLOW%Pilote du disque Windows non identifi%EA%.%COLOR_RESET%
 set "VERIF_POINT="
 set "VERIF_POINT_COMPTE=0"
 call :PS_CALL POINT_DATE
@@ -1078,6 +1076,7 @@ if "!WINOPT_HISTORY_MODE!"=="audit" (
     if defined WINOPT_HISTORY_NV call :PREPARER_NPI ""
 )
 call :EXECUTER_HISTORIQUE
+if "!WINOPT_HISTORY_MODE!"=="audit" call :PS_CALL DISQUE_WINDOWS SHOW
 if defined WINOPT_HISTORY_NV call :NETTOYER_NPI
 set "WINOPT_HISTORY_NV="
 echo.
@@ -6515,18 +6514,6 @@ exit /b 0
 ::HISTPS     $isLaptop=$false
 ::HISTPS     $ak=$lm.OpenSubKey('SYSTEM\CurrentControlSet\Enum\ACPI\PNP0C0A',$false)
 ::HISTPS     if($ak){$isLaptop=$true;$ak.Dispose()}
-::HISTPS     try{
-::HISTPS         if(Get-Process -Name 'flux' -ErrorAction SilentlyContinue){
-::HISTPS             $fk=$cu.OpenSubKey('Software\Michael Herf\flux\Preferences',$false)
-::HISTPS             if($fk){
-::HISTPS                 try{
-::HISTPS                     $ws=$fk.GetValue('WideSlider',$null);$late=$fk.GetValue('Late',$null);$fix=$fk.GetValue('fix1803',$null)
-::HISTPS                     $night=($ws -eq 1) -or ($null -ne $late -and [int]$late -gt 0 -and [int]$late -lt 1900)
-::HISTPS                     if($night -and $fix -ne 1){$hints+='[A VERIFIER] f.lux nuit force DWM (+10 ms) ; excluez le plein {ea}cran.'}
-::HISTPS                 }finally{$fk.Dispose()}
-::HISTPS             }
-::HISTPS         }
-::HISTPS     }catch{}
 ::HISTPS     if(!$isVm){
 ::HISTPS         try{
 ::HISTPS             $hdaIntx=$false;$gpuOn0=$false;$nicOn0=$false
@@ -6984,7 +6971,6 @@ exit /b 0
 ::HISTPS     if($n.D){Write-Host ('  [INFO] '+$n.D+' valeur(s) conserv{ea}e(s), peut-{ex}tre choisie(s) par vous. Pour les voir : [D].') -ForegroundColor Cyan}
 ::HISTPS     Write-Host ''
 ::HISTPS     Test-Profile
-::HISTPS     Write-GamingHealth
 ::HISTPS     $bilan.Code+=100
 ::HISTPS }
 ::HISTPS if($mode -eq 'audit'){
