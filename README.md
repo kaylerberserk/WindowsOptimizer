@@ -154,7 +154,7 @@ Changer de réponse annule seulement les réglages propres à l'ancien usage : W
   | Priorité haute de `csrss.exe` (souris, clavier, fenêtres) | Jeu + Performance Max |
   | Options plein écran de GameDVR à `0` | Jeu |
   | Nouvelle compression NTFS coupée | Jeu, sauf Windows compacté ou disque système de moins de 128 Gio |
-  | Priorité réseau de Fortnite (DSCP 46, TCP et UDP) | Jeu, sauf règle Fortnite déjà présente ou PC géré par une organisation |
+  | Priorité réseau de Fortnite (DSCP 46, TCP et UDP) | Jeu, après redémarrage, sauf règle Fortnite déjà active ou PC géré par une organisation |
   | Regroupement des interruptions Realtek (`InterruptModerationLevel=1`) | Jeu + Performance Max, si le pilote installé connaît ce réglage |
 - **Mémoire**. Tous les profils activent la compression et la fusion de pages jusqu’à 8 Gio inclus et permettent la pagination du noyau (`DisablePagingExecutive=0`). Au-delà, ils désactivent les deux options et demandent `DisablePagingExecutive=1`. Le script utilise la capacité installée, à défaut la mémoire visible. Si aucune mesure n’est disponible, il conserve ces trois réglages et signale l’erreur. Ce seuil est un choix de profil. Surveillez la pagination sous charge.
 - **Performance Max** : économies d'énergie des disques coupées (Eco les rétablit).

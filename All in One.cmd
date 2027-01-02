@@ -7476,17 +7476,13 @@ exit /b 0
 ::PREFPS function Add-Qos($captures){
 ::PREFPS     $exe='FortniteClient-Win64-Shipping.exe'
 ::PREFPS     $policies='HKLM\SOFTWARE\Policies\Microsoft\Windows\QoS'
-::PREFPS     $mine=@($captures | Where-Object {$_.Path -like ($policies+'\*')} | ForEach-Object {$_.Path} | Sort-Object -Unique)
-::PREFPS     if(!$mine.Count){
+::PREFPS     $path=$policies+'\Fortnite'
+::PREFPS     if(!($captures | Where-Object {$_.Path -eq $path})){
 ::PREFPS         $k=$lm.OpenSubKey($policies.Substring(5),$false)
-::PREFPS         if($k){try{foreach($n in $k.GetSubKeyNames()){$p=$k.OpenSubKey($n,$false);try{if($n -like 'Fortnite_*' -or $exe -in $p.GetValue('Application Name'),$p.GetValue('AppName')){return}}finally{$p.Dispose()}}}finally{$k.Dispose()}}
+::PREFPS         if($k){try{foreach($n in $k.GetSubKeyNames()){$p=$k.OpenSubKey($n,$false);try{if($n -eq 'Fortnite' -or $p.GetValue('AppName') -eq $exe -or ($p.GetValue('Application Name') -eq $exe -and $null -ne $p.GetValue('Throttle Rate'))){return}}finally{$p.Dispose()}}}finally{$k.Dispose()}}
 ::PREFPS     }
 ::PREFPS     if(Test-Managed){return}
-::PREFPS     foreach($proto in @('TCP','6'),@('UDP','17')){
-::PREFPS         $path=$policies+'\Fortnite_'+$proto[0]
-::PREFPS         foreach($v in @('Version','1.0'),@('Application Name',$exe),@('Protocol',$proto[1]),@('Local Port','*'),@('Remote Port','*'),@('Local IP','*'),@('Remote IP','*'),@('DSCP Value','46')){Add-Want 'RESEAU' $path $v[0] 'String' $v[1]}
-::PREFPS     }
-::PREFPS     Add-Want 'RESEAU' 'HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\QoS' 'Do not use NLA' 'String' '1'
+::PREFPS     foreach($v in @('Version','String','2.0'),@('NetProfile','DWord',7),@('Precedence','DWord',127),@('AppName','String',$exe),@('Protocol','DWord',3),@('DSCP','DWord',46)){Add-Want 'RESEAU' $path $v[0] $v[1] $v[2]}
 ::PREFPS }
 ::PREFPS function Add-Realtek{
 ::PREFPS     $class='SYSTEM\CurrentControlSet\Control\Class\{4D36E972-E325-11CE-BFC1-08002bE10318}'
